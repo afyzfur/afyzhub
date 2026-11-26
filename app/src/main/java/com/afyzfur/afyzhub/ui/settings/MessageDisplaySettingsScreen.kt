@@ -60,6 +60,12 @@ fun MessageDisplaySettingsScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
             ) {
+                SettingsIntroCard(
+                    title = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_display_title),
+                    body = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_display_body),
+                    icon = IconBarChart,
+                    accent = SettingsIntroAccent.TERTIARY
+                )
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_5f83e7f6a1ee))
 
                 SettingsGroup {

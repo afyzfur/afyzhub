@@ -65,14 +65,12 @@ fun QuickPromptsSettingsScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
             ) {
-                Text(
-                    text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_f0f79689a0fb) +
-                        com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.quick_prompts_hint, QUICK_PROMPT_DISPLAY_COUNT),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp)
+                SettingsIntroCard(
+                    title = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_prompts_title),
+                    body = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_prompts_body),
+                    icon = Icons.Default.Add,
+                    accent = SettingsIntroAccent.SECONDARY
                 )
-
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_75589922ea22))
                 SettingsGroup {
                     SettingsSwitchItem(

@@ -89,6 +89,12 @@ fun ApiProfileModelsScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
             ) {
+                SettingsIntroCard(
+                    title = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_models_title),
+                    body = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_models_body),
+                    icon = com.afyzfur.afyzhub.ui.components.IconTag,
+                    accent = SettingsIntroAccent.SECONDARY
+                )
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a0af8f7df552))
                 SettingsGroup {
                     SettingsTextFieldItem(

@@ -55,6 +55,12 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
                     viewModel.changePrompts(profileId) { p -> p.copy(promptGroups = p.availablePrompts.map { if (it.id == groupId) transform(it) else it }) }
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    SettingsIntroCard(
+                        title = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_prompt_advanced_title),
+                        body = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_prompt_advanced_body),
+                        icon = Icons.Default.PlayArrow,
+                        accent = SettingsIntroAccent.SECONDARY
+                    )
                     SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7f362bad0c29))
                     SettingsGroup {
                         SettingsDropdownItem(icon = Icons.Default.PlayArrow, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_2401b106e4ec), subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ffc95cc3f495), options = profile.availablePrompts, selected = group, label = { it.name }, onSelect = { selected -> viewModel.changePrompts(profileId) { it.copy(activePromptId = selected.id) } })

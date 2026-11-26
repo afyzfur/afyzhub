@@ -119,6 +119,12 @@ fun ApiProfileEditScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
             ) {
+                SettingsIntroCard(
+                    title = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_profile_edit_title),
+                    body = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_profile_edit_body),
+                    icon = com.afyzfur.afyzhub.ui.components.IconTag,
+                    accent = SettingsIntroAccent.PRIMARY
+                )
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ab79fd0a625e))
                 SettingsGroup {
                     SettingsTextFieldItem(

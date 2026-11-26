@@ -104,6 +104,12 @@ fun BrowserSettingsScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
             ) {
+                SettingsIntroCard(
+                    title = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_browser_title),
+                    body = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_browser_body),
+                    icon = Icons.Default.Search,
+                    accent = SettingsIntroAccent.TERTIARY
+                )
                 if (unavailable) Text(
                     androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.credential_recovery_message),
                     color = MaterialTheme.colorScheme.error

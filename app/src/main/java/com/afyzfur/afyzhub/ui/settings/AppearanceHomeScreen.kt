@@ -50,6 +50,12 @@ fun AppearanceHomeScreen(onNavigateBack: () -> Unit, onOpenSection: (AppearanceS
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             SettingsPageHeader(stringResource(R.string.ui_cd4994e50397), onNavigateBack)
             Column(Modifier.weight(1f).navigationBarsPadding().verticalScroll(rememberScrollState())) {
+                SettingsIntroCard(
+                    title = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_appearance_title),
+                    body = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_appearance_body),
+                    icon = Icons.Default.Palette,
+                    accent = SettingsIntroAccent.SECONDARY
+                )
                 SettingsCategoryTitle(stringResource(R.string.appearance_customize))
                 SettingsGroup {
                     AppearanceSection.entries.forEachIndexed { index, section ->

@@ -32,4 +32,20 @@
     <string name="opacity_body">正文气泡</string>
     <string name="opacity_info">时间与信息</string>
     <string name="opacity_hint">调低后背景更明显；文字保持清晰</string>
+  <string name="settings_intro_profiles_title">把不同服务配置分开管理</string>
+  <string name="settings_intro_profiles_body">每组配置分别保存服务商、地址、密钥和模型。切换配置后，后续请求使用所选配置；API Key 在本机加密保存。</string>
+  <string name="settings_intro_profile_edit_title">配置服务连接</string>
+  <string name="settings_intro_profile_edit_body">填写服务商提供的 API Key，并核对接口地址。使用中转服务时，地址和模型名需与该服务兼容；连接测试会发送最小对话请求，可能产生用量。</string>
+  <string name="settings_intro_models_title">为当前配置选择模型</string>
+  <string name="settings_intro_models_body">可以手动填写模型名，也可尝试读取服务端列表。列表是否可用取决于服务商；读取成功不代表每个模型都能正常对话。</string>
+  <string name="settings_intro_browser_title">搜索与打开链接分别设置</string>
+  <string name="settings_intro_browser_body">内置浏览器控制消息链接的打开方式，联网搜索控制助手是否查找网页资料。使用搜索时，查询内容会发送给相应搜索服务。</string>
+  <string name="settings_intro_prompts_title">给新对话准备常用开场</string>
+  <string name="settings_intro_prompts_body">这些提示词显示在空白聊天页，点击后填入输入框，不会自动发送。可以新增、删除、恢复默认，也可切换随机显示。</string>
+  <string name="settings_intro_display_title">让消息信息按需显示</string>
+  <string name="settings_intro_display_body">分别选择时间、模型和性能信息，保持聊天页面清爽。缺少服务端返回的用量数据会显示为不可用，不会据此估算缓存命中。</string>
+  <string name="settings_intro_appearance_title">打造适合自己的聊天界面</string>
+  <string name="settings_intro_appearance_body">从配色、消息、头像、背景、输入栏和透明度分别调整。先选择需要修改的类别；部分细项提供即时预览。</string>
+  <string name="settings_intro_prompt_advanced_title">设定助手行为与角色</string>
+  <string name="settings_intro_prompt_advanced_body">在这里管理当前配置的角色设定和聊天规则，也可以导入角色卡。导入后请先检查内容，再决定是否使用。</string>
 </resources>
