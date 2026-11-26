@@ -117,7 +117,8 @@ jobs:
       - name: Publish prerelease
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         env:
-          GH_TOKEN: ${{ secrets.AFYZFUR_PAT || github.token }}
+          # Job-scoped token has contents:write; a stale PAT must not override it.
+          GH_TOKEN: ${{ github.token }}
         run: |
           # 发行说明写入文件再引用，避免在 YAML 中内嵌多行字符串破坏缩进。
           # 正文取自 CHANGELOG.md 中该版本的段落，使详情页能直接看到更新内容。
