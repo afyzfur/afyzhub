@@ -2,11 +2,8 @@ package com.afyzfur.afyzhub.ui.chat
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.ui.test.assertDoesNotExist
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -29,7 +26,7 @@ class EmptyChatContentTest {
             }
         }
 
-        compose.onNodeWithText("最近有什么事让你开心？").assertExists().performClick()
+        compose.onNodeWithText("最近有什么事让你开心？").assertIsDisplayed().performClick()
         compose.onNodeWithText("喜欢猫咪陪伴").assertDoesNotExist()
         compose.runOnIdle { assertEquals(listOf("最近有什么事让你开心？"), sentPrompts) }
     }
@@ -46,7 +43,7 @@ class EmptyChatContentTest {
             }
         }
 
-        compose.onNodeWithText("你今天最想做什么？").assertExists().performClick()
+        compose.onNodeWithText("你今天最想做什么？").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(listOf("你今天最想做什么？"), sentPrompts) }
     }
 }

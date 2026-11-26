@@ -4,6 +4,7 @@ import com.afyzfur.afyzhub.data.settings.DefaultQuickPrompts
 import com.afyzfur.afyzhub.ui.chat.selectGreetingPrompt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class GreetingPromptSelectorTest {
