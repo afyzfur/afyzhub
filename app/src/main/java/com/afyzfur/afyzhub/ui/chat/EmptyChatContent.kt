@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.afyzfur.afyzhub.data.settings.QUICK_PROMPT_DISPLAY_COUNT
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
+import java.util.Calendar
 import kotlin.random.Random
 
 private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
