@@ -31,7 +31,7 @@ val appModule = module {
     single { GenerateTitleUseCase(get(), get()) }
 
     // ViewModels
-    viewModel { ChatHostViewModel(get(), get()) }
+    viewModel { ChatHostViewModel(get(), get(), get()) }
     viewModel { ChatViewModel(get(), get(), get()) }
     viewModel { SettingsViewModel(get(), get()) }
     viewModel { ApiProfilesViewModel(get()) }

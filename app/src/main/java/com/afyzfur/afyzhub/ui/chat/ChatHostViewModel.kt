@@ -3,6 +3,8 @@ package com.afyzfur.afyzhub.ui.chat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.afyzfur.afyzhub.data.repository.ChatRepository
+import com.afyzfur.afyzhub.data.memory.MemoryRepository
+import com.afyzfur.afyzhub.domain.model.MemorySnapshot
 import com.afyzfur.afyzhub.data.settings.AppSettings
 import com.afyzfur.afyzhub.data.settings.SettingsRepository
 import com.afyzfur.afyzhub.data.settings.UiPreferences
@@ -30,7 +32,8 @@ import kotlinx.coroutines.launch
  */
 class ChatHostViewModel(
     private val repository: ChatRepository,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val memoryRepository: MemoryRepository
 ) : ViewModel() {
 
     private val _conversations = MutableStateFlow<List<ConversationItem>>(emptyList())
@@ -46,6 +49,9 @@ class ChatHostViewModel(
 
     /** 界面偏好，当前用于首屏提示词与消息元信息显示 */
     val uiPreferences: StateFlow<UiPreferences> = settingsRepository.uiPreferences
+
+    /** Current locally stored memory for lightweight greeting personalization on the empty screen. */
+    val memorySnapshot: StateFlow<MemorySnapshot> = memoryRepository.state
 
     /**
      * 当前激活配置组的显示名。

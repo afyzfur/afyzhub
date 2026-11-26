@@ -24,6 +24,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
+private val LEGACY_QUICK_PROMPTS = listOf(
+    "帮我总结一段文字", "解释一个概念", "润色这段话", "写一段代码",
+    "翻译成英文", "列个提纲", "找出这段代码的问题", "换种说法",
+    "帮我起个名字", "拆解一个问题", "写条提交信息", "对比两个方案"
+)
+
 /** Appearance and image preferences; never owns credential migration. */
 internal class UiSettingsStore(private val dataStore: DataStore<Preferences>, scope: CoroutineScope) : UiSettingsAccess {
     // 界面偏好，全局项
@@ -85,6 +91,9 @@ internal class UiSettingsStore(private val dataStore: DataStore<Preferences>, sc
             quickPrompts = prefs[quickPromptsKey]
                 ?.split('\n')
                 ?.filter { it.isNotBlank() }
+                ?.let { stored ->
+                    if (stored == LEGACY_QUICK_PROMPTS) DefaultQuickPrompts else stored
+                }
                 ?: DefaultQuickPrompts,
             shufflePrompts = prefs[shufflePromptsKey] ?: true,
             palette = ThemePalette.fromId(prefs[paletteKey]),

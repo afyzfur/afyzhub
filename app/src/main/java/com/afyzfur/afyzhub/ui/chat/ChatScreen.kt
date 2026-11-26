@@ -187,6 +187,7 @@ fun ChatScreen(
     }
     val settings by hostViewModel.settings.collectAsState()
     val uiPreferences by hostViewModel.uiPreferences.collectAsState()
+    val memorySnapshot by hostViewModel.memorySnapshot.collectAsState()
     val currentTitle = conversations.firstOrNull { it.id == currentConversationId }?.title
     val density = LocalDensity.current
     // 抽屉动画固定为统一的轻微弹性效果，不读取个性化里的消息动画选项。
@@ -338,6 +339,7 @@ fun ChatScreen(
             appearance = uiPreferences.chatAppearance,
             quickPrompts = uiPreferences.quickPrompts,
             shufflePrompts = uiPreferences.shufflePrompts,
+            memoryTopics = if (memorySnapshot.enabled) memorySnapshot.items.map { it.content } else emptyList(),
             displayOptions = uiPreferences.messageDisplay,
             searchOpacity = uiPreferences.chatAppearance.searchOpacity,
             thinkingOpacity = uiPreferences.chatAppearance.thinkingOpacity,

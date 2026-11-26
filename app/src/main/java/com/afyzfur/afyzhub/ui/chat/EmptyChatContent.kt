@@ -1,6 +1,5 @@
 package com.afyzfur.afyzhub.ui.chat
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,10 +18,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.afyzfur.afyzhub.data.settings.QUICK_PROMPT_DISPLAY_COUNT
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
-import java.util.Calendar
+import kotlin.random.Random
+
+private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
 
 /**
  * 空会话首屏。
@@ -36,19 +39,32 @@ import java.util.Calendar
 fun EmptyChatContent(
     prompts: List<String>,
     shufflePrompts: Boolean,
+    memoryTopics: List<String> = emptyList(),
     onPromptClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // 时段只在进入首屏时判定一次，避免每次重组都读系统时间
+    // Time and selection stay stable while the composer recomposes on each keystroke.
+    val dayRotation = remember { (System.currentTimeMillis() / MILLIS_PER_DAY).toInt() }
     val greetingText = remember { greeting() }
 
-    // 抽取结果必须 remember：否则每次重组（含输入框每敲一个字）都会重新洗牌，
-    // chip 内容不断跳变。key 取配置本身，配置变化时才重新抽
-    val shownPrompts = remember(prompts, shufflePrompts) {
-        if (shufflePrompts) {
-            prompts.shuffled().take(QUICK_PROMPT_DISPLAY_COUNT)
+    // Keep the greeting and chips stable while the composer recomposes on every keystroke.
+    val greetingPrompt = remember(prompts, memoryTopics, greetingText) {
+        selectGreetingPrompt(
+            prompts = prompts,
+            memoryTopics = memoryTopics,
+            rotation = dayRotation
+        )
+    }
+    val shownPrompts = remember(prompts, shufflePrompts, greetingPrompt) {
+        val remaining = prompts.filterNot { it == greetingPrompt }
+        val rest = if (shufflePrompts) {
+            remaining.shuffled(Random(dayRotation.toLong() + prompts.hashCode()))
         } else {
-            prompts.take(QUICK_PROMPT_DISPLAY_COUNT)
+            remaining
+        }
+        buildList {
+            greetingPrompt?.let(::add)
+            addAll(rest.take(QUICK_PROMPT_DISPLAY_COUNT - size))
         }
     }
 
@@ -67,12 +83,31 @@ fun EmptyChatContent(
             style = MaterialTheme.typography.displaySmall.copy(
                 fontWeight = FontWeight.Medium
             ),
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center
         )
 
-        if (shownPrompts.isNotEmpty()) {
-            Spacer(Modifier.height(32.dp))
-            PromptRow(prompts = shownPrompts, onPromptClick = onPromptClick)
+        greetingPrompt?.let { prompt ->
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                shape = AppShapeTokens.Pill,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                onClick = { onPromptClick(prompt) }
+            ) {
+                Text(
+                    text = prompt,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                )
+            }
+        }
+
+        val secondaryPrompts = shownPrompts.filterNot { it == greetingPrompt }
+        if (secondaryPrompts.isNotEmpty()) {
+            Spacer(Modifier.height(18.dp))
+            PromptRow(prompts = secondaryPrompts, onPromptClick = onPromptClick)
         }
 
         Spacer(Modifier.weight(0.6f))

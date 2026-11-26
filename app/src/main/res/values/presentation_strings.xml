@@ -40,8 +40,8 @@
   <string name="settings_intro_models_body">可以手动填写模型名，也可尝试读取服务端列表。列表是否可用取决于服务商；读取成功不代表每个模型都能正常对话。</string>
   <string name="settings_intro_browser_title">搜索与打开链接分别设置</string>
   <string name="settings_intro_browser_body">内置浏览器控制消息链接的打开方式，联网搜索控制助手是否查找网页资料。使用搜索时，查询内容会发送给相应搜索服务。</string>
-  <string name="settings_intro_prompts_title">给新对话准备常用开场</string>
-  <string name="settings_intro_prompts_body">这些提示词显示在空白聊天页，点击后填入输入框，不会自动发送。可以新增、删除、恢复默认，也可切换随机显示。</string>
+  <string name="settings_intro_prompts_title">用一句问候开启新对话</string>
+  <string name="settings_intro_prompts_body">首屏会随机展示一条日常问候和几条聊天开场，点击后填入输入框，不会自动发送。可自行添加、删除或恢复默认；开启记忆后，每天首屏会按已保存话题挑选问候，不会改写提示词。</string>
   <string name="settings_intro_display_title">让消息信息按需显示</string>
   <string name="settings_intro_display_body">分别选择时间、模型和性能信息，保持聊天页面清爽。缺少服务端返回的用量数据会显示为不可用，不会据此估算缓存命中。</string>
   <string name="settings_intro_appearance_title">打造适合自己的聊天界面</string>

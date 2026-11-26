@@ -3,7 +3,9 @@ package com.afyzfur.afyzhub
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.afyzfur.afyzhub.util.Constants
 import com.afyzfur.afyzhub.data.settings.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -39,5 +41,14 @@ class UiSettingsStoreTest {
         assertEquals("slide", raw.data.value[stringPreferencesKey("chat_animation")])
         repository.setQuickPrompts(emptyList())
         assertTrue(repository.uiPreferencesFlow.first().quickPrompts.isEmpty())
+
+        raw.data.value = androidx.datastore.preferences.core.preferencesOf(
+            stringPreferencesKey(Constants.KEY_QUICK_PROMPTS) to listOf(
+                "帮我总结一段文字", "解释一个概念", "润色这段话", "写一段代码",
+                "翻译成英文", "列个提纲", "找出这段代码的问题", "换种说法",
+                "帮我起个名字", "拆解一个问题", "写条提交信息", "对比两个方案"
+            ).joinToString("\n")
+        )
+        assertEquals(DefaultQuickPrompts, repository.uiPreferencesFlow.first().quickPrompts)
     }
 }

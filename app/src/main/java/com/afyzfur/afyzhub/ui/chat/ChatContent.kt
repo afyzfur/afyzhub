@@ -105,6 +105,7 @@ internal fun ChatContent(
     appearance: ChatAppearance,
     quickPrompts: List<String>,
     shufflePrompts: Boolean,
+    memoryTopics: List<String> = emptyList(),
     displayOptions: MessageDisplayOptions,
     searchOpacity: Float = 1f,
     thinkingOpacity: Float = 1f,
@@ -224,6 +225,7 @@ internal fun ChatContent(
                     EmptyChatContent(
                         prompts = quickPrompts,
                         shufflePrompts = shufflePrompts,
+                        memoryTopics = memoryTopics,
                         onPromptClick = onPromptClick,
                         modifier = Modifier.weight(1f).padding(
                             bottom = if (overlayInput) inputBarHeight else 0.dp
