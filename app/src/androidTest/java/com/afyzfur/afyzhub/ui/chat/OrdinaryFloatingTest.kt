@@ -43,7 +43,7 @@ class OrdinaryFloatingTest {
                     messages = listOf(message), isLoading = false, sendPhase = SendPhase.IDLE, error = null,
                     listState = rememberLazyListState(), focusRequestToken = 0, inputText = "", onInputChange = {},
                     onOpenDrawer = {}, onSend = {}, onStop = {}, onPickModel = {}, onOpenBrowser = {},
-                    onLongPress = {}, onPromptClick = {}, onRetry = {}, onClearError = {})
+                    onLongPress = {}, onRetry = {}, onClearError = {})
             }
         }
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot

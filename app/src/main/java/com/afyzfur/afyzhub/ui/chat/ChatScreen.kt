@@ -338,6 +338,7 @@ fun ChatScreen(
             },
             appearance = uiPreferences.chatAppearance,
             quickPrompts = uiPreferences.quickPrompts,
+            shufflePrompts = uiPreferences.shufflePrompts,
             memoryTopics = if (memorySnapshot.enabled) memorySnapshot.items.map { it.content } else emptyList(),
             displayOptions = uiPreferences.messageDisplay,
             searchOpacity = uiPreferences.chatAppearance.searchOpacity,

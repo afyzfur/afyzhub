@@ -104,6 +104,7 @@ internal fun ChatContent(
     onOpenThinkingSettings: () -> Unit,
     appearance: ChatAppearance,
     quickPrompts: List<String>,
+    shufflePrompts: Boolean,
     memoryTopics: List<String> = emptyList(),
     displayOptions: MessageDisplayOptions,
     searchOpacity: Float = 1f,
@@ -222,6 +223,7 @@ internal fun ChatContent(
                 if (messages.isEmpty() && !isLoading) {
                     EmptyChatContent(
                         prompts = quickPrompts,
+                        shufflePrompts = shufflePrompts,
                         memoryTopics = memoryTopics,
                         modifier = Modifier.weight(1f).padding(
                             bottom = if (overlayInput) inputBarHeight else 0.dp

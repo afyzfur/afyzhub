@@ -32,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.afyzfur.afyzhub.data.settings.DefaultQuickPrompts
-import com.afyzfur.afyzhub.data.settings.QUICK_PROMPT_DISPLAY_COUNT
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -76,11 +75,10 @@ fun QuickPromptsSettingsScreen(
                     SettingsSwitchItem(
                         icon = Icons.Default.Refresh,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_c58ae677073b),
-                        subtitle = if (prefs.shufflePrompts) {
-                            com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_6d17a4cf95b4)
-                        } else {
-                            com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.quick_prompts_order, QUICK_PROMPT_DISPLAY_COUNT)
-                        },
+                        subtitle = androidx.compose.ui.res.stringResource(
+                            if (prefs.shufflePrompts) com.afyzhub.chat.R.string.greeting_rotate_hint
+                            else com.afyzhub.chat.R.string.greeting_fixed_hint
+                        ),
                         checked = prefs.shufflePrompts,
                         onCheckedChange = viewModel::setShufflePrompts
                     )
