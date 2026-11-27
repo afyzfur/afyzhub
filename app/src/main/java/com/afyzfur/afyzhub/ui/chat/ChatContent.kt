@@ -225,6 +225,7 @@ internal fun ChatContent(
                         prompts = quickPrompts,
                         shufflePrompts = shufflePrompts,
                         memoryTopics = memoryTopics,
+                        hasBackgroundImage = appearance.hasBackgroundImage,
                         modifier = Modifier.weight(1f).padding(
                             bottom = if (overlayInput) inputBarHeight else 0.dp
                         )

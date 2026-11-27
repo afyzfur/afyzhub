@@ -7,6 +7,15 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.junit.Rule
 import org.junit.Test
@@ -36,11 +45,11 @@ class EmptyChatContentTest {
         compose.onAllNodes(hasClickAction()).assertCountEquals(0)
         val time = layout("time-greeting").layoutInput.style
         val question = layout("daily-greeting").layoutInput.style
-        assertTrue(time.fontSize.value <= 24f)
-        assertEquals(22.sp, question.fontSize)
-        assertEquals(32.sp, question.lineHeight)
-        assertTrue(question.fontSize.value <= time.fontSize.value)
-        assertEquals(time.color, question.color)
+        assertEquals(16.sp, time.fontSize)
+        assertEquals(26.sp, question.fontSize)
+        assertEquals(36.sp, question.lineHeight)
+        assertTrue(question.fontSize.value > time.fontSize.value)
+        assertEquals(time.color.copy(alpha = 1f), question.color)
     }
 
     @Test fun fixedCustomGreetingShowsOnlyFirstEntryAndNoButtons() {
@@ -58,5 +67,42 @@ class EmptyChatContentTest {
         compose.setContent { MaterialTheme { EmptyChatContent(prompts = emptyList()) } }
         compose.onNodeWithTag("time-greeting").assertIsDisplayed()
         compose.onNodeWithTag("daily-greeting").assertDoesNotExist()
+    }
+
+    @Test fun photoGreetingUsesReadableForegroundAndRestrainedShadow() {
+        compose.setContent {
+            MaterialTheme {
+                EmptyChatContent(prompts = listOf("今天过得怎么样？"), hasBackgroundImage = true)
+            }
+        }
+        val title = layout("time-greeting").layoutInput.style
+        val sentence = layout("daily-greeting").layoutInput.style
+        assertEquals(Color.White, sentence.color)
+        assertTrue(title.fontSize.value < sentence.fontSize.value)
+        assertTrue(sentence.shadow != null)
+        compose.onAllNodes(hasClickAction()).assertCountEquals(0)
+        val upper = compose.onNodeWithTag("time-greeting").fetchSemanticsNode().boundsInRoot
+        val lower = compose.onNodeWithTag("daily-greeting").fetchSemanticsNode().boundsInRoot
+        assertTrue(lower.top >= upper.bottom)
+        assertEquals(upper.left, lower.left, 1f)
+        assertEquals(upper.right, lower.right, 1f)
+    }
+
+    @Test fun narrowLargeFontGreetingWrapsWithoutClippingOrButtons() {
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.6f)) {
+                MaterialTheme {
+                    Box(Modifier.width(280.dp).height(440.dp)) {
+                        EmptyChatContent(prompts = listOf("愿你今天也能找到属于自己的小小快乐"), hasBackgroundImage = true)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("daily-greeting").performScrollTo().assertIsDisplayed().assertHasNoClickAction()
+        val result = layout("daily-greeting")
+        assertTrue(result.lineCount > 1)
+        assertTrue(!result.hasVisualOverflow)
+        compose.onAllNodes(hasClickAction()).assertCountEquals(0)
     }
 }

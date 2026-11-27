@@ -1,89 +1,100 @@
 package com.afyzfur.afyzhub.ui.chat
 
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.util.Calendar
 
 private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
 
-/**
- * 空会话首屏。
- *
- * 设计取舍见 docs/ui-redesign.md 4.3：
- * - 不完全空白（原实现只有一行灰字"发送一条消息开始对话"，显得未完成）
- * - 也不做能力介绍卡片或 AI 生成的建议。生成建议需要额外请求，
- *   耗时耗 token，且新会话缺乏上下文，产出质量低
- * - 问候语置于垂直方向约 40% 处而非正中。正中会让下方留白显得空洞
- */
+/** A compact greeting pair, with a quiet salutation and a single primary sentence. */
 @Composable
 fun EmptyChatContent(
     prompts: List<String>,
     shufflePrompts: Boolean = true,
     memoryTopics: List<String> = emptyList(),
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hasBackgroundImage: Boolean = false
 ) {
     val dayRotation = remember { (System.currentTimeMillis() / MILLIS_PER_DAY).toInt() }
     val greetingText = remember { greeting() }
     val greetingPrompt = remember(prompts, memoryTopics, dayRotation, shufflePrompts) {
         selectGreetingPrompt(prompts, memoryTopics, if (shufflePrompts) dayRotation else 0)
     }
-
+    // Theme text can be nearly invisible over a photo. Use an explicit light foreground
+    // and a restrained shadow only on photos; leave the background and input bar intact.
+    val foreground = if (hasBackgroundImage) Color.White else MaterialTheme.colorScheme.onSurface
+    val shadow = if (hasBackgroundImage) Shadow(
+        color = Color.Black.copy(alpha = 0.65f), offset = Offset(0f, 2f), blurRadius = 8f
+    ) else null
     BoxWithConstraints(modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .heightIn(min = viewportHeight).padding(horizontal = 24.dp, vertical = 16.dp),
+                .heightIn(min = viewportHeight).padding(horizontal = 32.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.weight(0.38f))
-            GreetingText(
-                text = greetingText, tag = "time-greeting",
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium)
-            )
-            greetingPrompt?.let { prompt ->
-                Spacer(Modifier.height(12.dp))
+            Column(
+                modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 GreetingText(
-                    text = prompt, tag = "daily-greeting",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 22.sp, lineHeight = 32.sp, fontWeight = FontWeight.Normal
-                    )
+                    text = greetingText, tag = "time-greeting",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = FontFamily.SansSerif, fontSize = 16.sp, lineHeight = 24.sp,
+                        fontWeight = FontWeight.Medium, letterSpacing = 0.sp, shadow = shadow
+                    ),
+                    color = foreground.copy(alpha = 0.88f)
                 )
+                greetingPrompt?.let { prompt ->
+                    Spacer(Modifier.height(6.dp))
+                    GreetingText(
+                        text = prompt, tag = "daily-greeting",
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontFamily = FontFamily.SansSerif, fontSize = 26.sp, lineHeight = 36.sp,
+                            fontWeight = FontWeight.Medium, letterSpacing = 0.sp, shadow = shadow
+                        ),
+                        color = foreground
+                    )
+                }
             }
             Spacer(Modifier.weight(0.62f))
         }
     }
 }
 
-// Plain text only: no buttons or full-width oversized headlines.
-
 @Composable
-private fun GreetingText(text: String, tag: String, style: TextStyle) {
+private fun GreetingText(text: String, tag: String, style: TextStyle, color: Color) {
     Text(
         text = text,
-        modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().testTag(tag),
+        modifier = Modifier.fillMaxWidth().testTag(tag),
         style = style,
-        color = MaterialTheme.colorScheme.onSurface,
+        color = color,
         textAlign = TextAlign.Center
     )
 }
