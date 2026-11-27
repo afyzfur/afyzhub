@@ -1,17 +1,10 @@
 package com.afyzfur.afyzhub.ui.chat
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -20,10 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.afyzfur.afyzhub.data.settings.QUICK_PROMPT_DISPLAY_COUNT
-import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 import java.util.Calendar
-import kotlin.random.Random
 
 private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
 
@@ -39,78 +29,26 @@ private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
 @Composable
 fun EmptyChatContent(
     prompts: List<String>,
-    shufflePrompts: Boolean,
     memoryTopics: List<String> = emptyList(),
-    onPromptClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Time and selection stay stable while the composer recomposes on each keystroke.
     val dayRotation = remember { (System.currentTimeMillis() / MILLIS_PER_DAY).toInt() }
     val greetingText = remember { greeting() }
-
-    // Keep the greeting and chips stable while the composer recomposes on every keystroke.
-    val greetingPrompt = remember(prompts, memoryTopics, greetingText) {
-        selectGreetingPrompt(
-            prompts = prompts,
-            memoryTopics = memoryTopics,
-            rotation = dayRotation
-        )
-    }
-    val shownPrompts = remember(prompts, shufflePrompts, greetingPrompt) {
-        val remaining = prompts.filterNot { it == greetingPrompt }
-        val rest = if (shufflePrompts) {
-            remaining.shuffled(Random(dayRotation.toLong() + prompts.hashCode()))
-        } else {
-            remaining
-        }
-        buildList {
-            greetingPrompt?.let(::add)
-            addAll(rest.take(QUICK_PROMPT_DISPLAY_COUNT - size))
-        }
+    val greetingPrompt = remember(prompts, memoryTopics, dayRotation) {
+        selectGreetingPrompt(prompts, memoryTopics, dayRotation)
     }
 
     Column(
         modifier = modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 上下 0.4 : 0.6 分配，使问候语落在视觉重心而非正中
+        // Keep the two lines visually paired; both use the same typography and color.
         Spacer(Modifier.weight(0.4f))
-
-        // displaySmall 而非 headlineSmall：首屏大面积留白，
-        // 问候语是唯一的主体元素，需要足够体量撑住版面。
-        // 字重提到 Medium——displaySmall 默认 Normal，三个汉字在 34sp 下显得偏轻
-        Text(
-            text = greetingText,
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontWeight = FontWeight.Medium
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center
-        )
-
+        GreetingText(text = greetingText)
         greetingPrompt?.let { prompt ->
             Spacer(Modifier.height(8.dp))
-            Surface(
-                shape = AppShapeTokens.Pill,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                onClick = { onPromptClick(prompt) }
-            ) {
-                Text(
-                    text = prompt,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
-                )
-            }
+            GreetingText(text = prompt)
         }
-
-        val secondaryPrompts = shownPrompts.filterNot { it == greetingPrompt }
-        if (secondaryPrompts.isNotEmpty()) {
-            Spacer(Modifier.height(18.dp))
-            PromptRow(prompts = secondaryPrompts, onPromptClick = onPromptClick)
-        }
-
         Spacer(Modifier.weight(0.6f))
     }
 }
@@ -152,6 +90,16 @@ private fun PromptRow(
             }
         }
     }
+}
+
+@Composable
+private fun GreetingText(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Medium),
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center
+    )
 }
 
 /** 按当前时段返回问候语 */

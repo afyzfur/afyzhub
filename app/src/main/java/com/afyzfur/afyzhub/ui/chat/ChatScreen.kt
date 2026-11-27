@@ -338,7 +338,6 @@ fun ChatScreen(
             },
             appearance = uiPreferences.chatAppearance,
             quickPrompts = uiPreferences.quickPrompts,
-            shufflePrompts = uiPreferences.shufflePrompts,
             memoryTopics = if (memorySnapshot.enabled) memorySnapshot.items.map { it.content } else emptyList(),
             displayOptions = uiPreferences.messageDisplay,
             searchOpacity = uiPreferences.chatAppearance.searchOpacity,
@@ -381,7 +380,6 @@ listState = listState,
             onUndoRemoval = { viewModel.undoRemoval() },
             onDismissUndo = { viewModel.dismissUndo() },
             onLongPress = { message -> actionTarget = message },
-            onPromptClick = { prompt -> inputText = prompt },
             onRetry = { messageId -> viewModel.retryMessage(messageId) },
             onClearError = { viewModel.clearError() }
         )
