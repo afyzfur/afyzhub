@@ -1,5 +1,6 @@
 package com.afyzfur.afyzhub.ui.settings
 
+import com.afyzfur.afyzhub.ui.components.keepEditorVisible
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -376,13 +377,13 @@ private fun MemoryEditor(target: MemoryEditTarget, onDismiss: () -> Unit, onSave
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (target.id == null) R.string.memory_add else R.string.memory_edit)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it.take(MAX_ITEM_CHARS) },
                     placeholder = { Text(stringResource(R.string.memory_add_hint)) },
                     minLines = 2,
-                    modifier = Modifier.fillMaxWidth().testTag("memory-editor")
+                    modifier = Modifier.fillMaxWidth().testTag("memory-editor").keepEditorVisible()
                 )
                 if (target.id != null) {
                     Spacer(Modifier.height(8.dp))

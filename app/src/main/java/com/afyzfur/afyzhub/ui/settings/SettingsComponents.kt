@@ -1,5 +1,6 @@
 package com.afyzfur.afyzhub.ui.settings
 
+import com.afyzfur.afyzhub.ui.components.keepEditorVisible
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.clickable
@@ -232,7 +233,7 @@ fun SettingsTextFieldItem(
                 PasswordVisualTransformation()
             } else VisualTransformation.None,
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).keepEditorVisible(),
             decorationBox = { inner ->
                 if (value.isEmpty() && placeholder.isNotEmpty()) {
                     Text(

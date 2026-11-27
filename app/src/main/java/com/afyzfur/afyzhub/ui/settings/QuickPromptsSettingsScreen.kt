@@ -1,5 +1,8 @@
 package com.afyzfur.afyzhub.ui.settings
 
+import androidx.compose.ui.platform.testTag
+import com.afyzfur.afyzhub.ui.components.keepEditorVisible
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -35,10 +39,9 @@ import com.afyzfur.afyzhub.data.settings.DefaultQuickPrompts
 import org.koin.androidx.compose.koinViewModel
 
 /**
- * 首屏提示词编辑子页面。
+ * 首屏问候词编辑页面。
  *
- * 这些 chip 显示在空会话首屏。内容由用户自定义而非 AI 生成——
- * 生成建议需要额外请求，新会话又缺乏上下文，产出质量低（见 4.3）。
+ * 候选用于非交互式首屏问候；内容由用户自行维护。
  */
 @Composable
 fun QuickPromptsSettingsScreen(
@@ -46,7 +49,18 @@ fun QuickPromptsSettingsScreen(
     viewModel: UiPreferencesViewModel = koinViewModel()
 ) {
     val prefs by viewModel.preferences.collectAsState()
+    GreetingsSettingsContent(prefs, onNavigateBack, viewModel::setQuickPrompts, viewModel::setShufflePrompts)
+}
+
+@Composable
+internal fun GreetingsSettingsContent(
+    prefs: com.afyzfur.afyzhub.data.settings.UiPreferences,
+    onNavigateBack: () -> Unit,
+    onSetGreetings: (List<String>) -> Unit,
+    onSetRotation: (Boolean) -> Unit
+) {
     var newPrompt by remember { mutableStateOf("") }
+    val scrollState = rememberScrollState()
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -55,19 +69,19 @@ fun QuickPromptsSettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
+                .statusBarsPadding().navigationBarsPadding().imePadding()
         ) {
             SettingsPageHeader(title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_5d4357a73cd4), onNavigateBack = onNavigateBack)
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
             ) {
                 SettingsIntroCard(
                     title = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_prompts_title),
                     body = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_prompts_body),
-                    icon = Icons.Default.Add,
+                    icon = Icons.Default.Refresh,
                     accent = SettingsIntroAccent.SECONDARY
                 )
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_75589922ea22))
@@ -80,7 +94,7 @@ fun QuickPromptsSettingsScreen(
                             else com.afyzhub.chat.R.string.greeting_fixed_hint
                         ),
                         checked = prefs.shufflePrompts,
-                        onCheckedChange = viewModel::setShufflePrompts
+                        onCheckedChange = onSetRotation
                     )
                 }
 
@@ -99,7 +113,7 @@ fun QuickPromptsSettingsScreen(
                             PromptRow(
                                 text = prompt,
                                 onRemove = {
-                                    viewModel.setQuickPrompts(
+                                    onSetGreetings(
                                         prefs.quickPrompts.filterIndexed { i, _ -> i != index }
                                     )
                                 }
@@ -121,7 +135,7 @@ fun QuickPromptsSettingsScreen(
                         onValueChange = { newPrompt = it },
                         placeholder = { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_461387172760)) },
                         singleLine = true,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).testTag("greeting-editor").keepEditorVisible()
                     )
 
                     Spacer(Modifier.width(8.dp))
@@ -130,7 +144,7 @@ fun QuickPromptsSettingsScreen(
                         onClick = {
                             val text = newPrompt.trim()
                             if (text.isNotEmpty()) {
-                                viewModel.setQuickPrompts(prefs.quickPrompts + text)
+                                onSetGreetings(prefs.quickPrompts + text)
                                 newPrompt = ""
                             }
                         },
@@ -143,7 +157,7 @@ fun QuickPromptsSettingsScreen(
                 Spacer(Modifier.height(16.dp))
 
                 TextButton(
-                    onClick = { viewModel.setQuickPrompts(DefaultQuickPrompts) },
+                    onClick = { onSetGreetings(DefaultQuickPrompts) },
                     modifier = Modifier.padding(horizontal = 16.dp)
                 ) {
                     Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a191935bc678))
@@ -155,7 +169,7 @@ fun QuickPromptsSettingsScreen(
     }
 }
 
-/** 提示词条目，右侧为删除按钮 */
+/** 问候词条目，右侧为删除按钮 */
 @Composable
 private fun PromptRow(
     text: String,

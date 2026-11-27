@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.settings
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,7 +58,7 @@ fun ApiProfileModelsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
+                    .statusBarsPadding().navigationBarsPadding().imePadding()
             ) {
                 SettingsPageHeader(title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_98fd0cbd9c31), onNavigateBack = onNavigateBack)
                 Text(
@@ -80,7 +82,7 @@ fun ApiProfileModelsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
+                .statusBarsPadding().navigationBarsPadding().imePadding()
         ) {
             SettingsPageHeader(title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_98fd0cbd9c31), onNavigateBack = onNavigateBack)
 

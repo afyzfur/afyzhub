@@ -1,5 +1,9 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,25 +56,33 @@ fun EmptyChatContent(
                 .heightIn(min = viewportHeight).padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.weight(0.4f))
-            GreetingText(text = greetingText, tag = "time-greeting")
+            Spacer(Modifier.weight(0.38f))
+            GreetingText(
+                text = greetingText, tag = "time-greeting",
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium)
+            )
             greetingPrompt?.let { prompt ->
-                Spacer(Modifier.height(8.dp))
-                GreetingText(text = prompt, tag = "daily-greeting")
+                Spacer(Modifier.height(12.dp))
+                GreetingText(
+                    text = prompt, tag = "daily-greeting",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 22.sp, lineHeight = 32.sp, fontWeight = FontWeight.Normal
+                    )
+                )
             }
-            Spacer(Modifier.weight(0.6f))
+            Spacer(Modifier.weight(0.62f))
         }
     }
 }
 
-// The empty state intentionally shows only the two greeting lines.
+// Plain text only: no buttons or full-width oversized headlines.
 
 @Composable
-private fun GreetingText(text: String, tag: String) {
+private fun GreetingText(text: String, tag: String, style: TextStyle) {
     Text(
         text = text,
-        modifier = Modifier.testTag(tag),
-        style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Medium),
+        modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().testTag(tag),
+        style = style,
         color = MaterialTheme.colorScheme.onSurface,
         textAlign = TextAlign.Center
     )
@@ -88,5 +100,5 @@ private fun greeting(): String {
     }
 }
 
-// 提示词默认值已移至 data/settings/UiPreferences.kt 的 DefaultQuickPrompts，
+// 问候词默认值已移至 data/settings/UiPreferences.kt 的 DefaultQuickPrompts，
 // 由设置页管理，此处不再硬编码。

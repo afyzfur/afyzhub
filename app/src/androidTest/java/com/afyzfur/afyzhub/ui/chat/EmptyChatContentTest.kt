@@ -6,6 +6,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import androidx.compose.ui.unit.sp
 import org.junit.Rule
 import org.junit.Test
 
@@ -18,7 +20,7 @@ class EmptyChatContentTest {
         return results.single()
     }
 
-    @Test fun oneMemoryAwareGreetingHasNoClickAndMatchesTimeGreetingStyle() {
+    @Test fun oneMemoryAwareGreetingHasNoClickAndCompactTypography() {
         compose.setContent {
             MaterialTheme {
                 EmptyChatContent(
@@ -34,8 +36,10 @@ class EmptyChatContentTest {
         compose.onAllNodes(hasClickAction()).assertCountEquals(0)
         val time = layout("time-greeting").layoutInput.style
         val question = layout("daily-greeting").layoutInput.style
-        assertEquals(time.fontSize, question.fontSize)
-        assertEquals(time.fontWeight, question.fontWeight)
+        assertTrue(time.fontSize.value <= 24f)
+        assertEquals(22.sp, question.fontSize)
+        assertEquals(32.sp, question.lineHeight)
+        assertTrue(question.fontSize.value <= time.fontSize.value)
         assertEquals(time.color, question.color)
     }
 

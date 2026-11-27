@@ -1,5 +1,6 @@
 package com.afyzfur.afyzhub.ui.browser
 
+import com.afyzfur.afyzhub.ui.components.keepEditorVisible
 import android.annotation.SuppressLint
 import android.os.Bundle
 import androidx.compose.runtime.saveable.Saver
@@ -216,7 +217,7 @@ fun InAppBrowserScreen(
                     keyboardActions = KeyboardActions(
                         onGo = { load(inputText.trim()) }
                     ),
-                    modifier = Modifier
+                    modifier = Modifier.keepEditorVisible()
                         .weight(1f)
                         .heightIn(min = 56.dp)
                         .testTag("browser-address")

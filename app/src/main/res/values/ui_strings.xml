@@ -64,7 +64,7 @@
   <string name="ui_3054424bb632" formatted="false">"yyyy年M月d日"</string>
   <string name="ui_31cc2c4c86f0" formatted="false">"新建配置"</string>
   <string name="ui_320ffeefca2c" formatted="false">"前进"</string>
-  <string name="ui_32c97fa51c66" formatted="false">"没有提示词，首屏只显示问候语。"</string>
+  <string name="ui_32c97fa51c66" formatted="false">"还没有问候词，首屏仅显示时段问候。"</string>
   <string name="ui_338affe37fbd" formatted="false">"角色设定"</string>
   <string name="ui_3559dc2da370" formatted="false">"删除对话"</string>
   <string name="ui_3730a9b6e216" formatted="false">"非增强透视的悬浮模式暂不支持，请先开启增强透视"</string>
@@ -86,7 +86,7 @@
   <string name="ui_427f8cb991a4" formatted="false">"记录不会自动消失，只在手动删除时清除"</string>
   <string name="ui_4373baf54548" formatted="false">"删除所选记录"</string>
   <string name="ui_45e62e474f4a" formatted="false">"联网搜索"</string>
-  <string name="ui_461387172760" formatted="false">"输入一条提示词"</string>
+  <string name="ui_461387172760" formatted="false">"输入一条问候词"</string>
   <string name="ui_461a52654d0d" formatted="false">"输入栏悬浮"</string>
   <string name="ui_46e66f63217a" formatted="false">"当前版本"</string>
   <string name="ui_4759e7511ccb" formatted="false">"夜深了"</string>
@@ -121,7 +121,7 @@
   <string name="ui_5a87c3ba03eb" formatted="false">"正在读取更新日志"</string>
   <string name="ui_5b6aae8c30dd" formatted="false">"流式输出"</string>
   <string name="ui_5d071a7a421e" formatted="false">"删除所选"</string>
-  <string name="ui_5d4357a73cd4" formatted="false">"首屏提示词"</string>
+  <string name="ui_5d4357a73cd4" formatted="false">"问候词"</string>
   <string name="ui_5d5815647c76" formatted="false">"收起"</string>
   <string name="ui_5e41da81c8fb" formatted="false">"回滚到此处"</string>
   <string name="ui_5e89305738ef" formatted="false">"助手头像"</string>
@@ -258,7 +258,7 @@
   <string name="ui_c2bad11d6afd" formatted="false">"启用时作为新对话的首条助手消息；不修改已有对话"</string>
   <string name="ui_c3b37d90812d" formatted="false">"HTTPS 证书验证失败，已阻止加载"</string>
   <string name="ui_c40f1dcee4f7" formatted="false">"接口未返回任何模型"</string>
-  <string name="ui_c58ae677073b" formatted="false">"每次随机显示"</string>
+  <string name="ui_c58ae677073b" formatted="false">"轮换问候词"</string>
   <string name="ui_c5e26944beba" formatted="false">"透视强度"</string>
   <string name="ui_c620893e29da" formatted="false">"关闭提示"</string>
   <string name="ui_c679c1387b44" formatted="false">"非 Gemini 模型的应用内搜索（Gemini 在 API 配置中开启）"</string>

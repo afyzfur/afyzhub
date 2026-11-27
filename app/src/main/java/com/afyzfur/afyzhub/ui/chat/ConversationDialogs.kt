@@ -1,5 +1,6 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import com.afyzfur.afyzhub.ui.components.keepEditorVisible
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -62,7 +63,7 @@ fun TextInputDialog(
                 placeholder = { Text(placeholder) },
                 singleLine = singleLine,
                 maxLines = if (singleLine) 1 else 4,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().keepEditorVisible()
             )
         },
         confirmButton = {
@@ -137,7 +138,7 @@ fun GroupPickerDialog(
                     label = { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_fa4ff6b10e32)) },
                     placeholder = { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_dfdc59b706f1)) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().keepEditorVisible()
                 )
             }
         },
