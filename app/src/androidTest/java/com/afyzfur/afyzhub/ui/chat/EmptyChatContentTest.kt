@@ -45,10 +45,14 @@ class EmptyChatContentTest {
         compose.onAllNodes(hasClickAction()).assertCountEquals(0)
         val time = layout("time-greeting").layoutInput.style
         val question = layout("daily-greeting").layoutInput.style
-        assertEquals(16.sp, time.fontSize)
-        assertEquals(26.sp, question.fontSize)
-        assertEquals(36.sp, question.lineHeight)
+        assertEquals(26.sp, time.fontSize)
+        assertEquals(34.sp, question.fontSize)
+        assertEquals(46.sp, question.lineHeight)
         assertTrue(question.fontSize.value > time.fontSize.value)
+        assertTrue(time.fontWeight?.weight == 700)
+        assertTrue(time.fontFamily is androidx.compose.ui.text.font.FontListFontFamily)
+        assertTrue(question.fontWeight?.weight == 700)
+        assertTrue(question.fontFamily == time.fontFamily)
         assertEquals(time.color.copy(alpha = 1f), question.color)
     }
 

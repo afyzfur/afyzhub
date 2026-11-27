@@ -22,12 +22,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Calendar
+
+private val GreetingSerif = FontFamily(Font(com.afyzhub.chat.R.font.greeting_serif_bold, weight = FontWeight.Bold))
 
 private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
 
@@ -60,24 +63,24 @@ fun EmptyChatContent(
         ) {
             Spacer(Modifier.weight(0.38f))
             Column(
-                modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(),
+                modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 GreetingText(
                     text = greetingText, tag = "time-greeting",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.SansSerif, fontSize = 16.sp, lineHeight = 24.sp,
-                        fontWeight = FontWeight.Medium, letterSpacing = 0.sp, shadow = shadow
+                        fontFamily = GreetingSerif, fontSize = 26.sp, lineHeight = 36.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 0.sp, shadow = shadow
                     ),
                     color = foreground.copy(alpha = 0.88f)
                 )
                 greetingPrompt?.let { prompt ->
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     GreetingText(
                         text = prompt, tag = "daily-greeting",
                         style = MaterialTheme.typography.headlineSmall.copy(
-                            fontFamily = FontFamily.SansSerif, fontSize = 26.sp, lineHeight = 36.sp,
-                            fontWeight = FontWeight.Medium, letterSpacing = 0.sp, shadow = shadow
+                            fontFamily = GreetingSerif, fontSize = 34.sp, lineHeight = 46.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, shadow = shadow
                         ),
                         color = foreground
                     )
