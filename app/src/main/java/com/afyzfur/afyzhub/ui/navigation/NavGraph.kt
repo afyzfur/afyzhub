@@ -82,7 +82,6 @@ sealed class Screen(val route: String) {
     object QuickPromptsSettings : Screen("settings/quick_prompts")
     object RequestLog : Screen("settings/request_log")
     object ModelParameters : Screen("settings/model_parameters")
-    object ModelParameters : Screen("settings/model_parameters")
     object MemorySettings : Screen("settings/memory")
     object AboutSettings : Screen("settings/about")
     object Changelog : Screen("settings/changelog")
@@ -186,18 +185,12 @@ fun NavGraph() {
                 onNavigateToModelParameters = {
                     navController.navigate(Screen.ModelParameters.route)
                 },
-                onNavigateToModelParameters = {
-                    navController.navigate(Screen.ModelParameters.route)
-                },
                 onNavigateToMemory = {
                     navController.navigate(Screen.MemorySettings.route)
                 }
             )
         }
 
-        composable(Screen.ModelParameters.route) {
-            com.afyzfur.afyzhub.ui.settings.ModelParametersScreen(onNavigateBack = { navController.popBackStack() })
-        }
         composable(Screen.ModelParameters.route) {
             com.afyzfur.afyzhub.ui.settings.ModelParametersScreen(onNavigateBack = { navController.popBackStack() })
         }

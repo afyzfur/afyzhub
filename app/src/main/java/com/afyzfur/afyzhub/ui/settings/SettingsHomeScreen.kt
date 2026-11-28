@@ -56,7 +56,6 @@ fun SettingsHomeScreen(
     onNavigateToBrowser: () -> Unit,
     onNavigateToMemory: () -> Unit = {},
     onNavigateToModelParameters: () -> Unit = {},
-    onNavigateToModelParameters: () -> Unit = {},
     memoryViewModel: MemoryViewModel = koinViewModel(),
     uiPreferencesViewModel: UiPreferencesViewModel = koinViewModel(),
     settingsViewModel: SettingsViewModel = koinViewModel(),
@@ -122,12 +121,6 @@ fun SettingsHomeScreen(
                         subtitle = activeProfile?.let { "${it.displayName} · ${it.effectiveModel}" }
                             ?: com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_63595e95b708),
                         onClick = onNavigateToProvider
-                    )
-                    SettingsNavItem(
-                        icon = IconBolt,
-                        title = "模型与参数配置",
-                        subtitle = "生成长度、采样、重复控制与自定义参数",
-                        onClick = onNavigateToModelParameters
                     )
                     SettingsNavItem(
                         icon = IconBolt,
