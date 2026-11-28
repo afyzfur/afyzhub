@@ -49,10 +49,12 @@ class EmptyChatContentTest {
         assertEquals(34.sp, question.fontSize)
         assertEquals(46.sp, question.lineHeight)
         assertTrue(question.fontSize.value > time.fontSize.value)
-        assertTrue(time.fontWeight?.weight == 700)
+        assertTrue(time.fontWeight?.weight == 900)
         assertTrue(time.fontFamily is androidx.compose.ui.text.font.FontListFontFamily)
-        assertTrue(question.fontWeight?.weight == 700)
+        assertTrue(question.fontWeight?.weight == 900)
         assertTrue(question.fontFamily == time.fontFamily)
+        assertEquals(androidx.compose.ui.text.font.FontSynthesis.Weight, question.fontSynthesis)
+        assertEquals(androidx.compose.ui.text.font.FontSynthesis.Weight, time.fontSynthesis)
         assertEquals(time.color.copy(alpha = 1f), question.color)
     }
 

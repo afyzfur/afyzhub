@@ -1,4 +1,6 @@
-Greeting Serif Bold is derived from Noto Serif SC (Google Fonts, SIL OFL 1.1).
-Source: https://github.com/google/fonts/tree/main/ofl/notoserifsc
-Static weight 700, GB2312 + punctuation/Latin subset. Uncommon characters use Android fallback.
-Modified font family renamed Afyz Greeting Serif. Used only for the empty-chat greeting.
+ZCOOL KuaiLe, Copyright 2018 The ZCOOL KuaiLe Project Authors.
+Source: https://github.com/google/fonts/tree/main/ofl/zcoolkuaile
+SIL Open Font License 1.1; full license in OFL-ZCOOLKuaiLe.txt.
+Original unmodified regular font (7053 characters). Used only by the empty-chat greeting.
+Compose requests weight 900 with explicit weight synthesis; the source is not a native Black face.
+Uncommon characters use Android system fallback.
