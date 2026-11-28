@@ -1,6 +1,6 @@
-Afyz Greeting Sans Black is derived from Noto Sans SC, under SIL OFL 1.1.
+Afyz Soft Sans Black, derived from Noto Sans SC under SIL OFL 1.1.
 Source: https://github.com/google/fonts/tree/main/ofl/notosanssc
-Source SHA256: a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da
-Static native weight 900, GB2312 + Latin and punctuation subset; renamed family Afyz Greeting Sans.
-No runtime synthetic bolding. Only used for the empty-chat greeting.
-Uncommon characters use Android fallback. Full license in OFL-NotoSansSC.txt.
+Local derivative of native 900 static subset, renamed Afyz Soft Sans.
+Straight-line joins are softened with quadratic curves; cut limited to 14/1000 em and 18% of adjacent segments. Existing curves and glyph advance widths are preserved. Glyph hints removed after outline changes.
+Only used for empty-chat greetings; no synthetic emboldening.
+License: OFL-NotoSansSC.txt. Uncommon characters use Android fallback.

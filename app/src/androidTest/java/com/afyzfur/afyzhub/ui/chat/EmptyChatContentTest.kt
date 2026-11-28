@@ -29,7 +29,7 @@ class EmptyChatContentTest {
         return results.single()
     }
 
-    @Test fun oneMemoryAwareGreetingUsesNativeSansBlackWithoutSynthesis() {
+    @Test fun oneMemoryAwareGreetingUsesSoftSansBlackWithoutSynthesis() {
         compose.setContent {
             MaterialTheme {
                 EmptyChatContent(
@@ -55,6 +55,7 @@ class EmptyChatContentTest {
         assertTrue(question.fontFamily == time.fontFamily)
         val face = (question.fontFamily as androidx.compose.ui.text.font.FontListFontFamily).fonts.single()
         assertEquals(androidx.compose.ui.text.font.FontWeight.Black, face.weight)
+        assertEquals(com.afyzhub.chat.R.font.greeting_soft_sans_black, (face as androidx.compose.ui.text.font.ResourceFont).resId)
         assertEquals(androidx.compose.ui.text.font.FontSynthesis.None, question.fontSynthesis)
         assertEquals(androidx.compose.ui.text.font.FontSynthesis.None, time.fontSynthesis)
         assertEquals(time.color.copy(alpha = 1f), question.color)

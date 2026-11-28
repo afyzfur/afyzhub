@@ -33,8 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Calendar
 
-// Native Chinese sans-serif Black outlines; no decorative face or synthetic emboldening.
-private val GreetingSans = FontFamily(Font(com.afyzhub.chat.R.font.greeting_sans_black, weight = FontWeight.Black))
+// Same native Black structure and advances, with lightly softened outline corners.
+private val GreetingSoftSans = FontFamily(Font(com.afyzhub.chat.R.font.greeting_soft_sans_black, weight = FontWeight.Black))
 
 private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
 
@@ -74,7 +74,7 @@ fun EmptyChatContent(
                 GreetingText(
                     text = greetingText, tag = "time-greeting",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = GreetingSans, fontSize = 26.sp, lineHeight = 36.sp,
+                        fontFamily = GreetingSoftSans, fontSize = 26.sp, lineHeight = 36.sp,
                         fontWeight = FontWeight.Black, fontSynthesis = FontSynthesis.None, letterSpacing = 0.sp, shadow = shadow
                     ),
                     color = foreground
@@ -84,7 +84,7 @@ fun EmptyChatContent(
                     GreetingText(
                         text = prompt, tag = "daily-greeting",
                         style = MaterialTheme.typography.headlineSmall.copy(
-                            fontFamily = GreetingSans, fontSize = 34.sp, lineHeight = 46.sp,
+                            fontFamily = GreetingSoftSans, fontSize = 34.sp, lineHeight = 46.sp,
                             fontWeight = FontWeight.Black, fontSynthesis = FontSynthesis.None, letterSpacing = 0.sp, shadow = shadow
                         ),
                         color = foreground
