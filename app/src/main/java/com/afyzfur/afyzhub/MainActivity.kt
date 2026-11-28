@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
         startupLoading = StartupLoadingView(this)
         // The native overlay can draw immediately, including while DataStore is still loading.
         splashScreen.setKeepOnScreenCondition {
-            startupLoading?.isLaidOut != true || (recreatingStartup && !startupPreferencesReady)
+            !systemSplashExited && (startupLoading?.isLaidOut != true || (recreatingStartup && !startupPreferencesReady))
         }
         splashScreen.setOnExitAnimationListener { provider ->
             runCatching { provider.iconView }.getOrNull()?.let { icon ->

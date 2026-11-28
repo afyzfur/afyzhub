@@ -98,7 +98,7 @@ internal class StartupLoadingView(context: Context) : View(context) {
             duration = 1_100L
             repeatCount = ValueAnimator.INFINITE
             interpolator = LinearInterpolator()
-            addUpdateListener { phase = it.animatedValue as Float; invalidate() }
+            addUpdateListener { phase = ((it.animatedValue as Float) + 0.25f) % 1f; invalidate() }
             start()
         }
     }
