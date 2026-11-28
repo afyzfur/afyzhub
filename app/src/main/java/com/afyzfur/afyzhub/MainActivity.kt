@@ -2,6 +2,8 @@ package com.afyzfur.afyzhub
 
 import android.os.Build
 import android.os.Bundle
+import android.view.ViewGroup
+import com.afyzfur.afyzhub.ui.theme.StartupLoadingView
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
@@ -44,13 +46,17 @@ class MainActivity : ComponentActivity() {
     private var startupPreferences by mutableStateOf<UiPreferences?>(null)
     private var startupReveal by mutableStateOf(0f)
     private var startupAnimator: ValueAnimator? = null
+    private var startupLoading: StartupLoadingView? = null
+    private var systemSplashExited = false
+    private var recreatingStartup = false
     internal val startupTransitionFinished: Boolean
-        get() = startupReveal == 1f && startupAnimator?.isRunning != true
+        get() = startupReveal == 1f && startupAnimator?.isRunning != true && startupLoading == null
 
     override fun onDestroy() {
         // Cancellation must also remove the overlay and release the content layer.
         startupAnimator?.cancel()
         startupAnimator = null
+        removeStartupLoading()
         super.onDestroy()
     }
 
@@ -102,34 +108,18 @@ class MainActivity : ComponentActivity() {
         }
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
-        splashScreen.setKeepOnScreenCondition { !startupPreferencesReady }
-        startupReveal = if (savedInstanceState == null) 0f else 1f
+        recreatingStartup = savedInstanceState != null
+        startupReveal = if (recreatingStartup) 1f else 0f
+        startupLoading = StartupLoadingView(this)
+        // The native overlay can draw immediately, including while DataStore is still loading.
+        splashScreen.setKeepOnScreenCondition {
+            startupLoading?.isLaidOut != true || (recreatingStartup && !startupPreferencesReady)
+        }
         splashScreen.setOnExitAnimationListener { provider ->
-            if (savedInstanceState != null) {
-                // Rotation / recreation should not replay the cold-launch introduction.
-                startupReveal = 1f
-                provider.remove()
-            } else {
-                // Keep the full-screen background fixed. A single clock blends the overlay
-                // into the prepared themed surface while the actual content gently appears.
-                startupAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-                    duration = 360L
-                    interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
-                    addUpdateListener { animation ->
-                        val progress = animation.animatedValue as Float
-                        provider.view.alpha = 1f - progress
-                        startupReveal = progress
-                    }
-                    addListener(object : AnimatorListenerAdapter() {
-                        override fun onAnimationEnd(animation: Animator) {
-                            startupReveal = 1f
-                            provider.remove()
-                            startupAnimator = null
-                        }
-                    })
-                    start()
-                }
-            }
+            startupLoading?.alignIconWith(provider.iconView)
+            systemSplashExited = true
+            provider.remove()
+            revealStartupContent()
         }
         lifecycleScope.launch {
             // A damaged/unavailable preferences file must never leave the splash stuck forever.
@@ -148,7 +138,10 @@ class MainActivity : ComponentActivity() {
             }
             val prefs by appearanceFlow.collectAsState(initial = initialPrefs)
             // Release the pre-draw gate only after the persisted theme has been composed.
-            SideEffect { startupPreferencesReady = true }
+            SideEffect {
+                startupPreferencesReady = true
+                startupLoading?.postOnAnimation { revealStartupContent() }
+            }
 
             val darkTheme = when (prefs.colorMode) {
                 ColorMode.SYSTEM -> isSystemInDarkTheme()
@@ -184,6 +177,44 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+        startupLoading?.let { loading ->
+            addContentView(loading, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+    }
+
+    private fun removeStartupLoading() {
+        startupLoading?.let { loading ->
+            loading.stopLoading()
+            (loading.parent as? ViewGroup)?.removeView(loading)
+        }
+        startupLoading = null
+    }
+
+    private fun revealStartupContent() {
+        if (!systemSplashExited || !startupPreferencesReady || startupAnimator != null || startupLoading == null) return
+        if (recreatingStartup) {
+            startupReveal = 1f
+            removeStartupLoading()
+            return
+        }
+        // No minimum display time: finish as soon as the actual first themed content is ready.
+        startupAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 360L
+            interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+            addUpdateListener { animation ->
+                val progress = animation.animatedValue as Float
+                startupLoading?.alpha = 1f - progress
+                startupReveal = progress
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    startupReveal = 1f
+                    removeStartupLoading()
+                    startupAnimator = null
+                }
+            })
+            start()
         }
     }
 }
