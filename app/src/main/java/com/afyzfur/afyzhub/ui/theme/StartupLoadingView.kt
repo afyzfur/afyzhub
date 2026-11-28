@@ -6,9 +6,9 @@ import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Outline
 import android.graphics.RectF
 import android.view.View
-import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -85,6 +85,15 @@ private class LoadingTrackView(context: Context, dark: Boolean) : View(context) 
     private val accentColor = Color.rgb(252, 164, 60)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val trackBounds = RectF()
+    init {
+        clipToOutline = true
+        outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, view.height / 2f)
+            }
+        }
+    }
+
     private var phase = 0.25f
     private var ticker: ValueAnimator? = null
     val loadingAnimationRunning: Boolean get() = ticker?.isRunning == true
