@@ -30,18 +30,27 @@ fun ModelParametersScreen(
     viewModel: ModelParametersViewModel = koinViewModel()
 ) {
     val parameters by viewModel.parameters.collectAsState()
+    val groups by viewModel.groups.collectAsState()
+    val selectedId by viewModel.selectedGroup.collectAsState()
+    val binding by viewModel.bindingKey.collectAsState()
+    val profile by viewModel.profileLabel.collectAsState()
     val provider by viewModel.provider.collectAsState()
     val errors by viewModel.errors.collectAsState()
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             SettingsPageHeader(category?.let { parameterCategoryTitles[it] } ?: "模型与参数配置", onNavigateBack)
             val current = parameters
-            if (current == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-            else ModelParametersContent(
-                parameters = current, provider = provider, category = category, errors = errors,
+            if (current == null && groups.groups.isEmpty() && selectedId.isEmpty()) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    ParameterGroupControls(groups, selectedId, binding, profile, viewModel)
+                }
+            } else key(selectedId) { ModelParametersContent(
+                parameters = current ?: GenerationParameters(), provider = provider, category = category, errors = errors,
                 onOpenCategory = onOpenCategory, onSetParameter = viewModel::setParameter,
-                onSetCustom = viewModel::setCustom, onSetUnit = viewModel::setUnit, onReset = viewModel::reset
-            )
+                onSetCustom = viewModel::setCustom, onSetUnit = viewModel::setUnit, onReset = viewModel::reset,
+                groupName = groups.groups.firstOrNull { it.id == selectedId }?.name.orEmpty(),
+                groupControls = if (category == null) { { ParameterGroupControls(groups, selectedId, binding, profile, viewModel) } } else null
+            ) }
         }
     }
 }
@@ -54,16 +63,19 @@ internal fun ModelParametersContent(
     onSetParameter: (String, Double?) -> Unit,
     onSetCustom: (Boolean, String) -> Unit,
     onSetUnit: (TokenUnit) -> Unit = {},
-    onReset: () -> Unit
+    onReset: () -> Unit,
+    groupName: String = "",
+    groupControls: (@Composable () -> Unit)? = null
 ) {
     var confirmReset by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (category == null) {
             SettingsIntroCard(
                 title = "让回复更合心意",
-                body = "按需调整生成长度、采样与重复控制。设置对所有配置组生效，未启用的参数使用模型默认值。",
+                body = "按需调整生成长度、采样与重复控制。每个分组独立保存，仅影响绑定它的 API 配置。",
                 icon = Icons.Default.Tune, accent = SettingsIntroAccent.SECONDARY
             )
+            groupControls?.invoke()
             SettingsCategoryTitle("参数设置")
             SettingsGroup {
                 parameterCategoryTitles.forEachIndexed { index, title ->
@@ -76,11 +88,11 @@ internal fun ModelParametersContent(
             }
             SettingsCategoryTitle("管理")
             SettingsGroup {
-                SettingsActionItem(Icons.Default.Refresh, "重置所有参数", "清空已设数值与自定义参数") { confirmReset = true }
+                SettingsActionItem(Icons.Default.Refresh, "重置本组参数", "仅清空当前分组的参数") { confirmReset = true }
             }
         } else {
             Text(
-                "当前协议：${provider.displayName} · 设置对所有配置组生效",
+                "${groupName.ifBlank { "参数分组" }} · 当前协议：${provider.displayName}",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp)
             )
@@ -192,5 +204,62 @@ private fun CustomParametersEditor(parameters: GenerationParameters, provider: A
             (problem ?: error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             FilledTonalButton(onClick = { onSetCustom(true, text) }, enabled = problem == null, modifier = Modifier.align(Alignment.End)) { Text("保存并启用") }
         }
+    }
+}
+
+@Composable
+internal fun ParameterGroupControls(
+    store: ParameterGroupStore, selectedId: String, binding: String, profile: String,
+    viewModel: ModelParametersViewModel
+) {
+    var action by remember { mutableStateOf<String?>(null) }
+    var name by remember { mutableStateOf("") }
+    val selected = store.groups.firstOrNull { it.id == selectedId }
+    val bound = store.groupFor(binding)
+    SettingsCategoryTitle("参数分组")
+    SettingsGroup {
+        if (selected != null) SettingsDropdownItem(
+            icon = Icons.Default.Tune, title = "编辑分组", subtitle = "仅编辑此组，不会自动切换当前 API 的绑定",
+            options = store.groups, selected = selected, label = { it.name }, onSelect = { viewModel.selectGroup(it.id) }
+        )
+        SettingsActionItem(Icons.Default.Tune, "新建分组", "从模型默认参数开始") { name = ""; action = "新建分组" }
+        if (selected != null) {
+            SettingsActionItem(Icons.Default.Tune, "复制分组", "复制 ${selected.name} 的全部设置") { name = "${selected.name} 副本"; action = "复制分组" }
+            SettingsActionItem(Icons.Default.Tune, "重命名分组", selected.name) { name = selected.name; action = "重命名分组" }
+            SettingsActionItem(Icons.Default.Refresh, "删除分组", "绑定此组的 API 将恢复模型默认参数", destructive = true) { action = "删除分组" }
+        }
+    }
+    SettingsCategoryTitle("当前 API · $profile")
+    SettingsGroup {
+        val none = ParameterGroup("", "未设置（模型默认）")
+        SettingsDropdownItem(
+            icon = Icons.Default.Tune, title = "使用的参数分组", subtitle = "仅对当前 API 配置生效",
+            options = listOf(none) + store.groups, selected = bound ?: none, label = { it.name },
+            onSelect = { viewModel.bindCurrentApi(it.id.takeIf { id -> id.isNotEmpty() }) }
+        )
+    }
+    val errors by viewModel.errors.collectAsState()
+    errors["groups"]?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(20.dp)) }
+    action?.let { title ->
+        AlertDialog(
+            onDismissRequest = { action = null }, title = { Text(title) },
+            text = {
+                if (title == "删除分组") Text("删除 ${selected?.name.orEmpty()}？使用此组的 API 将恢复模型默认参数。")
+                else OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("分组名称") }, singleLine = true, modifier = Modifier.testTag("parameter-group-name").keepEditorVisible())
+            },
+            confirmButton = { TextButton(
+                enabled = title == "删除分组" || name.isNotBlank(),
+                onClick = {
+                    when (title) {
+                        "新建分组" -> viewModel.addGroup(name)
+                        "复制分组" -> viewModel.addGroup(name, true)
+                        "重命名分组" -> viewModel.renameGroup(name)
+                        "删除分组" -> viewModel.deleteGroup()
+                    }
+                    action = null
+                }
+            ) { Text("确定") } },
+            dismissButton = { TextButton(onClick = { action = null }) { Text("取消") } }
+        )
     }
 }

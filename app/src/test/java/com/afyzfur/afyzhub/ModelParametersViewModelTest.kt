@@ -78,4 +78,28 @@ class ModelParametersViewModelTest {
             } finally { owner.clear() }
         } finally { Dispatchers.resetMain() }
     }
+    @Test fun queuedEditsCaptureGroupEvenWhenSelectionChangesImmediately() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = SettingsRepository(SlowStore(), backgroundScope)
+            val second = repository.addParameterGroup("另一组")
+            val vm = ModelParametersViewModel(repository, dispatcher)
+            val owner = androidx.lifecycle.ViewModelStore()
+            owner.put("parameters", vm)
+            try {
+                vm.parameters.filterNotNull().first()
+                val first = vm.selectedGroup.value
+                vm.setParameter("temperature", 0.2)
+                vm.selectGroup(second)
+                vm.setParameter("temperature", 0.8)
+                vm.awaitPendingWrites()
+                val groups = repository.currentParameterGroups()
+                assertEquals(0.2, groups.groups.first { it.id == first }.parameters.values["temperature"])
+                assertEquals(0.8, groups.groups.first { it.id == second }.parameters.values["temperature"])
+                assertEquals(0.8, vm.parameters.value?.values?.get("temperature"))
+            } finally { owner.clear() }
+        } finally { Dispatchers.resetMain() }
+    }
+
 }

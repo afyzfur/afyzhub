@@ -4,7 +4,7 @@ import com.afyzfur.afyzhub.domain.model.AiProvider
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 
-/** A null value means disabled; request serializers must omit it. Global across profiles. */
+/** A null value means disabled; request serializers must omit it. Stored independently in each parameter group. */
 @Serializable
 data class GenerationParameters(
     val values: Map<String, Double> = emptyMap(),

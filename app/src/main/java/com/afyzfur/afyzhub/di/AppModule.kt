@@ -36,7 +36,7 @@ val appModule = module {
     viewModel { SettingsViewModel(get(), get()) }
     viewModel { com.afyzfur.afyzhub.ui.settings.ModelParametersViewModel(get()) }
     viewModel { ApiProfilesViewModel(get()) }
-    viewModel { ProfileModelsViewModel(get()) }
+    viewModel { ProfileModelsViewModel(get(), get()) }
     // 图片存取需要 Context，用 androidContext() 注入
     single { ImageStore(androidContext()) }
     viewModel { UiPreferencesViewModel(get(), get()) }

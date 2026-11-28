@@ -36,7 +36,8 @@ import kotlinx.coroutines.flow.stateIn
 class SettingsRepository(
     private val dataStore: DataStore<Preferences>,
     scope: CoroutineScope
-) : SettingsProvider, UiSettingsAccess by UiSettingsStore(dataStore, scope) {
+) : SettingsProvider, UiSettingsAccess by UiSettingsStore(dataStore, scope),
+    ParameterGroupsAccess by ParameterGroupsStore(dataStore) {
     val credentialsUnavailable: StateFlow<Boolean> =
         (dataStore as? EncryptedPreferencesStore)?.credentialsUnavailable
             ?: kotlinx.coroutines.flow.MutableStateFlow(false)
@@ -61,57 +62,17 @@ class SettingsRepository(
         scope.launch {
             // The encrypted boundary migrates legacy values atomically on the first edit.
             // DataStore retains the original file if encryption fails.
-            try { dataStore.updateData { it } }
+            try {
+                dataStore.edit { prefs ->
+                    val key = stringPreferencesKey("parameter_groups_v1")
+                    if (prefs[key] == null) prefs[key] = profileJson.encodeToString(ParameterGroupStore.serializer(), readParameterGroups(prefs))
+                }
+            }
             catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 java.util.logging.Logger.getLogger("AfyzHub.Settings").warning("Credential migration failed; original preferences preserved: ${e.javaClass.simpleName}")
             }
         }
-    }
-
-    private val generationParametersKey = stringPreferencesKey("generation_parameters_v1")
-
-    private fun readGenerationParameters(prefs: Preferences): GenerationParameters = try {
-        prefs[generationParametersKey]?.let {
-            profileJson.decodeFromString(GenerationParameters.serializer(), it)
-        }?.takeIf { it.validate() == null } ?: GenerationParameters()
-    } catch (_: kotlinx.serialization.SerializationException) {
-        GenerationParameters()
-    } catch (_: IllegalArgumentException) {
-        GenerationParameters()
-    }
-
-    suspend fun setGenerationParameter(key: String, value: Double?) {
-        dataStore.edit { prefs ->
-            val current = readGenerationParameters(prefs)
-            val values = current.values.toMutableMap().apply { if (value == null) remove(key) else put(key, value) }
-            val remembered = current.savedValues.toMutableMap().apply {
-                current.values[key]?.let { put(key, it) }
-                if (value != null) put(key, value)
-            }
-            val next = current.copy(values = values, savedValues = remembered)
-            require(next.validate() == null) { next.validate().orEmpty() }
-            prefs[generationParametersKey] = profileJson.encodeToString(GenerationParameters.serializer(), next)
-        }
-    }
-
-    suspend fun setCustomGenerationParameters(enabled: Boolean, raw: String) {
-        require(validateCustomParameters(raw) == null) { validateCustomParameters(raw).orEmpty() }
-        dataStore.edit { prefs ->
-            val next = readGenerationParameters(prefs).copy(customEnabled = enabled, customJson = raw)
-            prefs[generationParametersKey] = profileJson.encodeToString(GenerationParameters.serializer(), next)
-        }
-    }
-
-    suspend fun setTokenUnit(unit: TokenUnit) {
-        dataStore.edit { prefs ->
-            val next = readGenerationParameters(prefs).copy(tokenUnit = unit)
-            prefs[generationParametersKey] = profileJson.encodeToString(GenerationParameters.serializer(), next)
-        }
-    }
-
-    suspend fun resetGenerationParameters() {
-        dataStore.edit { it.remove(generationParametersKey) }
     }
 
     private val providerKey = stringPreferencesKey(Constants.KEY_PROVIDER)
@@ -177,6 +138,8 @@ class SettingsRepository(
     /** 覆盖写入全部配置组。增删改都走这里，调用方先拿到完整 store 再改 */
     suspend fun saveProfiles(store: ApiProfileStore) {
         dataStore.edit { prefs ->
+            val parameterKey = stringPreferencesKey("parameter_groups_v1")
+            if (prefs[parameterKey] == null) prefs[parameterKey] = profileJson.encodeToString(ParameterGroupStore.serializer(), readParameterGroups(prefs))
             prefs[apiProfilesKey] = profileJson.encodeToString(ApiProfileStore.serializer(), store)
             // 手工建过组之后就不该再被旧配置迁移覆盖
             prefs[profilesMigratedKey] = true
@@ -222,7 +185,14 @@ class SettingsRepository(
         )
 
         dataStore.edit { edit ->
+            val parameters = readParameterGroups(edit)
             if (migrated.profiles.isNotEmpty()) {
+                val oldBinding = parameters.bindings[parameterBindingKey(edit)]
+                if (oldBinding != null) {
+                    val key = stringPreferencesKey("parameter_groups_v1")
+                    val next = parameters.copy(bindings = parameters.bindings + (requireNotNull(migrated.active).id to oldBinding))
+                    edit[key] = profileJson.encodeToString(ParameterGroupStore.serializer(), next)
+                }
                 edit[apiProfilesKey] = profileJson.encodeToString(ApiProfileStore.serializer(), migrated)
             }
             edit[profilesMigratedKey] = true
@@ -248,7 +218,8 @@ class SettingsRepository(
                 apiKey = active.apiKey,
                 model = active.effectiveModel,
                 baseUrl = normalizeBaseUrl(active.effectiveBaseUrl, active.provider),
-                generationParameters = readGenerationParameters(prefs),
+                generationParameters = readParameterGroups(prefs).parametersFor(parameterBindingKey(prefs)),
+                parameterBindingKey = parameterBindingKey(prefs),
                 streamEnabled = prefs[streamKey] ?: true,
                 thinkingEnabled = prefs[thinkingEnabledKey] ?: (ThinkingEffort.legacyThinkingEnabled(prefs[thinkingEffortKey]) ?: false),
                 thinkingEffort = ThinkingEffort.fromId(prefs[thinkingEffortKey]),
@@ -270,7 +241,8 @@ class SettingsRepository(
                 apiKey = readApiKey(prefs, provider),
                 model = readModel(prefs, provider),
                 baseUrl = readBaseUrl(prefs, provider),
-                generationParameters = readGenerationParameters(prefs),
+                generationParameters = readParameterGroups(prefs).parametersFor(parameterBindingKey(prefs)),
+                parameterBindingKey = parameterBindingKey(prefs),
                 streamEnabled = prefs[streamKey] ?: true,
                 thinkingEnabled = prefs[thinkingEnabledKey] ?: (ThinkingEffort.legacyThinkingEnabled(prefs[thinkingEffortKey]) ?: false),
                 thinkingEffort = ThinkingEffort.fromId(prefs[thinkingEffortKey]),
@@ -346,6 +318,10 @@ class SettingsRepository(
 
     override suspend fun current(): AppSettings = settingsFlow.first()
 
+    suspend fun parametersForProfile(profileId: String): GenerationParameters =
+        currentParameterGroups().parametersFor(profileId)
+
+
     /** 读取指定提供商的配置，用于设置页在切换时回填。 */
     suspend fun configFor(provider: AiProvider): AppSettings {
         val prefs = dataStore.data.first()
@@ -389,6 +365,8 @@ class SettingsRepository(
         streamEnabled: Boolean
     ) {
         dataStore.edit { prefs ->
+            val key = stringPreferencesKey("parameter_groups_v1")
+            if (prefs[key] == null) prefs[key] = profileJson.encodeToString(ParameterGroupStore.serializer(), readParameterGroups(prefs))
             prefs[providerKey] = provider.id
             prefs[apiKeyKey(provider)] = apiKey.trim()
             prefs[modelKey(provider)] = model.trim().ifBlank { provider.fallbackModel }

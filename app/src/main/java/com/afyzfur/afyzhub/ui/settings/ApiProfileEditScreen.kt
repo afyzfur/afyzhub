@@ -67,6 +67,8 @@ fun ApiProfileEditScreen(
     settingsViewModel: SettingsViewModel = koinViewModel()
 ) {
     val store by viewModel.store.collectAsState()
+    val parameterGroups by viewModel.parameterGroups.collectAsState()
+    val parameterBindingError by viewModel.parameterBindingError.collectAsState()
     val profile = store.profiles.firstOrNull { it.id == profileId }
     // Gemini 原生搜索开关: 全局项但只在此页(provider=GEMINI 时)出现
     val geminiSearchEnabled by settingsViewModel.geminiSearchEnabled.collectAsState()
@@ -205,6 +207,18 @@ fun ApiProfileEditScreen(
                         placeholder = apiKeyHint(profile.provider),
                         passwordVisibleToggle = true
                     )
+                }
+
+                SettingsCategoryTitle("模型参数")
+                SettingsGroup {
+                    val none = com.afyzfur.afyzhub.data.settings.ParameterGroup("", "未设置（模型默认）")
+                    SettingsDropdownItem(
+                        icon = IconBolt, title = "参数分组", subtitle = "各组参数独立，仅影响绑定此组的配置",
+                        options = listOf(none) + parameterGroups.groups,
+                        selected = parameterGroups.groupFor(profileId) ?: none,
+                        label = { it.name }, onSelect = { viewModel.bindParameters(profileId, it.id.takeIf { id -> id.isNotEmpty() }) }
+                    )
+                    parameterBindingError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(20.dp)) }
                 }
 
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_19398128e0f8))

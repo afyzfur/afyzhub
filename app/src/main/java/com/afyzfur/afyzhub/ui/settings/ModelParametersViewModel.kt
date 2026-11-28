@@ -15,6 +15,24 @@ class ModelParametersViewModel(
     private val repository: SettingsRepository,
     private val writeDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
+    private val mutableGroups = MutableStateFlow(ParameterGroupStore())
+    val groups = mutableGroups.asStateFlow()
+    private val mutableSelected = MutableStateFlow("")
+    val selectedGroup = mutableSelected.asStateFlow()
+    private val mutableBindingKey = MutableStateFlow("legacy:openai")
+    val bindingKey = mutableBindingKey.asStateFlow()
+    private val mutableProfileLabel = MutableStateFlow("")
+    val profileLabel = mutableProfileLabel.asStateFlow()
+
+    private suspend fun refreshGroups() {
+        val store = repository.currentParameterGroups()
+        mutableGroups.value = store
+        if (store.groups.none { it.id == mutableSelected.value }) {
+            mutableSelected.value = store.groupFor(mutableBindingKey.value)?.id ?: store.groups.firstOrNull()?.id.orEmpty()
+        }
+        mutableParameters.value = store.groups.firstOrNull { it.id == mutableSelected.value }?.parameters
+    }
+
     private val mutableParameters = MutableStateFlow<GenerationParameters?>(null)
     val parameters = mutableParameters.asStateFlow()
     private val mutableProvider = MutableStateFlow(AiProvider.DEFAULT)
@@ -32,16 +50,25 @@ class ModelParametersViewModel(
 
     init {
         viewModelScope.launch {
-            repository.settingsFlow.map { it.provider }.distinctUntilChanged().collect { mutableProvider.value = it }
-        }
-        viewModelScope.launch {
-            repository.settingsFlow.map { it.generationParameters }.distinctUntilChanged().collect {
-                if (pending == 0) mutableParameters.value = it
+            repository.settingsFlow.collect {
+                mutableProvider.value = it.provider
+                mutableBindingKey.value = it.parameterBindingKey
+                mutableProfileLabel.value = it.profileLabel
             }
         }
         viewModelScope.launch {
-            val initial = repository.current().generationParameters
-            if (pending == 0) mutableParameters.value = initial
+            repository.parameterGroupsFlow.collect { store ->
+                mutableGroups.value = store
+                if (pending == 0) {
+                    if (store.groups.none { it.id == mutableSelected.value }) {
+                        mutableSelected.value = store.groupFor(mutableBindingKey.value)?.id ?: store.groups.firstOrNull()?.id.orEmpty()
+                    }
+                    mutableParameters.value = store.groups.firstOrNull { it.id == mutableSelected.value }?.parameters
+                }
+            }
+        }
+        viewModelScope.launch {
+            refreshGroups()
             for (edit in edits) {
                 try { withContext(writeDispatcher) { edit.persist() } }
                 catch (e: Exception) {
@@ -49,8 +76,7 @@ class ModelParametersViewModel(
                     mutableErrors.update { it + (edit.key to (e.message ?: "保存失败，请重试")) }
                 }
                 if (pending == 1) {
-                    val confirmed = repository.current().generationParameters
-                    if (pending == 1) mutableParameters.value = confirmed
+                    refreshGroups()
                 }
                 pending--
             }
@@ -58,7 +84,7 @@ class ModelParametersViewModel(
     }
 
     private fun enqueue(key: String, next: GenerationParameters, persist: suspend () -> Unit) {
-        if (mutableParameters.value == null) return
+        if (mutableParameters.value == null && key != "groups") return
         mutableParameters.value = next
         mutableErrors.update { it - key }
         pending++
@@ -76,20 +102,57 @@ class ModelParametersViewModel(
         )
         val problem = next.validate()
         if (problem != null) { mutableErrors.update { it + (key to problem) }; return }
-        enqueue(key, next) { repository.setGenerationParameter(key, value) }
+        val id = mutableSelected.value
+        enqueue(key, next) { repository.setGenerationParameter(key, value, id) }
     }
 
     fun setCustom(enabled: Boolean, raw: String) {
         val current = mutableParameters.value ?: return
         val problem = validateCustomParameters(raw)
         if (problem != null) { mutableErrors.update { it + ("custom" to problem) }; return }
-        enqueue("custom", current.copy(customEnabled = enabled, customJson = raw)) { repository.setCustomGenerationParameters(enabled, raw) }
+        val id = mutableSelected.value
+        enqueue("custom", current.copy(customEnabled = enabled, customJson = raw)) { repository.setCustomGenerationParameters(enabled, raw, id) }
     }
 
     fun setUnit(unit: TokenUnit) {
         val current = mutableParameters.value ?: return
-        enqueue("unit", current.copy(tokenUnit = unit)) { repository.setTokenUnit(unit) }
+        val id = mutableSelected.value
+        enqueue("unit", current.copy(tokenUnit = unit)) { repository.setTokenUnit(unit, id) }
     }
 
-    fun reset() { enqueue("reset", GenerationParameters()) { repository.resetGenerationParameters() } }
+    fun reset() {
+        val id = mutableSelected.value
+        enqueue("reset", GenerationParameters()) { repository.resetGenerationParameters(id) }
+    }
+
+    fun selectGroup(id: String) {
+        // Selection is an ordered operation; later edits must not land in the previous group.
+        mutableSelected.value = id
+        mutableParameters.value = mutableGroups.value.groups.firstOrNull { it.id == id }?.parameters
+        mutableErrors.value = emptyMap()
+    }
+
+    fun addGroup(name: String, copy: Boolean = false) {
+        val source = mutableSelected.value.takeIf { copy }
+        val id = java.util.UUID.randomUUID().toString()
+        enqueue("groups", mutableParameters.value ?: GenerationParameters()) {
+            repository.addParameterGroup(name, source, id)
+            withContext(Dispatchers.Main.immediate) { mutableSelected.value = id }
+        }
+    }
+
+    fun renameGroup(name: String) {
+        val id = mutableSelected.value
+        enqueue("groups", mutableParameters.value ?: GenerationParameters()) { repository.renameParameterGroup(id, name) }
+    }
+
+    fun deleteGroup() {
+        val id = mutableSelected.value
+        enqueue("groups", mutableParameters.value ?: GenerationParameters()) { repository.deleteParameterGroup(id) }
+    }
+
+    fun bindCurrentApi(id: String?) {
+        val binding = mutableBindingKey.value
+        enqueue("groups", mutableParameters.value ?: GenerationParameters()) { repository.bindParameterGroup(binding, id) }
+    }
 }

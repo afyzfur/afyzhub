@@ -33,7 +33,8 @@ sealed interface TestResult {
 }
 
 class ProfileModelsViewModel(
-    private val clientRegistry: ChatClientRegistry
+    private val clientRegistry: ChatClientRegistry,
+    private val settingsRepository: com.afyzfur.afyzhub.data.settings.SettingsRepository
 ) : ViewModel() {
 
     private val _loading = MutableStateFlow(false)
@@ -58,6 +59,7 @@ class ProfileModelsViewModel(
             _error.value = null
             try {
                 val probe = AppSettings(
+                    generationParameters = settingsRepository.parametersForProfile(profile.id),
                     provider = profile.provider,
                     apiKey = profile.apiKey,
                     model = profile.effectiveModel,
@@ -108,6 +110,7 @@ class ProfileModelsViewModel(
             val startedAt = System.currentTimeMillis()
             try {
                 val probe = AppSettings(
+                    generationParameters = settingsRepository.parametersForProfile(profile.id),
                     provider = profile.provider,
                     apiKey = profile.apiKey,
                     model = profile.effectiveModel,
