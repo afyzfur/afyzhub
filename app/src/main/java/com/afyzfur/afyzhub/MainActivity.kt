@@ -194,12 +194,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun revealStartupContent() {
-        if (!systemSplashExited || !startupPreferencesReady || startupAnimator != null || startupLoading == null) return
+        if (!startupPreferencesReady || startupAnimator != null || startupLoading == null) return
         if (recreatingStartup) {
+            // Android may not dispatch a system-splash exit callback for Activity recreation.
+            // Release the recreated content directly after its persisted theme is composed.
+            systemSplashExited = true
             startupReveal = 1f
             removeStartupLoading()
             return
         }
+        if (!systemSplashExited) return
         // No minimum display time: finish as soon as the actual first themed content is ready.
         startupAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 360L
