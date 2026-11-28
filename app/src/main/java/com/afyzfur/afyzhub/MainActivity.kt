@@ -116,7 +116,9 @@ class MainActivity : ComponentActivity() {
             startupLoading?.isLaidOut != true || (recreatingStartup && !startupPreferencesReady)
         }
         splashScreen.setOnExitAnimationListener { provider ->
-            startupLoading?.alignIconWith(provider.iconView)
+            runCatching { provider.iconView }.getOrNull()?.let { icon ->
+                startupLoading?.alignIconWith(icon)
+            }
             systemSplashExited = true
             provider.remove()
             revealStartupContent()
