@@ -711,11 +711,34 @@ class GenerationClientTest {
             else client.complete(listOf(ChatTurn("user", "hi")), settings)
             val request = body(transport)
             val target = if (provider == AiProvider.GEMINI) checkNotNull(request["generationConfig"]).jsonObject else request
-            assertEquals("0.4", target["temperature"]?.jsonPrimitive?.content)
+            if (provider == AiProvider.ANTHROPIC) assertNull(target["temperature"])
+            else assertEquals("0.4", target["temperature"]?.jsonPrimitive?.content)
             assertEquals("42", target["seed"]?.jsonPrimitive?.content)
             assertEquals("5000", target[if (provider == AiProvider.GEMINI) "maxOutputTokens" else "max_tokens"]?.jsonPrimitive?.content)
             assertEquals("0.8", target[if (provider == AiProvider.GEMINI) "topP" else "top_p"]?.jsonPrimitive?.content)
-            if (provider != AiProvider.OPENAI) assertNull(target["presence_penalty"])
+            if (provider == AiProvider.GEMINI) assertEquals("0.5", target["presencePenalty"]?.jsonPrimitive?.content)
+            if (provider == AiProvider.ANTHROPIC) assertNull(target["presence_penalty"])
+        }
+    }
+}
+
+class ProtocolUrlCompatibilityTest {
+    @Test fun protocolPathsOverlapWithoutLosingRelayPrefixesOrQuery() {
+        val transport = HttpTransport(okhttp3.OkHttpClient(), com.afyzfur.afyzhub.data.log.RequestLogStore(persistDir = null))
+        val resolve = HttpTransport::class.java.getDeclaredMethod("resolveUrl", String::class.java, String::class.java, Map::class.java)
+        resolve.isAccessible = true
+        val cases = listOf(
+            Triple("https://relay.example/", "v1/chat/completions", "/v1/chat/completions"),
+            Triple("https://relay.example/v1/", "v1/chat/completions", "/v1/chat/completions"),
+            Triple("https://relay.example/claude/v1/", "v1/messages", "/claude/v1/messages"),
+            Triple("https://relay.example/gemini/v1beta/", "v1beta/models/gemini-2.5-flash:generateContent", "/gemini/v1beta/models/gemini-2.5-flash:generateContent"),
+            Triple("https://relay.example/v1beta/models", "v1beta/models", "/v1beta/models"),
+            Triple("https://relay.example/openai", "v1/models", "/openai/v1/models")
+        )
+        for ((base, path, expected) in cases) {
+            val url = resolve.invoke(transport, base, path, mapOf("alt" to "sse")) as okhttp3.HttpUrl
+            assertEquals(expected, url.encodedPath)
+            assertEquals("sse", url.queryParameter("alt"))
         }
     }
 }

@@ -34,6 +34,7 @@ val appModule = module {
     viewModel { ChatHostViewModel(get(), get(), get()) }
     viewModel { ChatViewModel(get(), get(), get()) }
     viewModel { SettingsViewModel(get(), get()) }
+    viewModel { com.afyzfur.afyzhub.ui.settings.ModelParametersViewModel(get()) }
     viewModel { ApiProfilesViewModel(get()) }
     viewModel { ProfileModelsViewModel(get()) }
     // 图片存取需要 Context，用 androidContext() 注入

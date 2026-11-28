@@ -26,16 +26,10 @@ internal fun applyGenerationParameters(body: String, settings: AppSettings, json
         require(!(provider == AiProvider.ANTHROPIC && spec == GenerationParameter.TEMPERATURE && value > 1.0)) {
             "Claude 温度范围为 0～1，请调整温度或关闭此参数"
         }
-        val name = when {
-            provider == AiProvider.GEMINI -> when (spec) {
-                GenerationParameter.MAX_TOKENS -> "maxOutputTokens"
-                GenerationParameter.TOP_P -> "topP"
-                GenerationParameter.TOP_K -> "topK"
-                else -> spec.apiName
-            }
-            provider == AiProvider.OPENAI && nativeThinking && spec == GenerationParameter.MAX_TOKENS -> "max_completion_tokens"
-            else -> spec.apiName
-        }
+        if (provider == AiProvider.ANTHROPIC && spec == GenerationParameter.TEMPERATURE &&
+            parameters.values.containsKey("top_p")) continue
+        val name = if (provider == AiProvider.OPENAI && nativeThinking && spec == GenerationParameter.MAX_TOKENS)
+            "max_completion_tokens" else spec.requestName(provider)
         if (provider == AiProvider.ANTHROPIC && spec == GenerationParameter.MAX_TOKENS) {
             val budget = root["thinking"]?.jsonObject?.get("budget_tokens")?.jsonPrimitive?.intOrNull
             require(budget == null || value > budget) { "最大生成 Token 数必须大于 Claude 思考预算 $budget" }

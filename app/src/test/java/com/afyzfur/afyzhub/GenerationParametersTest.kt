@@ -61,6 +61,31 @@ class GenerationParametersTest {
         assertEquals("end", request["stop"]?.jsonArray?.first()?.jsonPrimitive?.content)
     }
 
+    @Test fun tokenUnitsConvertExactlyAndRejectFractionsOrOverflow() {
+        assertEquals(32000.0, TokenUnit.K.parse("32"))
+        assertEquals(32000.0, TokenUnit.M.parse("0.032"))
+        assertEquals("0.004096", TokenUnit.M.display(4096.0))
+        assertEquals(4096.0, TokenUnit.K.parse("4.096"))
+        assertNull(TokenUnit.K.parse("0.0001"))
+        assertNull(TokenUnit.M.parse("2148"))
+        assertNull(TokenUnit.K.parse("NaN"))
+        assertEquals("未设置", GenerationParameters().summary(0))
+        assertTrue(GenerationParameters(mapOf("max_tokens" to 32000.0)).summary(0).contains("32 K"))
+    }
+
+    @Test fun disabledValueAndUnitSurviveReopening() = runTest {
+        val store = Store()
+        val repository = SettingsRepository(store, backgroundScope)
+        repository.setGenerationParameter("max_tokens", 32000.0)
+        repository.setTokenUnit(TokenUnit.M)
+        repository.setGenerationParameter("max_tokens", null)
+        val reopened = SettingsRepository(store, backgroundScope).current().generationParameters
+        assertNull(reopened.values["max_tokens"])
+        assertEquals(32000.0, reopened.savedValues["max_tokens"])
+        assertEquals(TokenUnit.M, reopened.tokenUnit)
+        assertEquals("未设置", reopened.summary(0))
+    }
+
     @Test fun disabledParametersLeaveRequestUnchanged() {
         val body = "{\"model\":\"x\",\"stream\":true}"
         assertEquals(json.parseToJsonElement(body), json.parseToJsonElement(applyGenerationParameters(body, AppSettings(), json)))
@@ -79,7 +104,7 @@ class GenerationParametersTest {
         val result = json.parseToJsonElement(applyGenerationParameters("{\"generationConfig\":{\"thinkingConfig\":{\"thinkingBudget\":0}}}", settings, json)).jsonObject["generationConfig"]?.jsonObject
         assertNotNull(result?.get("thinkingConfig"))
         assertEquals(10, result?.get("topK")?.jsonPrimitive?.int)
-        assertNull(result?.get("presence_penalty"))
+        assertEquals(1.0, result?.get("presencePenalty")?.jsonPrimitive?.double)
     }
 
     @Test fun claudeThinkingRejectsOutputBelowBudgetAndOmitsSampling() {

@@ -262,9 +262,13 @@ class HttpTransport(
             ?: throw IOException("API 地址无效：$baseUrl")
 
         val builder = base.newBuilder()
-        path.trim('/').split('/').filter { it.isNotEmpty() }.forEach {
-            builder.addPathSegment(it)
-        }
+        val existing = base.pathSegments.filter { it.isNotEmpty() }
+        val requested = path.trim('/').split('/').filter { it.isNotEmpty() }
+        val overlap = (minOf(existing.size, requested.size) downTo 1).firstOrNull {
+            existing.takeLast(it) == requested.take(it)
+        } ?: 0
+        // addPathSegment consumes a trailing empty segment, preserving relay prefixes.
+        requested.drop(overlap).forEach { builder.addPathSegment(it) }
         query.forEach { (k, v) -> builder.addQueryParameter(k, v) }
         return builder.build()
     }

@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -84,7 +85,11 @@ class SettingsRepository(
         dataStore.edit { prefs ->
             val current = readGenerationParameters(prefs)
             val values = current.values.toMutableMap().apply { if (value == null) remove(key) else put(key, value) }
-            val next = current.copy(values = values)
+            val remembered = current.savedValues.toMutableMap().apply {
+                current.values[key]?.let { put(key, it) }
+                if (value != null) put(key, value)
+            }
+            val next = current.copy(values = values, savedValues = remembered)
             require(next.validate() == null) { next.validate().orEmpty() }
             prefs[generationParametersKey] = profileJson.encodeToString(GenerationParameters.serializer(), next)
         }
@@ -94,6 +99,13 @@ class SettingsRepository(
         require(validateCustomParameters(raw) == null) { validateCustomParameters(raw).orEmpty() }
         dataStore.edit { prefs ->
             val next = readGenerationParameters(prefs).copy(customEnabled = enabled, customJson = raw)
+            prefs[generationParametersKey] = profileJson.encodeToString(GenerationParameters.serializer(), next)
+        }
+    }
+
+    suspend fun setTokenUnit(unit: TokenUnit) {
+        dataStore.edit { prefs ->
+            val next = readGenerationParameters(prefs).copy(tokenUnit = unit)
             prefs[generationParametersKey] = profileJson.encodeToString(GenerationParameters.serializer(), next)
         }
     }
@@ -144,7 +156,7 @@ class SettingsRepository(
      */
     val apiProfilesFlow: Flow<ApiProfileStore> = dataStore.data.map { prefs ->
         readProfiles(prefs)
-    }.flowOn(Dispatchers.Default)
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     val apiProfiles: StateFlow<ApiProfileStore> = apiProfilesFlow.stateIn(
         scope = scope,

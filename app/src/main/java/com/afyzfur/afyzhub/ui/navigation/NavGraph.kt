@@ -14,6 +14,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.derivedStateOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.remember
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -82,6 +84,9 @@ sealed class Screen(val route: String) {
     object QuickPromptsSettings : Screen("settings/quick_prompts")
     object RequestLog : Screen("settings/request_log")
     object ModelParameters : Screen("settings/model_parameters")
+    object ModelParametersDetail : Screen("settings/model_parameters/{category}") {
+        fun routeFor(category: Int) = "settings/model_parameters/$category"
+    }
     object MemorySettings : Screen("settings/memory")
     object AboutSettings : Screen("settings/about")
     object Changelog : Screen("settings/changelog")
@@ -97,8 +102,9 @@ fun NavGraph() {
             com.afyzfur.afyzhub.data.settings.SettingsRepository::class.java
         )
     // Only this field: unrelated saves such as thinking effort must not recompose the NavHost.
-    val settingsState = settingsRepo.settings.collectAsState()
-    val browserEnabled by remember { derivedStateOf { settingsState.value.inAppBrowserEnabled } }
+    val browserEnabled by remember(settingsRepo) {
+        settingsRepo.settingsFlow.map { it.inAppBrowserEnabled }.distinctUntilChanged()
+    }.collectAsState(initial = true)
     val uiPreferences by settingsRepo.uiPreferences.collectAsState()
     // AnimatedContent remembers transforms for existing entries. Reading a new mode
     // alone cannot clear the old alpha/offset tracks on the first pop. Recreate only
@@ -192,7 +198,19 @@ fun NavGraph() {
         }
 
         composable(Screen.ModelParameters.route) {
-            com.afyzfur.afyzhub.ui.settings.ModelParametersScreen(onNavigateBack = { navController.popBackStack() })
+            com.afyzfur.afyzhub.ui.settings.ModelParametersScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenCategory = { navController.navigate(Screen.ModelParametersDetail.routeFor(it)) }
+            )
+        }
+        composable(Screen.ModelParametersDetail.route) { entry ->
+            com.afyzfur.afyzhub.ui.settings.ModelParametersScreen(
+                onNavigateBack = { navController.popBackStack() },
+                category = entry.arguments?.getString("category")?.toIntOrNull()?.takeIf { it in 0..3 },
+                viewModel = org.koin.androidx.compose.koinViewModel(
+                    viewModelStoreOwner = remember(entry) { navController.getBackStackEntry(Screen.ModelParameters.route) }
+                )
+            )
         }
         composable(Screen.MemorySettings.route) {
             com.afyzfur.afyzhub.ui.settings.MemoryScreen(onNavigateBack = { navController.popBackStack() })
