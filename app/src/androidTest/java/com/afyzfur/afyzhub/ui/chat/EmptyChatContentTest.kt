@@ -29,7 +29,7 @@ class EmptyChatContentTest {
         return results.single()
     }
 
-    @Test fun oneMemoryAwareGreetingHasNoClickAndCompactTypography() {
+    @Test fun oneMemoryAwareGreetingUsesNativeSansBlackWithoutSynthesis() {
         compose.setContent {
             MaterialTheme {
                 EmptyChatContent(
@@ -53,8 +53,10 @@ class EmptyChatContentTest {
         assertTrue(time.fontFamily is androidx.compose.ui.text.font.FontListFontFamily)
         assertTrue(question.fontWeight?.weight == 900)
         assertTrue(question.fontFamily == time.fontFamily)
-        assertEquals(androidx.compose.ui.text.font.FontSynthesis.Weight, question.fontSynthesis)
-        assertEquals(androidx.compose.ui.text.font.FontSynthesis.Weight, time.fontSynthesis)
+        val face = (question.fontFamily as androidx.compose.ui.text.font.FontListFontFamily).fonts.single()
+        assertEquals(androidx.compose.ui.text.font.FontWeight.Black, face.weight)
+        assertEquals(androidx.compose.ui.text.font.FontSynthesis.None, question.fontSynthesis)
+        assertEquals(androidx.compose.ui.text.font.FontSynthesis.None, time.fontSynthesis)
         assertEquals(time.color.copy(alpha = 1f), question.color)
     }
 

@@ -21,18 +21,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontSynthesis
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Calendar
 
-// The bundled face has round, playful Chinese strokes; synthesize heavier weight explicitly.
-private val GreetingRounded = FontFamily(Font(com.afyzhub.chat.R.font.greeting_rounded, weight = FontWeight.Normal))
+// Native Chinese sans-serif Black outlines; no decorative face or synthetic emboldening.
+private val GreetingSans = FontFamily(Font(com.afyzhub.chat.R.font.greeting_sans_black, weight = FontWeight.Black))
 
 private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
 
@@ -53,9 +55,10 @@ fun EmptyChatContent(
     // Theme text can be nearly invisible over a photo. Use an explicit light foreground
     // and a restrained shadow only on photos; leave the background and input bar intact.
     val foreground = if (hasBackgroundImage) Color.White else MaterialTheme.colorScheme.onSurface
-    val shadow = if (hasBackgroundImage) Shadow(
-        color = Color.Black.copy(alpha = 0.65f), offset = Offset(0f, 2f), blurRadius = 8f
-    ) else null
+    val density = LocalDensity.current
+    val shadow = if (hasBackgroundImage) with(density) {
+        Shadow(color = Color.Black.copy(alpha = 0.65f), offset = Offset(0f, 1.dp.toPx()), blurRadius = 2.dp.toPx())
+    } else null
     BoxWithConstraints(modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
         Column(
@@ -71,8 +74,8 @@ fun EmptyChatContent(
                 GreetingText(
                     text = greetingText, tag = "time-greeting",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = GreetingRounded, fontSize = 26.sp, lineHeight = 36.sp,
-                        fontWeight = FontWeight.Black, fontSynthesis = FontSynthesis.Weight, letterSpacing = 0.sp, shadow = shadow
+                        fontFamily = GreetingSans, fontSize = 26.sp, lineHeight = 36.sp,
+                        fontWeight = FontWeight.Black, fontSynthesis = FontSynthesis.None, letterSpacing = 0.sp, shadow = shadow
                     ),
                     color = foreground
                 )
@@ -81,8 +84,8 @@ fun EmptyChatContent(
                     GreetingText(
                         text = prompt, tag = "daily-greeting",
                         style = MaterialTheme.typography.headlineSmall.copy(
-                            fontFamily = GreetingRounded, fontSize = 34.sp, lineHeight = 46.sp,
-                            fontWeight = FontWeight.Black, fontSynthesis = FontSynthesis.Weight, letterSpacing = 0.sp, shadow = shadow
+                            fontFamily = GreetingSans, fontSize = 34.sp, lineHeight = 46.sp,
+                            fontWeight = FontWeight.Black, fontSynthesis = FontSynthesis.None, letterSpacing = 0.sp, shadow = shadow
                         ),
                         color = foreground
                     )

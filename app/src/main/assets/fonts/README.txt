@@ -1,6 +1,6 @@
-ZCOOL KuaiLe, Copyright 2018 The ZCOOL KuaiLe Project Authors.
-Source: https://github.com/google/fonts/tree/main/ofl/zcoolkuaile
-SIL Open Font License 1.1; full license in OFL-ZCOOLKuaiLe.txt.
-Original unmodified regular font (7053 characters). Used only by the empty-chat greeting.
-Compose requests weight 900 with explicit weight synthesis; the source is not a native Black face.
-Uncommon characters use Android system fallback.
+Afyz Greeting Sans Black is derived from Noto Sans SC, under SIL OFL 1.1.
+Source: https://github.com/google/fonts/tree/main/ofl/notosanssc
+Source SHA256: a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da
+Static native weight 900, GB2312 + Latin and punctuation subset; renamed family Afyz Greeting Sans.
+No runtime synthetic bolding. Only used for the empty-chat greeting.
+Uncommon characters use Android fallback. Full license in OFL-NotoSansSC.txt.
