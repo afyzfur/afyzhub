@@ -15,6 +15,7 @@ class ModelParametersViewModel(
     private val repository: SettingsRepository,
     private val writeDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
+    private val drafts = mutableMapOf<String, GenerationParameters>()
     private val mutableGroups = MutableStateFlow(ParameterGroupStore())
     val groups = mutableGroups.asStateFlow()
     private val mutableSelected = MutableStateFlow("")
@@ -25,7 +26,10 @@ class ModelParametersViewModel(
     val profileLabel = mutableProfileLabel.asStateFlow()
 
     private suspend fun refreshGroups() {
+        val expectedPending = pending
         val store = repository.currentParameterGroups()
+        if (pending != expectedPending) return
+        drafts.clear()
         mutableGroups.value = store
         if (store.groups.none { it.id == mutableSelected.value }) {
             mutableSelected.value = store.groupFor(mutableBindingKey.value)?.id ?: store.groups.firstOrNull()?.id.orEmpty()
@@ -86,6 +90,7 @@ class ModelParametersViewModel(
     private fun enqueue(key: String, next: GenerationParameters, persist: suspend () -> Unit) {
         if (mutableParameters.value == null && key != "groups") return
         mutableParameters.value = next
+        if (key != "groups") drafts[mutableSelected.value] = next
         mutableErrors.update { it - key }
         pending++
         check(edits.trySend(Edit(key, persist)).isSuccess)
@@ -128,7 +133,7 @@ class ModelParametersViewModel(
     fun selectGroup(id: String) {
         // Selection is an ordered operation; later edits must not land in the previous group.
         mutableSelected.value = id
-        mutableParameters.value = mutableGroups.value.groups.firstOrNull { it.id == id }?.parameters
+        mutableParameters.value = drafts[id] ?: mutableGroups.value.groups.firstOrNull { it.id == id }?.parameters
         mutableErrors.value = emptyMap()
     }
 

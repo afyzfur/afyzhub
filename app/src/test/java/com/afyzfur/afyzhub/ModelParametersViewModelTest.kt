@@ -1,5 +1,6 @@
 package com.afyzfur.afyzhub
 
+import androidx.lifecycle.viewModelScope
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import com.afyzfur.afyzhub.data.settings.*
@@ -51,7 +52,7 @@ class ModelParametersViewModelTest {
                 vm.awaitPendingWrites()
                 assertEquals(vm.parameters.value, repository.current().generationParameters)
                 assertTrue(vm.errors.value.isEmpty())
-            } finally { owner.clear() }
+            } finally { vm.viewModelScope.coroutineContext[Job]?.cancelAndJoin(); owner.clear() }
         } finally { scope.cancel(); Dispatchers.resetMain() }
     }
 
@@ -75,7 +76,7 @@ class ModelParametersViewModelTest {
                 assertNull(vm.parameters.value?.values?.get("temperature"))
                 assertTrue(vm.errors.value.containsKey("temperature"))
                 assertFalse(vm.errors.value.containsKey("top_p"))
-            } finally { owner.clear() }
+            } finally { vm.viewModelScope.coroutineContext[Job]?.cancelAndJoin(); owner.clear() }
         } finally { Dispatchers.resetMain() }
     }
     @Test fun queuedEditsCaptureGroupEvenWhenSelectionChangesImmediately() = runTest {
@@ -98,7 +99,7 @@ class ModelParametersViewModelTest {
                 assertEquals(0.2, groups.groups.first { it.id == first }.parameters.values["temperature"])
                 assertEquals(0.8, groups.groups.first { it.id == second }.parameters.values["temperature"])
                 assertEquals(0.8, vm.parameters.value?.values?.get("temperature"))
-            } finally { owner.clear() }
+            } finally { vm.viewModelScope.coroutineContext[Job]?.cancelAndJoin(); owner.clear() }
         } finally { Dispatchers.resetMain() }
     }
 
