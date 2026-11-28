@@ -15,11 +15,11 @@ internal object StartupAppearance {
 
     fun remember(context: Context, mode: ColorMode) {
         val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        if (prefs.getString(KEY, null) != mode.id) prefs.edit().putString(KEY, mode.id).apply()
+        val changed = prefs.getString(KEY, null) != mode.id
+        if (!changed) return
+        prefs.edit().putString(KEY, mode.id).apply()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val manager = context.getSystemService(UiModeManager::class.java)
-            val targetMode = platformMode(mode)
-            if (manager.applicationNightMode != targetMode) manager.setApplicationNightMode(targetMode)
+            context.getSystemService(UiModeManager::class.java).setApplicationNightMode(platformMode(mode))
         }
     }
 
