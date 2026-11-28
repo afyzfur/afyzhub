@@ -1,4 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.AfyzHub" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.AfyzHub" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_background</item>
+        <item name="android:statusBarColor">@color/splash_background</item>
+        <item name="android:navigationBarColor">@color/splash_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Theme.AfyzHub.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.AfyzHub</item>
+        <item name="android:statusBarColor">@color/splash_background</item>
+        <item name="android:navigationBarColor">@color/splash_background</item>
+        <item name="android:windowLightStatusBar">@bool/startup_light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/startup_light_bars</item>
+    </style>
+    <!-- Pre-Android 12 cached app override; the system starting window uses night resources. -->
+    <style name="Theme.AfyzHub.Starting.Dark" parent="Theme.AfyzHub.Starting">
+        <item name="windowSplashScreenBackground">@color/splash_dark</item>
+        <item name="postSplashScreenTheme">@style/Theme.AfyzHub.Dark</item>
+        <item name="android:statusBarColor">@color/splash_dark</item>
+        <item name="android:navigationBarColor">@color/splash_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <style name="Theme.AfyzHub.Starting.Light" parent="Theme.AfyzHub.Starting">
+        <item name="windowSplashScreenBackground">@color/splash_light</item>
+        <item name="postSplashScreenTheme">@style/Theme.AfyzHub.Light</item>
+        <item name="android:statusBarColor">@color/splash_light</item>
+        <item name="android:navigationBarColor">@color/splash_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Theme.AfyzHub.Dark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/splash_dark</item>
+    </style>
+    <style name="Theme.AfyzHub.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_light</item>
+    </style>
 </resources>

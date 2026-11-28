@@ -2,11 +2,15 @@ package com.afyzfur.afyzhub
 
 import android.os.Build
 import android.os.Bundle
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.view.animation.DecelerateInterpolator
 // Display modes are read from the Activity display
-import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import kotlinx.coroutines.flow.catch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -21,13 +26,23 @@ import com.afyzfur.afyzhub.data.settings.ColorMode
 import com.afyzfur.afyzhub.data.settings.SettingsRepository
 import com.afyzfur.afyzhub.ui.navigation.NavGraph
 import com.afyzfur.afyzhub.ui.theme.AfyzHubTheme
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.afyzfur.afyzhub.data.settings.UiPreferences
+import com.afyzfur.afyzhub.ui.theme.StartupAppearance
+import com.afyzfur.afyzhub.ui.theme.awaitStartupPreferences
+import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
+    @Volatile private var startupPreferencesReady = false
+    private var startupPreferences by mutableStateOf<UiPreferences?>(null)
 
     /**
-     * 直接注入而非用 ViewModel：主题需要在内容组装前就拿到偏好值，
-     * 且 SettingsRepository 是单例、已用 Eagerly 预热，取值不涉及磁盘等待。
+     * Eager stateIn still starts with defaults. Startup reads the first persisted emission
+     * before composing the themed content, rather than mistaking defaults for loaded settings.
      */
     private val settingsRepository: SettingsRepository by inject()
 
@@ -64,11 +79,46 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            when (StartupAppearance.cachedMode(this)) {
+                ColorMode.DARK -> setTheme(com.afyzhub.chat.R.style.Theme_AfyzHub_Starting_Dark)
+                ColorMode.LIGHT -> setTheme(com.afyzhub.chat.R.style.Theme_AfyzHub_Starting_Light)
+                ColorMode.SYSTEM -> Unit
+            }
+        }
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        splashScreen.setKeepOnScreenCondition { !startupPreferencesReady }
+        splashScreen.setOnExitAnimationListener { provider ->
+            provider.view.animate()
+                .alpha(0f)
+                .scaleX(0.97f)
+                .scaleY(0.97f)
+                .setDuration(180L)
+                .setInterpolator(DecelerateInterpolator())
+                .setListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) = provider.remove()
+                })
+                .start()
+        }
+        lifecycleScope.launch {
+            // A damaged/unavailable preferences file must never leave the splash stuck forever.
+            startupPreferences = settingsRepository.uiPreferencesFlow.awaitStartupPreferences(
+                UiPreferences(colorMode = StartupAppearance.cachedMode(this@MainActivity))
+            )
+        }
         enableEdgeToEdge()
         requestHighestRefreshRate()
         setContent {
-            val prefs by settingsRepository.uiPreferences.collectAsState()
+            val initialPrefs = startupPreferences ?: return@setContent
+            val appearanceFlow = remember(initialPrefs) {
+                settingsRepository.uiPreferencesFlow.catch { error ->
+                    if (error is java.io.IOException) emit(initialPrefs) else throw error
+                }
+            }
+            val prefs by appearanceFlow.collectAsState(initial = initialPrefs)
+            // Release the pre-draw gate only after the persisted theme has been composed.
+            SideEffect { startupPreferencesReady = true }
 
             val darkTheme = when (prefs.colorMode) {
                 ColorMode.SYSTEM -> isSystemInDarkTheme()

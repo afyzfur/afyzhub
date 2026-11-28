@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 与自适应图标前景图的外沿底色一致。 -->
+    <!-- Matches the adaptive launcher icon background. -->
     <color name="ic_launcher_background">#FDF7EA</color>
+    <color name="splash_light">#FDF7EA</color>
+    <color name="splash_dark">#121212</color>
+    <color name="splash_background">@color/splash_light</color>
+    <bool name="startup_light_bars">true</bool>
 </resources>

@@ -11,7 +11,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.AfyzHub"
+        android:theme="@style/Theme.AfyzHub.Starting"
         android:enableOnBackInvokedCallback="true"
         tools:targetApi="33"
         android:fullBackupContent="@xml/backup_rules"
@@ -20,7 +20,7 @@
         <activity
             android:name="com.afyzfur.afyzhub.MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.AfyzHub"
+            android:theme="@style/Theme.AfyzHub.Starting"
             android:configChanges="uiMode"
             android:windowSoftInputMode="adjustResize"
             android:enableOnBackInvokedCallback="true"

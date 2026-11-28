@@ -12,7 +12,10 @@ import com.afyzfur.afyzhub.di.appModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.afyzfur.afyzhub.di.databaseModule
 import com.afyzfur.afyzhub.di.networkModule
@@ -32,6 +35,8 @@ class AfyzHubApplication : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        val cachedMode = com.afyzfur.afyzhub.ui.theme.StartupAppearance.cachedMode(this)
+        com.afyzfur.afyzhub.ui.theme.StartupAppearance.remember(this, cachedMode)
         com.afyzfur.afyzhub.util.AppText.initialize(this)
 
         val koin = startKoin {
@@ -49,6 +54,13 @@ class AfyzHubApplication : Application(), ImageLoaderFactory {
         // 过期与否只在打开列表时才有意义，而启动必然早于查看。
         val logStore = koin.get<RequestLogStore>()
         val settings = koin.get<SettingsRepository>()
+        applicationScope.launch {
+            settings.uiPreferencesFlow.map { it.colorMode }.distinctUntilChanged().catch { error ->
+                if (error !is java.io.IOException) throw error
+            }.collect { mode ->
+                com.afyzfur.afyzhub.ui.theme.StartupAppearance.remember(this@AfyzHubApplication, mode)
+            }
+        }
         applicationScope.launch {
             logStore.restore()
             logStore.purgeExpired(settings.logRetention.first())
