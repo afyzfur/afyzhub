@@ -74,6 +74,7 @@ data class AppSettings(
      * 与用哪家的 API 无关。
      */
     val openingPrompt: String = "",
+    val generationParameters: GenerationParameters = GenerationParameters(),
     val systemPrompt: String = ""
 )
 

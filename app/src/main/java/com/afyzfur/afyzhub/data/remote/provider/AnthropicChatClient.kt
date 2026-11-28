@@ -24,10 +24,9 @@ class AnthropicChatClient(
 ) : ChatClient {
 
     override suspend fun complete(turns: List<ChatTurn>, settings: AppSettings): CompletionResult {
-        val body = json.encodeToString(
-            MessagesRequest.serializer(),
-            buildRequest(turns, settings, stream = false)
-        )
+        val body = applyGenerationParameters(json.encodeToString(
+            MessagesRequest.serializer(), buildRequest(turns, settings, stream = false)
+        ), settings, json)
         val text = transport.postForText(
             baseUrl = settings.baseUrl,
             path = MESSAGES_PATH,
@@ -46,10 +45,9 @@ class AnthropicChatClient(
     }
 
     override fun stream(turns: List<ChatTurn>, settings: AppSettings): Flow<StreamEvent> = flow {
-        val body = json.encodeToString(
-            MessagesRequest.serializer(),
-            buildRequest(turns, settings, stream = true)
-        )
+        val body = applyGenerationParameters(json.encodeToString(
+            MessagesRequest.serializer(), buildRequest(turns, settings, stream = true)
+        ), settings, json)
 
         // Claude 把 usage 拆到两个事件里：message_start 给输入 token，
         // message_delta 给输出 token。需要跨事件累积后在结束时合并

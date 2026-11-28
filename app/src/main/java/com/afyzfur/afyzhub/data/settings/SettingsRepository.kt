@@ -68,6 +68,40 @@ class SettingsRepository(
         }
     }
 
+    private val generationParametersKey = stringPreferencesKey("generation_parameters_v1")
+
+    private fun readGenerationParameters(prefs: Preferences): GenerationParameters = try {
+        prefs[generationParametersKey]?.let {
+            profileJson.decodeFromString(GenerationParameters.serializer(), it)
+        }?.takeIf { it.validate() == null } ?: GenerationParameters()
+    } catch (_: kotlinx.serialization.SerializationException) {
+        GenerationParameters()
+    } catch (_: IllegalArgumentException) {
+        GenerationParameters()
+    }
+
+    suspend fun setGenerationParameter(key: String, value: Double?) {
+        dataStore.edit { prefs ->
+            val current = readGenerationParameters(prefs)
+            val values = current.values.toMutableMap().apply { if (value == null) remove(key) else put(key, value) }
+            val next = current.copy(values = values)
+            require(next.validate() == null) { next.validate().orEmpty() }
+            prefs[generationParametersKey] = profileJson.encodeToString(GenerationParameters.serializer(), next)
+        }
+    }
+
+    suspend fun setCustomGenerationParameters(enabled: Boolean, raw: String) {
+        require(validateCustomParameters(raw) == null) { validateCustomParameters(raw).orEmpty() }
+        dataStore.edit { prefs ->
+            val next = readGenerationParameters(prefs).copy(customEnabled = enabled, customJson = raw)
+            prefs[generationParametersKey] = profileJson.encodeToString(GenerationParameters.serializer(), next)
+        }
+    }
+
+    suspend fun resetGenerationParameters() {
+        dataStore.edit { it.remove(generationParametersKey) }
+    }
+
     private val providerKey = stringPreferencesKey(Constants.KEY_PROVIDER)
     private val streamKey = booleanPreferencesKey(Constants.KEY_STREAM_ENABLED)
     private val thinkingEffortKey = stringPreferencesKey(Constants.KEY_THINKING_EFFORT)
@@ -202,6 +236,7 @@ class SettingsRepository(
                 apiKey = active.apiKey,
                 model = active.effectiveModel,
                 baseUrl = normalizeBaseUrl(active.effectiveBaseUrl, active.provider),
+                generationParameters = readGenerationParameters(prefs),
                 streamEnabled = prefs[streamKey] ?: true,
                 thinkingEnabled = prefs[thinkingEnabledKey] ?: (ThinkingEffort.legacyThinkingEnabled(prefs[thinkingEffortKey]) ?: false),
                 thinkingEffort = ThinkingEffort.fromId(prefs[thinkingEffortKey]),
@@ -223,6 +258,7 @@ class SettingsRepository(
                 apiKey = readApiKey(prefs, provider),
                 model = readModel(prefs, provider),
                 baseUrl = readBaseUrl(prefs, provider),
+                generationParameters = readGenerationParameters(prefs),
                 streamEnabled = prefs[streamKey] ?: true,
                 thinkingEnabled = prefs[thinkingEnabledKey] ?: (ThinkingEffort.legacyThinkingEnabled(prefs[thinkingEffortKey]) ?: false),
                 thinkingEffort = ThinkingEffort.fromId(prefs[thinkingEffortKey]),

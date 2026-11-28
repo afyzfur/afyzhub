@@ -153,7 +153,7 @@ class OpenAiChatClientTest {
             .stream(listOf(ChatTurn("user", "hi")), settings)
             .textDeltas()
         assertEquals("true", body(streaming)["stream_options"]?.jsonObject?.get("include_usage")?.jsonPrimitive?.content)
-        assertEquals("0.7", body(streaming)["temperature"]?.jsonPrimitive?.content)
+        assertNull(body(streaming)["temperature"])
 
         val plain = FakeTransport(
             response = """{"choices":[{"message":{"content":"a"}}]}"""
@@ -692,5 +692,30 @@ class CacheUsageRegressionTest {
         assertEquals("cache: 0 (hit: 0%)", com.afyzfur.afyzhub.ui.chat.cacheUsageText(0, 100))
         assertEquals("cache: 未获取统计", com.afyzfur.afyzhub.ui.chat.cacheUsageText(null, 100))
         assertEquals("cache: 1000000000 (hit: 50%)", com.afyzfur.afyzhub.ui.chat.cacheUsageText(1000000000, 2000000000))
+    }
+}
+
+class GenerationClientTest {
+    @Test fun parametersReachBothModesForAllProtocols() = runTest {
+        val values = mapOf("max_tokens" to 5000.0, "temperature" to 0.4, "top_p" to 0.8, "top_k" to 30.0, "presence_penalty" to 0.5)
+        for (provider in AiProvider.entries) for (stream in listOf(false, true)) {
+            val transport = FakeTransport(response = "{}")
+            val settings = AppSettings(provider = provider, model = "ordinary-model", generationParameters =
+                com.afyzfur.afyzhub.data.settings.GenerationParameters(values, true, "{\"seed\":42}"))
+            val client = when (provider) {
+                AiProvider.OPENAI -> OpenAiChatClient(transport, json)
+                AiProvider.GEMINI -> GeminiChatClient(transport, json)
+                AiProvider.ANTHROPIC -> AnthropicChatClient(transport, json)
+            }
+            if (stream) client.stream(listOf(ChatTurn("user", "hi")), settings).toList()
+            else client.complete(listOf(ChatTurn("user", "hi")), settings)
+            val request = body(transport)
+            val target = if (provider == AiProvider.GEMINI) checkNotNull(request["generationConfig"]).jsonObject else request
+            assertEquals("0.4", target["temperature"]?.jsonPrimitive?.content)
+            assertEquals("42", target["seed"]?.jsonPrimitive?.content)
+            assertEquals("5000", target[if (provider == AiProvider.GEMINI) "maxOutputTokens" else "max_tokens"]?.jsonPrimitive?.content)
+            assertEquals("0.8", target[if (provider == AiProvider.GEMINI) "topP" else "top_p"]?.jsonPrimitive?.content)
+            if (provider != AiProvider.OPENAI) assertNull(target["presence_penalty"])
+        }
     }
 }

@@ -26,7 +26,7 @@ class OpenAiChatClient(
 ) : ChatClient {
 
     override suspend fun complete(turns: List<ChatTurn>, settings: AppSettings): CompletionResult {
-        val body = json.encodeToString(ChatRequest.serializer(), buildRequest(turns, settings, false))
+        val body = applyGenerationParameters(json.encodeToString(ChatRequest.serializer(), buildRequest(turns, settings, false)), settings, json)
         val text = transport.postForText(
             baseUrl = settings.baseUrl,
             path = CHAT_PATH,
@@ -48,7 +48,7 @@ class OpenAiChatClient(
     }
 
     override fun stream(turns: List<ChatTurn>, settings: AppSettings): Flow<StreamEvent> = flow {
-        val body = json.encodeToString(ChatRequest.serializer(), buildRequest(turns, settings, true))
+        val body = applyGenerationParameters(json.encodeToString(ChatRequest.serializer(), buildRequest(turns, settings, true)), settings, json)
         var usage: TokenUsage? = null
         // 思考是否已开始/已结束，用于把独立字段拼成 think 标签
         var thinkingOpen = false
@@ -133,7 +133,7 @@ class OpenAiChatClient(
         model = settings.model,
         messages = turns.map { RequestMessage(role = it.role, content = it.content) },
         stream = stream,
-        temperature = if (ThinkingEffort.supportsNativeThinking(settings.provider, settings.model)) null else 0.7,
+        // Sampling parameters are opt-in and added by applyGenerationParameters.
         // 仅流式请求索取 usage。非流式的 usage 本来就在响应体里
         stream_options = if (stream) StreamOptions() else null,
         // OFF 时为 null，序列化会省略该字段

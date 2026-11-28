@@ -1,0 +1,98 @@
+package com.afyzfur.afyzhub
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.*
+import com.afyzfur.afyzhub.data.settings.*
+import com.afyzfur.afyzhub.data.remote.provider.applyGenerationParameters
+import com.afyzfur.afyzhub.domain.model.AiProvider
+import com.afyzfur.afyzhub.domain.model.ThinkingEffort
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class GenerationParametersTest {
+    private val json = Json { explicitNulls = false }
+    private class Store : DataStore<Preferences> {
+        override val data = MutableStateFlow(emptyPreferences())
+        override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+            data.value = transform(data.value); return data.value
+        }
+    }
+
+    @Test fun valuesPersistAndIndependentUpdatesDoNotOverwriteEachOther() = runTest {
+        val store = Store()
+        val repository = SettingsRepository(store, backgroundScope)
+        repository.setGenerationParameter("temperature", 0.4)
+        repository.setGenerationParameter("top_p", 0.9)
+        repository.setCustomGenerationParameters(true, "{\"seed\":42}")
+        val reopened = SettingsRepository(store, backgroundScope)
+        val parameters = reopened.current().generationParameters
+        assertEquals(0.4, parameters.values["temperature"])
+        assertEquals(0.9, parameters.values["top_p"])
+        assertTrue(parameters.customEnabled)
+        reopened.setGenerationParameter("temperature", null)
+        assertNull(reopened.current().generationParameters.values["temperature"])
+        assertEquals(0.9, reopened.current().generationParameters.values["top_p"])
+        reopened.resetGenerationParameters()
+        assertEquals(GenerationParameters(), reopened.current().generationParameters)
+    }
+
+    @Test fun invalidParametersNeverReplaceSavedSettings() = runTest {
+        val repository = SettingsRepository(Store(), backgroundScope)
+        repository.setGenerationParameter("temperature", 0.4)
+        for ((key, value) in listOf("temperature" to Double.NaN, "top_p" to 1.1, "top_k" to 1.5, "max_tokens" to 0.0)) {
+            try { repository.setGenerationParameter(key, value); fail("Invalid parameter accepted") }
+            catch (_: IllegalArgumentException) { }
+        }
+        assertEquals(mapOf("temperature" to 0.4), repository.current().generationParameters.values)
+    }
+
+    @Test fun customJsonRetainsTypesAndCannotOverrideCoreFields() {
+        for (raw in listOf("[]", "bad", "{\"messages\":[]}", "{\"temperature\":1}", "{\"thinkingConfig\":{}}")) {
+            assertNotNull(validateCustomParameters(raw))
+        }
+        val settings = AppSettings(generationParameters = GenerationParameters(customEnabled = true, customJson = "{\"seed\":42,\"options\":{\"enabled\":true},\"stop\":[\"end\"]}"))
+        val request = json.parseToJsonElement(applyGenerationParameters("{\"model\":\"x\"}", settings, json)).jsonObject
+        assertEquals(42, request["seed"]?.jsonPrimitive?.int)
+        assertEquals(true, request["options"]?.jsonObject?.get("enabled")?.jsonPrimitive?.boolean)
+        assertEquals("end", request["stop"]?.jsonArray?.first()?.jsonPrimitive?.content)
+    }
+
+    @Test fun disabledParametersLeaveRequestUnchanged() {
+        val body = "{\"model\":\"x\",\"stream\":true}"
+        assertEquals(json.parseToJsonElement(body), json.parseToJsonElement(applyGenerationParameters(body, AppSettings(), json)))
+    }
+
+    @Test fun reasoningModelsOmitTemperatureAndUseCompletionLimit() {
+        val settings = AppSettings(model = "o3-mini", generationParameters = GenerationParameters(mapOf("temperature" to 0.8, "max_tokens" to 2000.0)))
+        val result = json.parseToJsonElement(applyGenerationParameters("{}", settings, json)).jsonObject
+        assertNull(result["temperature"])
+        assertNull(result["max_tokens"])
+        assertEquals(2000, result["max_completion_tokens"]?.jsonPrimitive?.int)
+    }
+
+    @Test fun geminiPreservesThinkingAndMapsSamplingFields() {
+        val settings = AppSettings(provider = AiProvider.GEMINI, generationParameters = GenerationParameters(mapOf("top_p" to 0.8, "top_k" to 10.0, "presence_penalty" to 1.0)))
+        val result = json.parseToJsonElement(applyGenerationParameters("{\"generationConfig\":{\"thinkingConfig\":{\"thinkingBudget\":0}}}", settings, json)).jsonObject["generationConfig"]?.jsonObject
+        assertNotNull(result?.get("thinkingConfig"))
+        assertEquals(10, result?.get("topK")?.jsonPrimitive?.int)
+        assertNull(result?.get("presence_penalty"))
+    }
+
+    @Test fun claudeThinkingRejectsOutputBelowBudgetAndOmitsSampling() {
+        val settings = AppSettings(provider = AiProvider.ANTHROPIC, model = "claude-sonnet-4-20250514", thinkingEnabled = true,
+            generationParameters = GenerationParameters(mapOf("temperature" to 0.5, "top_p" to 0.9, "max_tokens" to 4096.0)))
+        val body = "{\"max_tokens\":10000,\"thinking\":{\"budget_tokens\":1024}}"
+        val result = json.parseToJsonElement(applyGenerationParameters(body, settings, json)).jsonObject
+        assertNull(result["temperature"])
+        assertNull(result["top_p"])
+        assertEquals(4096, result["max_tokens"]?.jsonPrimitive?.int)
+        try {
+            applyGenerationParameters(body, settings.copy(generationParameters = GenerationParameters(mapOf("max_tokens" to 1000.0))), json)
+            fail("Output budget must exceed thinking budget")
+        } catch (_: IllegalArgumentException) { }
+    }
+}

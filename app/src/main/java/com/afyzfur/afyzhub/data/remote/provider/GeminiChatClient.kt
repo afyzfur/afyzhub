@@ -27,7 +27,7 @@ class GeminiChatClient(
 ) : ChatClient {
 
     override suspend fun complete(turns: List<ChatTurn>, settings: AppSettings): CompletionResult {
-        val body = json.encodeToString(GenerateRequest.serializer(), buildRequest(turns, settings))
+        val body = applyGenerationParameters(json.encodeToString(GenerateRequest.serializer(), buildRequest(turns, settings)), settings, json)
         val text = transport.postForText(
             baseUrl = settings.baseUrl,
             path = "$MODELS_PREFIX/${settings.model}:generateContent",
@@ -49,7 +49,7 @@ class GeminiChatClient(
     }
 
     override fun stream(turns: List<ChatTurn>, settings: AppSettings): Flow<StreamEvent> = flow {
-        val body = json.encodeToString(GenerateRequest.serializer(), buildRequest(turns, settings))
+        val body = applyGenerationParameters(json.encodeToString(GenerateRequest.serializer(), buildRequest(turns, settings)), settings, json)
         var usage: TokenUsage? = null
         // Gemini 用 thought 标记区分思考 part，折回内嵌标签
         val wrapper = ThinkingStreamWrapper()
