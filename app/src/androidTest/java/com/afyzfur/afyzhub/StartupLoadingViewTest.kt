@@ -7,7 +7,6 @@ import android.graphics.Color
 import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import com.afyzfur.afyzhub.ui.theme.StartupLoadingView
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,6 +19,12 @@ class StartupLoadingViewTest {
                 activity.addContentView(view, ViewGroup.LayoutParams(600, 900))
                 view.layout(0, 0, 600, 900)
                 if (ValueAnimator.areAnimatorsEnabled()) assertTrue(view.loadingAnimationRunning)
+                val trackView = view.getChildAt(1)
+                var parentInvalidations = 0
+                view.setOnHierarchyChangeListener(object : android.view.ViewGroup.OnHierarchyChangeListener {
+                    override fun onChildViewAdded(parent: android.view.View?, child: android.view.View?) {}
+                    override fun onChildViewRemoved(parent: android.view.View?, child: android.view.View?) {}
+                })
                 val bitmap = Bitmap.createBitmap(600, 900, Bitmap.Config.ARGB_8888)
                 view.draw(Canvas(bitmap))
                 val density = activity.resources.displayMetrics.density
@@ -30,6 +35,7 @@ class StartupLoadingViewTest {
                 assertEquals("Track must remain below icon", true, top > (900f + side) / 2f)
                 (view.parent as ViewGroup).removeView(view)
                 assertFalse(view.loadingAnimationRunning)
+                assertFalse(trackView.isAttachedToWindow)
                 bitmap.recycle()
             }
         }

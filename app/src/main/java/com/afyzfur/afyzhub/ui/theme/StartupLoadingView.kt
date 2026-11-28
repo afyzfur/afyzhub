@@ -8,87 +8,104 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
+import android.widget.FrameLayout
+import android.widget.ImageView
 import com.afyzhub.chat.R
 import com.afyzfur.afyzhub.data.settings.ColorMode
 import kotlin.math.min
 
-/** In-app continuation of the system splash, while actual startup work is pending. */
-internal class StartupLoadingView(context: Context) : View(context) {
+/** Static splash artwork with an independently invalidated loading track. */
+internal class StartupLoadingView(context: Context) : FrameLayout(context) {
     private val density = resources.displayMetrics.density
     private val dark = when (StartupAppearance.cachedMode(context)) {
         ColorMode.DARK -> true
         ColorMode.LIGHT -> false
         ColorMode.SYSTEM -> resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
     }
-    private val backdrop = context.getColor(if (dark) R.color.splash_dark else R.color.splash_light)
-    private val track = if (dark) Color.rgb(72, 61, 47) else Color.rgb(237, 220, 196)
-    private val accent = Color.rgb(252, 164, 60)
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val icon = requireNotNull(context.getDrawable(R.mipmap.ic_launcher)).mutate()
-    private val iconBounds = RectF()
-    private val barBounds = RectF()
-    private var copiedIconBounds = false
-    private var phase = 0.25f
-    private var ticker: ValueAnimator? = null
-    internal val loadingAnimationRunning: Boolean get() = ticker?.isRunning == true
+    private val iconView = ImageView(context).apply {
+        setImageResource(R.mipmap.ic_launcher)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private val trackView = LoadingTrackView(context, dark)
+    private var nativeIconBounds: RectF? = null
+    internal val loadingAnimationRunning: Boolean get() = trackView.loadingAnimationRunning
 
     init {
+        setBackgroundColor(context.getColor(if (dark) R.color.splash_dark else R.color.splash_light))
         isClickable = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        setBackgroundColor(backdrop)
+        addView(iconView, LayoutParams(1, 1))
+        addView(trackView, LayoutParams(1, (4f * density).toInt()))
     }
 
-    /** Preserve the platform icon's exact location when handing off to the app overlay. */
     fun alignIconWith(source: View) {
         if (source.width <= 0 || source.height <= 0) return
         val from = IntArray(2)
         val here = IntArray(2)
         source.getLocationOnScreen(from)
         getLocationOnScreen(here)
-        iconBounds.set(
+        nativeIconBounds = RectF(
             (from[0] - here[0]).toFloat(), (from[1] - here[1]).toFloat(),
             (from[0] - here[0] + source.width).toFloat(), (from[1] - here[1] + source.height).toFloat()
         )
-        copiedIconBounds = true
-        invalidate()
+        requestLayout()
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        if (!copiedIconBounds) {
-            val side = min(192f * density, min(w, h) * 0.5f)
-            iconBounds.set((w - side) / 2f, (h - side) / 2f, (w + side) / 2f, (h + side) / 2f)
-        }
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val height = MeasureSpec.getSize(heightMeasureSpec)
+        setMeasuredDimension(width, height)
+        val icon = iconBounds(width, height)
+        iconView.measure(MeasureSpec.makeMeasureSpec(icon.width().toInt(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(icon.height().toInt(), MeasureSpec.EXACTLY))
+        val barWidth = min(160f * density, width * 0.6f).toInt()
+        trackView.measure(MeasureSpec.makeMeasureSpec(barWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec((4f * density).toInt(), MeasureSpec.EXACTLY))
     }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        val icon = iconBounds(width, height)
+        iconView.layout(icon.left.toInt(), icon.top.toInt(), icon.right.toInt(), icon.bottom.toInt())
+        val barTop = min(icon.bottom + 24f * density, height - 32f * density).toInt()
+        val barLeft = (width - trackView.measuredWidth) / 2
+        trackView.layout(barLeft, barTop, barLeft + trackView.measuredWidth, barTop + trackView.measuredHeight)
+    }
+
+    private fun iconBounds(width: Int, height: Int): RectF = nativeIconBounds ?: run {
+        val side = min(192f * density, min(width, height) * 0.5f)
+        RectF((width - side) / 2f, (height - side) / 2f, (width + side) / 2f, (height + side) / 2f)
+    }
+
+    fun stopLoading() = trackView.stopLoading()
+}
+
+private class LoadingTrackView(context: Context, dark: Boolean) : View(context) {
+    private val trackColor = if (dark) Color.rgb(72, 61, 47) else Color.rgb(237, 220, 196)
+    private val accentColor = Color.rgb(252, 164, 60)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val trackBounds = RectF()
+    private var phase = 0.25f
+    private var ticker: ValueAnimator? = null
+    val loadingAnimationRunning: Boolean get() = ticker?.isRunning == true
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        icon.setBounds(iconBounds.left.toInt(), iconBounds.top.toInt(), iconBounds.right.toInt(), iconBounds.bottom.toInt())
-        icon.draw(canvas)
-        val barWidth = min(160f * density, width * 0.6f)
-        val barHeight = 4f * density
-        val top = min(iconBounds.bottom + 24f * density, height - 32f * density)
-        barBounds.set((width - barWidth) / 2f, top, (width + barWidth) / 2f, top + barHeight)
-        paint.color = track
-        canvas.drawRoundRect(barBounds, barHeight / 2f, barHeight / 2f, paint)
-        val segment = barWidth * 0.32f
-        val start = barBounds.left - segment + (barWidth + segment) * phase
+        val radius = height / 2f
+        trackBounds.set(0f, 0f, width.toFloat(), height.toFloat())
+        paint.color = trackColor
+        canvas.drawRoundRect(trackBounds, radius, radius, paint)
+        val segment = width * 0.32f
+        val left = (width + segment) * phase - segment
         canvas.save()
-        val clip = android.graphics.Path().apply { addRoundRect(barBounds, barHeight / 2f, barHeight / 2f, android.graphics.Path.Direction.CW) }
-        canvas.clipPath(clip)
-        paint.color = accent
-        canvas.drawRoundRect(start, top, start + segment, top + barHeight, barHeight / 2f, barHeight / 2f, paint)
+        canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
+        paint.color = accentColor
+        canvas.drawRoundRect(left, 0f, left + segment, height.toFloat(), radius, radius, paint)
         canvas.restore()
     }
 
-    private fun updateTicker() {
-        if (!isAttachedToWindow || windowVisibility != VISIBLE || !isShown) {
-            stopLoading()
-            return
-        }
-        if (ticker != null) return
-        // Respect reduced motion / developer animation settings; never busy-loop at scale zero.
+    private fun startLoading() {
+        if (!isAttachedToWindow || windowVisibility != VISIBLE || !isShown || ticker != null) return
         if (!ValueAnimator.areAnimatorsEnabled()) {
             phase = 0.5f
             invalidate()
@@ -108,7 +125,7 @@ internal class StartupLoadingView(context: Context) : View(context) {
         ticker = null
     }
 
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); updateTicker() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); startLoading() }
     override fun onDetachedFromWindow() { stopLoading(); super.onDetachedFromWindow() }
-    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); updateTicker() }
+    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); if (visibility == VISIBLE) startLoading() else stopLoading() }
 }
