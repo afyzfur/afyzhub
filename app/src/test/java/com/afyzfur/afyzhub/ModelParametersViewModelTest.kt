@@ -6,6 +6,8 @@ import com.afyzfur.afyzhub.data.settings.*
 import com.afyzfur.afyzhub.ui.settings.ModelParametersViewModel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.*
@@ -36,7 +38,7 @@ class ModelParametersViewModelTest {
             val owner = androidx.lifecycle.ViewModelStore()
             owner.put("parameters", vm)
             try {
-                runCurrent()
+                vm.parameters.filterNotNull().first()
                 assertNotNull(vm.parameters.value)
                 vm.setParameter("temperature", 0.4)
                 vm.setParameter("top_p", 0.8)
@@ -46,7 +48,7 @@ class ModelParametersViewModelTest {
                 assertEquals(25.0, vm.parameters.value?.values?.get("top_k"))
                 assertNull(vm.parameters.value?.values?.get("temperature"))
                 assertEquals(0.4, vm.parameters.value?.savedValues?.get("temperature"))
-                advanceUntilIdle()
+                vm.awaitPendingWrites()
                 assertEquals(vm.parameters.value, repository.current().generationParameters)
                 assertTrue(vm.errors.value.isEmpty())
             } finally { owner.clear() }
@@ -63,11 +65,13 @@ class ModelParametersViewModelTest {
             val owner = androidx.lifecycle.ViewModelStore()
             owner.put("parameters", vm)
             try {
-                advanceUntilIdle()
+                vm.parameters.filterNotNull().first()
+                advanceTimeBy(250)
+                runCurrent()
                 store.fail = true
                 vm.setParameter("temperature", 0.4)
                 assertEquals(0.4, vm.parameters.value?.values?.get("temperature"))
-                advanceUntilIdle()
+                vm.awaitPendingWrites()
                 assertNull(vm.parameters.value?.values?.get("temperature"))
                 assertTrue(vm.errors.value.containsKey("temperature"))
                 assertFalse(vm.errors.value.containsKey("top_p"))

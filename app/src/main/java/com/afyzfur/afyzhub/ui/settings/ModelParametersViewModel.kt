@@ -23,7 +23,12 @@ class ModelParametersViewModel(
     val errors = mutableErrors.asStateFlow()
     private data class Edit(val key: String, val persist: suspend () -> Unit)
     private val edits = Channel<Edit>(Channel.UNLIMITED)
-    private var pending = 0
+    private val unfinished = MutableStateFlow(0)
+    private var pending: Int
+        get() = unfinished.value
+        set(value) { unfinished.value = value }
+
+    internal suspend fun awaitPendingWrites() { unfinished.first { it == 0 } }
 
     init {
         viewModelScope.launch {
@@ -42,11 +47,12 @@ class ModelParametersViewModel(
                 catch (e: Exception) {
                     if (e is CancellationException) throw e
                     mutableErrors.update { it + (edit.key to (e.message ?: "保存失败，请重试")) }
-                } finally { pending-- }
-                if (pending == 0) {
-                    val confirmed = repository.current().generationParameters
-                    if (pending == 0) mutableParameters.value = confirmed
                 }
+                if (pending == 1) {
+                    val confirmed = repository.current().generationParameters
+                    if (pending == 1) mutableParameters.value = confirmed
+                }
+                pending--
             }
         }
     }
