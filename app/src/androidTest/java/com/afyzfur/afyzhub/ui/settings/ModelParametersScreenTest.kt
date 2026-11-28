@@ -32,7 +32,7 @@ class ModelParametersScreenTest {
         compose.runOnIdle { assertEquals(4096.0, stored.values["max_tokens"]) }
         compose.onNodeWithTag("parameter-switch-max_tokens").performClick()
         compose.runOnIdle { assertEquals(emptyMap<String, Double>(), stored.values) }
-        compose.onNodeWithText("自定义参数", useUnmergedTree = true).performClick()
+        compose.onNodeWithText("自定义参数").performClick()
         compose.onNodeWithTag("custom-parameters-json").performScrollTo().performTextReplacement("not json")
         compose.onNodeWithText("保存并启用").assertIsNotEnabled()
         compose.onNodeWithTag("custom-parameters-json").performTextReplacement("{\"seed\":42}")
