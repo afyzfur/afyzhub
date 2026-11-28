@@ -4,7 +4,8 @@ import android.os.Build
 import android.os.Bundle
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
-import android.view.animation.DecelerateInterpolator
+import android.animation.ValueAnimator
+import android.view.animation.PathInterpolator
 // Display modes are read from the Activity display
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -22,6 +23,8 @@ import kotlinx.coroutines.flow.catch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import com.afyzfur.afyzhub.data.settings.ColorMode
 import com.afyzfur.afyzhub.data.settings.SettingsRepository
 import com.afyzfur.afyzhub.ui.navigation.NavGraph
@@ -39,6 +42,17 @@ import org.koin.android.ext.android.inject
 class MainActivity : ComponentActivity() {
     @Volatile private var startupPreferencesReady = false
     private var startupPreferences by mutableStateOf<UiPreferences?>(null)
+    private var startupReveal by mutableStateOf(0f)
+    private var startupAnimator: ValueAnimator? = null
+    internal val startupTransitionFinished: Boolean
+        get() = startupReveal == 1f && startupAnimator?.isRunning != true
+
+    override fun onDestroy() {
+        // Cancellation must also remove the overlay and release the content layer.
+        startupAnimator?.cancel()
+        startupAnimator = null
+        super.onDestroy()
+    }
 
     /**
      * Eager stateIn still starts with defaults. Startup reads the first persisted emission
@@ -89,17 +103,33 @@ class MainActivity : ComponentActivity() {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         splashScreen.setKeepOnScreenCondition { !startupPreferencesReady }
+        startupReveal = if (savedInstanceState == null) 0f else 1f
         splashScreen.setOnExitAnimationListener { provider ->
-            provider.view.animate()
-                .alpha(0f)
-                .scaleX(0.97f)
-                .scaleY(0.97f)
-                .setDuration(180L)
-                .setInterpolator(DecelerateInterpolator())
-                .setListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) = provider.remove()
-                })
-                .start()
+            if (savedInstanceState != null) {
+                // Rotation / recreation should not replay the cold-launch introduction.
+                startupReveal = 1f
+                provider.remove()
+            } else {
+                // Keep the full-screen background fixed. A single clock blends the overlay
+                // into the prepared themed surface while the actual content gently appears.
+                startupAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 360L
+                    interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+                    addUpdateListener { animation ->
+                        val progress = animation.animatedValue as Float
+                        provider.view.alpha = 1f - progress
+                        startupReveal = progress
+                    }
+                    addListener(object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            startupReveal = 1f
+                            provider.remove()
+                            startupAnimator = null
+                        }
+                    })
+                    start()
+                }
+            }
         }
         lifecycleScope.launch {
             // A damaged/unavailable preferences file must never leave the splash stuck forever.
@@ -135,7 +165,13 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.surfaceContainer
                 ) {
-                    androidx.compose.foundation.layout.Column {
+                    val entranceOffset = with(LocalDensity.current) { 8.dp.toPx() }
+                    androidx.compose.foundation.layout.Column(
+                        Modifier.fillMaxSize().graphicsLayer {
+                            alpha = startupReveal
+                            translationY = (1f - startupReveal) * entranceOffset
+                        }
+                    ) {
                         val unavailable by settingsRepository.credentialsUnavailable.collectAsState()
                         if (unavailable) {
                             androidx.compose.material3.Text(

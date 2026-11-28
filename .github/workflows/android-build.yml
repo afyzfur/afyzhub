@@ -83,7 +83,7 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          disable-animations: true
+          disable-animations: false
           script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.StartupThemeTest,com.afyzfur.afyzhub.StartupLaunchTest --stacktrace
       - name: Upload startup reports
         if: always()
