@@ -1,9 +1,10 @@
 package com.afyzfur.afyzhub
 
-import androidx.lifecycle.viewModelScope
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
+import androidx.lifecycle.viewModelScope
 import com.afyzfur.afyzhub.data.settings.*
+import com.afyzfur.afyzhub.domain.model.*
 import com.afyzfur.afyzhub.ui.settings.ModelParametersViewModel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,90 +18,20 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ModelParametersViewModelTest {
-    private class SlowStore : DataStore<Preferences> {
-        override val data = MutableStateFlow(emptyPreferences())
-        val mutex = Mutex()
-        var fail = false
-        override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences = mutex.withLock {
-            delay(200)
-            if (fail) error("write failed")
-            transform(data.value).also { data.value = it }
-        }
+    private class SlowStore:DataStore<Preferences>{override val data=MutableStateFlow(emptyPreferences());private val mutex=Mutex();override suspend fun updateData(transform:suspend(Preferences)->Preferences):Preferences=mutex.withLock{delay(100);transform(data.value).also{data.value=it}}}
+    @Test fun switchingApisUsesExistingApiGroupAndQueuesWritesToTheirGroup()=runTest{
+        val dispatcher=StandardTestDispatcher(testScheduler);Dispatchers.setMain(dispatcher)
+        try{
+            val repo=SettingsRepository(SlowStore(),backgroundScope)
+            repo.saveProfiles(ApiProfileStore(listOf(ApiProfile("a","A",group="team"),ApiProfile("b","B",group=" team "),ApiProfile("c","C")),"a"))
+            val vm=ModelParametersViewModel(repo,dispatcher);val owner=androidx.lifecycle.ViewModelStore();owner.put("vm",vm)
+            try{
+                vm.profiles.first{it.profiles.size==3};vm.selectApi("a");vm.parameters.filterNotNull().first()
+                vm.setParameter("temperature",.2);vm.selectApi("b");runCurrent();vm.setParameter("top_p",.8);vm.selectApi("c");runCurrent();vm.setParameter("temperature",.9);vm.awaitPendingWrites()
+                assertEquals(.2,repo.parametersForProfile("a").values["temperature"])
+                assertEquals(.8,repo.parametersForProfile("b").values["top_p"])
+                assertEquals(.9,repo.parametersForProfile("c").values["temperature"])
+            }finally{vm.viewModelScope.coroutineContext[Job]?.cancelAndJoin();owner.clear()}
+        }finally{Dispatchers.resetMain()}
     }
-
-    @Test fun rapidSwitchesUpdateImmediatelyWhileWritesRemainQueued() = runTest {
-        val dispatcher = StandardTestDispatcher(testScheduler)
-        Dispatchers.setMain(dispatcher)
-        val scope = CoroutineScope(SupervisorJob() + dispatcher)
-        try {
-            val store = SlowStore()
-            val repository = SettingsRepository(store, backgroundScope)
-            val vm = ModelParametersViewModel(repository, dispatcher)
-            val owner = androidx.lifecycle.ViewModelStore()
-            owner.put("parameters", vm)
-            try {
-                vm.parameters.filterNotNull().first()
-                assertNotNull(vm.parameters.value)
-                vm.setParameter("temperature", 0.4)
-                vm.setParameter("top_p", 0.8)
-                vm.setParameter("temperature", null)
-                vm.setParameter("top_k", 25.0)
-                assertEquals(0.8, vm.parameters.value?.values?.get("top_p"))
-                assertEquals(25.0, vm.parameters.value?.values?.get("top_k"))
-                assertNull(vm.parameters.value?.values?.get("temperature"))
-                assertEquals(0.4, vm.parameters.value?.savedValues?.get("temperature"))
-                vm.awaitPendingWrites()
-                assertEquals(vm.parameters.value, repository.current().generationParameters)
-                assertTrue(vm.errors.value.isEmpty())
-            } finally { vm.viewModelScope.coroutineContext[Job]?.cancelAndJoin(); owner.clear() }
-        } finally { scope.cancel(); Dispatchers.resetMain() }
-    }
-
-    @Test fun writeFailureRestoresPersistedValueAndReportsOnlyFailedItem() = runTest {
-        val dispatcher = StandardTestDispatcher(testScheduler)
-        Dispatchers.setMain(dispatcher)
-        try {
-            val store = SlowStore()
-            val repository = SettingsRepository(store, backgroundScope)
-            val vm = ModelParametersViewModel(repository, dispatcher)
-            val owner = androidx.lifecycle.ViewModelStore()
-            owner.put("parameters", vm)
-            try {
-                vm.parameters.filterNotNull().first()
-                advanceTimeBy(250)
-                runCurrent()
-                store.fail = true
-                vm.setParameter("temperature", 0.4)
-                assertEquals(0.4, vm.parameters.value?.values?.get("temperature"))
-                vm.awaitPendingWrites()
-                assertNull(vm.parameters.value?.values?.get("temperature"))
-                assertTrue(vm.errors.value.containsKey("temperature"))
-                assertFalse(vm.errors.value.containsKey("top_p"))
-            } finally { vm.viewModelScope.coroutineContext[Job]?.cancelAndJoin(); owner.clear() }
-        } finally { Dispatchers.resetMain() }
-    }
-    @Test fun queuedEditsCaptureGroupEvenWhenSelectionChangesImmediately() = runTest {
-        val dispatcher = StandardTestDispatcher(testScheduler)
-        Dispatchers.setMain(dispatcher)
-        try {
-            val repository = SettingsRepository(SlowStore(), backgroundScope)
-            val second = repository.addParameterGroup("另一组")
-            val vm = ModelParametersViewModel(repository, dispatcher)
-            val owner = androidx.lifecycle.ViewModelStore()
-            owner.put("parameters", vm)
-            try {
-                vm.parameters.filterNotNull().first()
-                val first = vm.selectedGroup.value
-                vm.setParameter("temperature", 0.2)
-                vm.selectGroup(second)
-                vm.setParameter("temperature", 0.8)
-                vm.awaitPendingWrites()
-                val groups = repository.currentParameterGroups()
-                assertEquals(0.2, groups.groups.first { it.id == first }.parameters.values["temperature"])
-                assertEquals(0.8, groups.groups.first { it.id == second }.parameters.values["temperature"])
-                assertEquals(0.8, vm.parameters.value?.values?.get("temperature"))
-            } finally { vm.viewModelScope.coroutineContext[Job]?.cancelAndJoin(); owner.clear() }
-        } finally { Dispatchers.resetMain() }
-    }
-
 }

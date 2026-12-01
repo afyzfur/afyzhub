@@ -18,12 +18,11 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 data class ParameterGroup(val id: String, val name: String, val parameters: GenerationParameters = GenerationParameters())
-
 @Serializable
 data class ParameterGroupStore(
-    /** Normalized existing ApiProfile.group label -> values. */
+    /** Normalized existing API-profile group name -> generation settings. */
     val values: Map<String, GenerationParameters> = emptyMap(),
-    /** Previous release format, read once then discarded. */
+    /** Legacy fields are read only to migrate previous app builds. */
     val groups: List<ParameterGroup> = emptyList(),
     val bindings: Map<String, String> = emptyMap()
 ) {
@@ -31,12 +30,12 @@ data class ParameterGroupStore(
 }
 
 internal fun normalizeApiGroup(value: String?): String = value.orEmpty().trim().lowercase(java.util.Locale.ROOT).replace(Regex("\\s+"), " ")
-private val groupJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+private val parameterJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 private val groupsKey = stringPreferencesKey("parameter_groups_v1")
 private val legacyKey = stringPreferencesKey("generation_parameters_v1")
 
 internal fun apiProfiles(prefs: Preferences): ApiProfileStore = try {
-    prefs[stringPreferencesKey(Constants.KEY_API_PROFILES)]?.let { groupJson.decodeFromString(ApiProfileStore.serializer(), it) } ?: ApiProfileStore()
+    prefs[stringPreferencesKey(Constants.KEY_API_PROFILES)]?.let { parameterJson.decodeFromString(ApiProfileStore.serializer(), it) } ?: ApiProfileStore()
 } catch (_: Exception) { ApiProfileStore() }
 
 internal fun profileParameterKey(profile: com.afyzfur.afyzhub.domain.model.ApiProfile): String =
@@ -49,26 +48,26 @@ internal fun parameterBindingKey(prefs: Preferences): String {
 
 internal fun readParameterGroups(prefs: Preferences): ParameterGroupStore {
     prefs[groupsKey]?.let { raw ->
-        val old = groupJson.decodeFromString(ParameterGroupStore.serializer(), raw)
+        val old = parameterJson.decodeFromString(ParameterGroupStore.serializer(), raw)
         val values = old.values.toMutableMap()
         val profiles = apiProfiles(prefs)
-        old.groups.forEach { group -> old.bindings.filterValues { it == group.id }.keys.forEach { binding ->
+        old.groups.forEach { legacy -> old.bindings.filterValues { it == legacy.id }.keys.forEach { binding ->
             val profile = profiles.profiles.firstOrNull { it.id == binding }
             val key = profile?.let(::profileParameterKey) ?: binding
-            values.putIfAbsent(key, group.parameters)
+            values.putIfAbsent(normalizeApiGroup(key), legacy.parameters)
         } }
         if (prefs[legacyKey] != null) {
-            val activeKey = parameterBindingKey(prefs)
-            if (activeKey !in values) runCatching {
-                groupJson.decodeFromString(GenerationParameters.serializer(), prefs[legacyKey].orEmpty())
-            }.getOrNull()?.takeIf { it.validate() == null }?.let { values[activeKey] = it }
+            val key = parameterBindingKey(prefs)
+            if (key !in values) runCatching { parameterJson.decodeFromString(GenerationParameters.serializer(), prefs[legacyKey].orEmpty()) }
+                .getOrNull()?.takeIf { it.validate() == null }?.let { values[key] = it }
         }
         require(values.values.all { it.validate() == null })
         return ParameterGroupStore(values = values)
     }
-    val old = runCatching { prefs[legacyKey]?.let { groupJson.decodeFromString(GenerationParameters.serializer(), it) } }
+    val old = runCatching { prefs[legacyKey]?.let { parameterJson.decodeFromString(GenerationParameters.serializer(), it) } }
         .getOrNull()?.takeIf { it.validate() == null } ?: GenerationParameters()
-    return ParameterGroupStore(if (prefs[legacyKey] == null && old == GenerationParameters()) emptyMap() else mapOf(parameterBindingKey(prefs) to old))
+    val key = parameterBindingKey(prefs)
+    return ParameterGroupStore(if (prefs[legacyKey] == null && old == GenerationParameters()) emptyMap() else mapOf(key to old))
 }
 
 interface ParameterGroupsAccess {
@@ -81,16 +80,15 @@ interface ParameterGroupsAccess {
 }
 
 internal class ParameterGroupsStore(private val dataStore: DataStore<Preferences>) : ParameterGroupsAccess {
-    override val parameterGroupsFlow = dataStore.data.map(::readParameterGroups).distinctUntilChanged().flowOn(Dispatchers.Default)
-    override suspend fun currentParameterGroups() = parameterGroupsFlow.first()
-
+    override val parameterGroupsFlow: Flow<ParameterGroupStore> = dataStore.data.map { readParameterGroups(it) }.distinctUntilChanged().flowOn(Dispatchers.Default)
+    override suspend fun currentParameterGroups(): ParameterGroupStore = parameterGroupsFlow.first()
     private suspend fun update(key: String, transform: (GenerationParameters) -> GenerationParameters) {
         dataStore.edit { prefs ->
             val bucket = normalizeApiGroup(key).ifBlank { parameterBindingKey(prefs) }
             val current = readParameterGroups(prefs)
             val next = transform(current.parametersFor(bucket))
             require(next.validate() == null) { next.validate().orEmpty() }
-            prefs[groupsKey] = groupJson.encodeToString(ParameterGroupStore.serializer(), current.copy(values = current.values + (bucket to next), groups = emptyList(), bindings = emptyMap()))
+            prefs[groupsKey] = parameterJson.encodeToString(ParameterGroupStore.serializer(), current.copy(values = current.values + (bucket to next), groups = emptyList(), bindings = emptyMap()))
         }
     }
     override suspend fun setGenerationParameter(key: String, value: Double?, groupId: String?) = update(groupId.orEmpty()) { current ->

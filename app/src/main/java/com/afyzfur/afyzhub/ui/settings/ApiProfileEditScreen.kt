@@ -62,13 +62,12 @@ fun ApiProfileEditScreen(
     onNavigateBack: () -> Unit,
     onNavigateToModels: () -> Unit,
     onNavigateToAdvancedPrompt: () -> Unit,
+    onNavigateToAdvancedSettings: () -> Unit = {},
     viewModel: ApiProfilesViewModel = koinViewModel(),
     modelsViewModel: ProfileModelsViewModel = koinViewModel(),
     settingsViewModel: SettingsViewModel = koinViewModel()
 ) {
     val store by viewModel.store.collectAsState()
-    val parameterGroups by viewModel.parameterGroups.collectAsState()
-    val parameterBindingError by viewModel.parameterBindingError.collectAsState()
     val profile = store.profiles.firstOrNull { it.id == profileId }
     // Gemini 原生搜索开关: 全局项但只在此页(provider=GEMINI 时)出现
     val geminiSearchEnabled by settingsViewModel.geminiSearchEnabled.collectAsState()
@@ -145,7 +144,7 @@ fun ApiProfileEditScreen(
                         identityKey = profileId,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_97d8a6c05b4c),
                         value = profile.group,
-                        onValueChange = { viewModel.updateProfile(profile.copy(group = it)) },
+                        onValueChange = { viewModel.updateProfileLatest(profileId) { current -> current.copy(group = it) } },
                         placeholder = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_abeb9eae8cd2),
                         subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_16472019313f)
                     )
@@ -207,18 +206,6 @@ fun ApiProfileEditScreen(
                         placeholder = apiKeyHint(profile.provider),
                         passwordVisibleToggle = true
                     )
-                }
-
-                SettingsCategoryTitle("模型参数")
-                SettingsGroup {
-                    val none = com.afyzfur.afyzhub.data.settings.ParameterGroup("", "未设置（模型默认）")
-                    SettingsDropdownItem(
-                        icon = IconBolt, title = "参数分组", subtitle = "各组参数独立，仅影响绑定此组的配置",
-                        options = listOf(none) + parameterGroups.groups,
-                        selected = parameterGroups.groupFor(profileId) ?: none,
-                        label = { it.name }, onSelect = { viewModel.bindParameters(profileId, it.id.takeIf { id -> id.isNotEmpty() }) }
-                    )
-                    parameterBindingError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(20.dp)) }
                 }
 
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_19398128e0f8))
@@ -293,7 +280,8 @@ fun ApiProfileEditScreen(
                         onClick = { confirmDelete = true }
                     )
                 }
-
+                SettingsCategoryTitle("高级设置")
+                SettingsGroup { SettingsNavItem(Icons.Default.Tune,"高级设置","参数、思考与自定义请求配置（按 API 分组共享）",onClick=onNavigateToAdvancedSettings) }
                 Spacer(Modifier.height(12.dp))
                 Text(
                     text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_5a034fa39789),

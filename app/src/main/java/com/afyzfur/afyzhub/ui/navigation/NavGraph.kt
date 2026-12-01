@@ -36,6 +36,7 @@ import com.afyzfur.afyzhub.ui.browser.InAppBrowserScreen
 import com.afyzfur.afyzhub.ui.settings.QuickPromptsSettingsScreen
 import com.afyzfur.afyzhub.ui.settings.RequestLogScreen
 import com.afyzfur.afyzhub.ui.settings.SettingsHomeScreen
+import com.afyzfur.afyzhub.ui.settings.AdvancedApiSettingsScreen
 import com.afyzfur.afyzhub.ui.settings.BrowserSettingsScreen
 import com.afyzfur.afyzhub.data.settings.ChatAnimation
 import com.afyzfur.afyzhub.data.settings.SettingsRepository
@@ -55,10 +56,7 @@ sealed class Screen(val route: String) {
     object Settings : Screen("settings")
     /** API 配置组列表。原「提供商」入口现在指向这里 */
     object ApiProfiles : Screen("settings/api_profiles")
-    /** 单组配置的编辑页，路径参数为组 id */
-    object ApiProfileEdit : Screen("settings/api_profiles/{profileId}") {
-        fun routeFor(profileId: String) = "settings/api_profiles/$profileId"
-    }
+    object ApiProfileAdvancedSettings : Screen("settings/api_profiles/{profileId}/advanced") { fun routeFor(profileId:String)="settings/api_profiles/$profileId/advanced" }
 
     /** 配置组的模型管理页，从编辑页进入 */
     object PromptAdvanced : Screen("settings/api_profiles/{profileId}/prompt_advanced") {
@@ -83,10 +81,6 @@ sealed class Screen(val route: String) {
     object BrowserSettings : Screen("settings/browser")
     object QuickPromptsSettings : Screen("settings/quick_prompts")
     object RequestLog : Screen("settings/request_log")
-    object ModelParameters : Screen("settings/model_parameters")
-    object ModelParametersDetail : Screen("settings/model_parameters/{category}") {
-        fun routeFor(category: Int) = "settings/model_parameters/$category"
-    }
     object MemorySettings : Screen("settings/memory")
     object AboutSettings : Screen("settings/about")
     object Changelog : Screen("settings/changelog")
@@ -188,33 +182,12 @@ fun NavGraph() {
                 onNavigateToBrowser = {
                     navController.navigate(Screen.BrowserSettings.route)
                 },
-                onNavigateToModelParameters = {
-                    navController.navigate(Screen.ModelParameters.route)
-                },
                 onNavigateToMemory = {
                     navController.navigate(Screen.MemorySettings.route)
                 }
             )
         }
 
-        composable(Screen.ModelParameters.route) {
-            com.afyzfur.afyzhub.ui.settings.ModelParametersScreen(
-                onNavigateBack = { navController.popBackStack() },
-                onOpenCategory = { navController.navigate(Screen.ModelParametersDetail.routeFor(it)) }
-            )
-        }
-        composable(Screen.ModelParametersDetail.route) { entry ->
-            com.afyzfur.afyzhub.ui.settings.ModelParametersScreen(
-                onNavigateBack = { navController.popBackStack() },
-                category = entry.arguments?.getString("category")?.toIntOrNull()?.takeIf { it in 0..3 },
-                viewModel = org.koin.androidx.compose.koinViewModel(
-                    viewModelStoreOwner = remember(entry) { navController.getBackStackEntry(Screen.ModelParameters.route) }
-                )
-            )
-        }
-        composable(Screen.MemorySettings.route) {
-            com.afyzfur.afyzhub.ui.settings.MemoryScreen(onNavigateBack = { navController.popBackStack() })
-        }
 
         composable(Screen.ApiProfiles.route) {
             // 配置列表页面
@@ -227,6 +200,10 @@ fun NavGraph() {
             )
         }
 
+        composable(Screen.ApiProfileAdvancedSettings.route) { entry ->
+            val id = entry.arguments?.getString("profileId").orEmpty()
+            AdvancedApiSettingsScreen(id) { navController.popBackStack() }
+        }
         composable(Screen.ApiProfileEdit.route) { entry ->
             // id 缺失时给空串，编辑页会显示"已被删除"而不是崩掉
             val id = entry.arguments?.getString("profileId").orEmpty()
@@ -236,9 +213,8 @@ fun NavGraph() {
                 onNavigateToModels = {
                     navController.navigate(Screen.ApiProfileModels.routeFor(id))
                 },
-                onNavigateToAdvancedPrompt = {
-                    navController.navigate(Screen.PromptAdvanced.routeFor(id))
-                }
+                onNavigateToAdvancedPrompt = { navController.navigate(Screen.PromptAdvanced.routeFor(id)) },
+                onNavigateToAdvancedSettings = { navController.navigate(Screen.ApiProfileAdvancedSettings.routeFor(id)) },
             )
         }
 

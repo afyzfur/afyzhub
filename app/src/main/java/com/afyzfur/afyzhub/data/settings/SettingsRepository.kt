@@ -37,7 +37,7 @@ class SettingsRepository(
     private val dataStore: DataStore<Preferences>,
     scope: CoroutineScope
 ) : SettingsProvider, UiSettingsAccess by UiSettingsStore(dataStore, scope),
-    ParameterGroupsAccess by (ParameterGroupsStore(dataStore)) {
+    ParameterGroupsAccess by ParameterGroupsStore(dataStore) {
     val credentialsUnavailable: StateFlow<Boolean> =
         (dataStore as? EncryptedPreferencesStore)?.credentialsUnavailable
             ?: kotlinx.coroutines.flow.MutableStateFlow(false)

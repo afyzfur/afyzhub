@@ -60,6 +60,7 @@ class ProfileModelsViewModel(
             try {
                 val probe = AppSettings(
                     generationParameters = settingsRepository.parametersForProfile(profile.id),
+                    parameterBindingKey = profileParameterKey(profile),
                     provider = profile.provider,
                     apiKey = profile.apiKey,
                     model = profile.effectiveModel,
@@ -111,6 +112,7 @@ class ProfileModelsViewModel(
             try {
                 val probe = AppSettings(
                     generationParameters = settingsRepository.parametersForProfile(profile.id),
+                    parameterBindingKey = profileParameterKey(profile),
                     provider = profile.provider,
                     apiKey = profile.apiKey,
                     model = profile.effectiveModel,
