@@ -38,7 +38,7 @@ internal fun apiProfiles(prefs: Preferences): ApiProfileStore = try {
     prefs[stringPreferencesKey(Constants.KEY_API_PROFILES)]?.let { parameterJson.decodeFromString(ApiProfileStore.serializer(), it) } ?: ApiProfileStore()
 } catch (_: Exception) { ApiProfileStore() }
 
-internal fun profileParameterKey(profile: com.afyzfur.afyzhub.domain.model.ApiProfile): String =
+fun profileParameterKey(profile: com.afyzfur.afyzhub.domain.model.ApiProfile): String =
     profile.group.trim().takeIf { it.isNotEmpty() }?.let(::normalizeApiGroup) ?: profile.id
 
 internal fun parameterBindingKey(prefs: Preferences): String {
