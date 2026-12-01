@@ -1,69 +1,79 @@
 package com.afyzfur.afyzhub.data.settings
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.*
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.afyzfur.afyzhub.domain.model.AiProvider
 import com.afyzfur.afyzhub.domain.model.ApiProfileStore
 import com.afyzfur.afyzhub.util.Constants
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.util.UUID
 
 @Serializable
-data class ParameterGroup(
-    val id: String,
-    val name: String,
-    val parameters: GenerationParameters = GenerationParameters()
-)
+data class ParameterGroup(val id: String, val name: String, val parameters: GenerationParameters = GenerationParameters())
 
 @Serializable
 data class ParameterGroupStore(
+    /** Normalized existing ApiProfile.group label -> values. */
+    val values: Map<String, GenerationParameters> = emptyMap(),
+    /** Previous release format, read once then discarded. */
     val groups: List<ParameterGroup> = emptyList(),
-    /** API profile ids or legacy:<provider> -> parameter group id. No global fallback. */
     val bindings: Map<String, String> = emptyMap()
 ) {
-    fun groupFor(bindingKey: String): ParameterGroup? = groups.firstOrNull { it.id == bindings[bindingKey] }
-    fun parametersFor(bindingKey: String): GenerationParameters = groupFor(bindingKey)?.parameters ?: GenerationParameters()
+    fun parametersFor(key: String): GenerationParameters = values[normalizeApiGroup(key)] ?: GenerationParameters()
 }
 
+internal fun normalizeApiGroup(value: String?): String = value.orEmpty().trim().lowercase(java.util.Locale.ROOT).replace(Regex("\\s+"), " ")
 private val groupJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 private val groupsKey = stringPreferencesKey("parameter_groups_v1")
 private val legacyKey = stringPreferencesKey("generation_parameters_v1")
 
+internal fun apiProfiles(prefs: Preferences): ApiProfileStore = try {
+    prefs[stringPreferencesKey(Constants.KEY_API_PROFILES)]?.let { groupJson.decodeFromString(ApiProfileStore.serializer(), it) } ?: ApiProfileStore()
+} catch (_: Exception) { ApiProfileStore() }
+
+internal fun profileParameterKey(profile: com.afyzfur.afyzhub.domain.model.ApiProfile): String =
+    profile.group.trim().takeIf { it.isNotEmpty() }?.let(::normalizeApiGroup) ?: profile.id
+
 internal fun parameterBindingKey(prefs: Preferences): String {
-    val profiles = try {
-        prefs[stringPreferencesKey(Constants.KEY_API_PROFILES)]?.let { groupJson.decodeFromString(ApiProfileStore.serializer(), it) }
-    } catch (_: IllegalArgumentException) { null }
-    return profiles?.active?.id ?: "legacy:${AiProvider.fromId(prefs[stringPreferencesKey(Constants.KEY_PROVIDER)]).id}"
+    val active = apiProfiles(prefs).active
+    return active?.let(::profileParameterKey) ?: "legacy:${AiProvider.fromId(prefs[stringPreferencesKey(Constants.KEY_PROVIDER)]).id}"
 }
 
-/** The old global values migrate once, to the active API only. Other APIs use model defaults. */
 internal fun readParameterGroups(prefs: Preferences): ParameterGroupStore {
-    prefs[groupsKey]?.let {
-        return groupJson.decodeFromString(ParameterGroupStore.serializer(), it).also { store ->
-            require(store.groups.map { group -> group.id }.distinct().size == store.groups.size)
-            require(store.groups.all { group -> group.parameters.validate() == null })
+    prefs[groupsKey]?.let { raw ->
+        val old = groupJson.decodeFromString(ParameterGroupStore.serializer(), raw)
+        val values = old.values.toMutableMap()
+        val profiles = apiProfiles(prefs)
+        old.groups.forEach { group -> old.bindings.filterValues { it == group.id }.keys.forEach { binding ->
+            val profile = profiles.profiles.firstOrNull { it.id == binding }
+            val key = profile?.let(::profileParameterKey) ?: binding
+            values.putIfAbsent(key, group.parameters)
+        } }
+        if (prefs[legacyKey] != null) {
+            val activeKey = parameterBindingKey(prefs)
+            if (activeKey !in values) runCatching {
+                groupJson.decodeFromString(GenerationParameters.serializer(), prefs[legacyKey].orEmpty())
+            }.getOrNull()?.takeIf { it.validate() == null }?.let { values[activeKey] = it }
         }
+        require(values.values.all { it.validate() == null })
+        return ParameterGroupStore(values = values)
     }
-    val old = try {
-        prefs[legacyKey]?.let { groupJson.decodeFromString(GenerationParameters.serializer(), it) }
-            ?.takeIf { it.validate() == null } ?: GenerationParameters()
-    } catch (_: IllegalArgumentException) { GenerationParameters() }
-    return ParameterGroupStore(
-        groups = listOf(ParameterGroup("migrated-parameters", if (prefs[legacyKey] == null) "默认参数" else "原有参数", old)),
-        bindings = mapOf(parameterBindingKey(prefs) to "migrated-parameters")
-    )
+    val old = runCatching { prefs[legacyKey]?.let { groupJson.decodeFromString(GenerationParameters.serializer(), it) } }
+        .getOrNull()?.takeIf { it.validate() == null } ?: GenerationParameters()
+    return ParameterGroupStore(if (prefs[legacyKey] == null && old == GenerationParameters()) emptyMap() else mapOf(parameterBindingKey(prefs) to old))
 }
 
 interface ParameterGroupsAccess {
     val parameterGroupsFlow: Flow<ParameterGroupStore>
     suspend fun currentParameterGroups(): ParameterGroupStore
-    suspend fun addParameterGroup(name: String, copyFrom: String? = null, id: String = UUID.randomUUID().toString()): String
-    suspend fun renameParameterGroup(id: String, name: String)
-    suspend fun deleteParameterGroup(id: String)
-    suspend fun bindParameterGroup(bindingKey: String, groupId: String?)
     suspend fun setGenerationParameter(key: String, value: Double?, groupId: String? = null)
     suspend fun setCustomGenerationParameters(enabled: Boolean, raw: String, groupId: String? = null)
     suspend fun setTokenUnit(unit: TokenUnit, groupId: String? = null)
@@ -71,69 +81,22 @@ interface ParameterGroupsAccess {
 }
 
 internal class ParameterGroupsStore(private val dataStore: DataStore<Preferences>) : ParameterGroupsAccess {
-    override val parameterGroupsFlow = dataStore.data.map { readParameterGroups(it) }.distinctUntilChanged().flowOn(Dispatchers.Default)
-    override suspend fun currentParameterGroups(): ParameterGroupStore = parameterGroupsFlow.first()
+    override val parameterGroupsFlow = dataStore.data.map(::readParameterGroups).distinctUntilChanged().flowOn(Dispatchers.Default)
+    override suspend fun currentParameterGroups() = parameterGroupsFlow.first()
 
-    private suspend fun editStore(transform: (ParameterGroupStore, Preferences) -> ParameterGroupStore) {
+    private suspend fun update(key: String, transform: (GenerationParameters) -> GenerationParameters) {
         dataStore.edit { prefs ->
-            val next = transform(readParameterGroups(prefs), prefs)
-            prefs[groupsKey] = groupJson.encodeToString(ParameterGroupStore.serializer(), next)
-            // Keep the original legacy value for rollback; it is never read after groupsKey exists.
+            val bucket = normalizeApiGroup(key).ifBlank { parameterBindingKey(prefs) }
+            val current = readParameterGroups(prefs)
+            val next = transform(current.parametersFor(bucket))
+            require(next.validate() == null) { next.validate().orEmpty() }
+            prefs[groupsKey] = groupJson.encodeToString(ParameterGroupStore.serializer(), current.copy(values = current.values + (bucket to next), groups = emptyList(), bindings = emptyMap()))
         }
     }
-
-    override suspend fun addParameterGroup(name: String, copyFrom: String?, id: String): String {
-        require(name.trim().isNotEmpty()) { "请输入分组名称" }
-        editStore { store, _ ->
-            require(store.groups.none { it.id == id })
-            val parameters = if (copyFrom == null) GenerationParameters()
-                else requireNotNull(store.groups.firstOrNull { it.id == copyFrom }) { "原分组已删除" }.parameters
-            store.copy(groups = store.groups + ParameterGroup(id, name.trim(), parameters))
-        }
-        return id
+    override suspend fun setGenerationParameter(key: String, value: Double?, groupId: String?) = update(groupId.orEmpty()) { current ->
+        current.copy(values = current.values.toMutableMap().apply { if (value == null) remove(key) else put(key, value) }, savedValues = current.savedValues.toMutableMap().apply { current.values[key]?.let { put(key, it) }; if (value != null) put(key, value) })
     }
-
-    override suspend fun renameParameterGroup(id: String, name: String) {
-        require(name.trim().isNotEmpty()) { "请输入分组名称" }
-        editStore { store, _ ->
-            require(store.groups.any { it.id == id }) { "分组已删除" }
-            store.copy(groups = store.groups.map { if (it.id == id) it.copy(name = name.trim()) else it })
-        }
-    }
-
-    override suspend fun deleteParameterGroup(id: String) {
-        editStore { store, _ -> store.copy(groups = store.groups.filterNot { it.id == id }, bindings = store.bindings.filterValues { it != id }) }
-    }
-
-    override suspend fun bindParameterGroup(bindingKey: String, groupId: String?) {
-        editStore { store, _ ->
-            require(groupId == null || store.groups.any { it.id == groupId }) { "分组已删除，请重新选择" }
-            store.copy(bindings = store.bindings.toMutableMap().apply { if (groupId == null) remove(bindingKey) else put(bindingKey, groupId) })
-        }
-    }
-
-    private suspend fun editParameters(groupId: String?, transform: (GenerationParameters) -> GenerationParameters) {
-        editStore { store, prefs ->
-            val targetId = groupId ?: store.groupFor(parameterBindingKey(prefs))?.id
-            require(targetId != null && store.groups.any { it.id == targetId }) { "请先选择参数分组" }
-            store.copy(groups = store.groups.map { group ->
-                if (group.id != targetId) group else {
-                    val next = transform(group.parameters)
-                    require(next.validate() == null) { next.validate().orEmpty() }
-                    group.copy(parameters = next)
-                }
-            })
-        }
-    }
-
-    override suspend fun setGenerationParameter(key: String, value: Double?, groupId: String?) = editParameters(groupId) { current ->
-        current.copy(
-            values = current.values.toMutableMap().apply { if (value == null) remove(key) else put(key, value) },
-            savedValues = current.savedValues.toMutableMap().apply { current.values[key]?.let { put(key, it) }; if (value != null) put(key, value) }
-        )
-    }
-    override suspend fun setCustomGenerationParameters(enabled: Boolean, raw: String, groupId: String?) =
-        editParameters(groupId) { it.copy(customEnabled = enabled, customJson = raw) }
-    override suspend fun setTokenUnit(unit: TokenUnit, groupId: String?) = editParameters(groupId) { it.copy(tokenUnit = unit) }
-    override suspend fun resetGenerationParameters(groupId: String?) = editParameters(groupId) { GenerationParameters() }
+    override suspend fun setCustomGenerationParameters(enabled: Boolean, raw: String, groupId: String?) = update(groupId.orEmpty()) { it.copy(customEnabled = enabled, customJson = raw) }
+    override suspend fun setTokenUnit(unit: TokenUnit, groupId: String?) = update(groupId.orEmpty()) { it.copy(tokenUnit = unit) }
+    override suspend fun resetGenerationParameters(groupId: String?) = update(groupId.orEmpty()) { GenerationParameters() }
 }

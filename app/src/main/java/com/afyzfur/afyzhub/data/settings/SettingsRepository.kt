@@ -37,7 +37,7 @@ class SettingsRepository(
     private val dataStore: DataStore<Preferences>,
     scope: CoroutineScope
 ) : SettingsProvider, UiSettingsAccess by UiSettingsStore(dataStore, scope),
-    ParameterGroupsAccess by ParameterGroupsStore(dataStore) {
+    ParameterGroupsAccess by (ParameterGroupsStore(dataStore)) {
     val credentialsUnavailable: StateFlow<Boolean> =
         (dataStore as? EncryptedPreferencesStore)?.credentialsUnavailable
             ?: kotlinx.coroutines.flow.MutableStateFlow(false)
@@ -187,12 +187,13 @@ class SettingsRepository(
         dataStore.edit { edit ->
             val parameters = readParameterGroups(edit)
             if (migrated.profiles.isNotEmpty()) {
-                val oldBinding = parameters.bindings[parameterBindingKey(edit)]
-                if (oldBinding != null) {
-                    val key = stringPreferencesKey("parameter_groups_v1")
-                    val next = parameters.copy(bindings = parameters.bindings + (requireNotNull(migrated.active).id to oldBinding))
-                    edit[key] = profileJson.encodeToString(ParameterGroupStore.serializer(), next)
-                }
+                val activeProfile = requireNotNull(migrated.active)
+                val oldKey = parameterBindingKey(edit)
+                val target = profileParameterKey(activeProfile)
+                val oldValues = parameters.values[oldKey] ?: GenerationParameters()
+                edit[stringPreferencesKey("parameter_groups_v1")] = profileJson.encodeToString(
+                    ParameterGroupStore.serializer(), parameters.copy(values = parameters.values + (target to oldValues), groups = emptyList(), bindings = emptyMap())
+                )
                 edit[apiProfilesKey] = profileJson.encodeToString(ApiProfileStore.serializer(), migrated)
             }
             edit[profilesMigratedKey] = true
@@ -318,9 +319,11 @@ class SettingsRepository(
 
     override suspend fun current(): AppSettings = settingsFlow.first()
 
-    suspend fun parametersForProfile(profileId: String): GenerationParameters =
-        currentParameterGroups().parametersFor(profileId)
-
+    suspend fun parametersForProfile(profileId: String): GenerationParameters {
+        val prefs = dataStore.data.first()
+        val profile = readProfiles(prefs).profiles.firstOrNull { it.id == profileId } ?: return GenerationParameters()
+        return readParameterGroups(prefs).parametersFor(profileParameterKey(profile))
+    }
 
     /** 读取指定提供商的配置，用于设置页在切换时回填。 */
     suspend fun configFor(provider: AiProvider): AppSettings {

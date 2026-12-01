@@ -14,80 +14,35 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ParameterGroupsTest {
-    private class Store(initial: Preferences = emptyPreferences()) : DataStore<Preferences> {
-        override val data = MutableStateFlow(initial)
-        private val mutex = Mutex()
-        override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences = mutex.withLock {
-            transform(data.value).also { data.value = it }
-        }
+    private class Store(initial: Preferences) : DataStore<Preferences> {
+        override val data = MutableStateFlow(initial); private val mutex=Mutex()
+        override suspend fun updateData(transform:suspend (Preferences)->Preferences):Preferences=mutex.withLock { transform(data.value).also { data.value=it } }
     }
-    private val json = Json { encodeDefaults = true }
-    private val a = ApiProfile("a", "工作")
-    private val b = ApiProfile("b", "闲聊", providerId = AiProvider.GEMINI.id)
-    private fun initial(): Preferences = preferencesOf(
-        stringPreferencesKey(Constants.KEY_API_PROFILES) to json.encodeToString(ApiProfileStore.serializer(), ApiProfileStore(listOf(a, b), "a")),
-        stringPreferencesKey("generation_parameters_v1") to json.encodeToString(GenerationParameters.serializer(), GenerationParameters(mapOf("temperature" to 0.3)))
-    )
+    private val json=Json { encodeDefaults=true }
+    private val a=ApiProfile("a","Work",group="Team Alpha")
+    private val b=ApiProfile("b","Chat",group=" team   alpha ",providerId=AiProvider.GEMINI.id)
+    private val c=ApiProfile("c","Solo",group="")
+    private fun store()=Store(preferencesOf(stringPreferencesKey(Constants.KEY_API_PROFILES) to json.encodeToString(ApiProfileStore.serializer(),ApiProfileStore(listOf(a,b,c),"a")),stringPreferencesKey("generation_parameters_v1") to json.encodeToString(GenerationParameters.serializer(),GenerationParameters(mapOf("temperature" to .3)))))
 
-    @Test fun upgradeKeepsOriginalValuesOnActiveApiOnlyAndSurvivesSwitching() = runTest {
-        val store = Store(initial())
-        val repository = SettingsRepository(store, backgroundScope)
-        assertEquals(0.3, repository.current().generationParameters.values["temperature"])
-        repository.saveProfiles(ApiProfileStore(listOf(a, b), "b"))
-        assertEquals(GenerationParameters(), repository.current().generationParameters)
-        val reopened = SettingsRepository(store, backgroundScope)
-        reopened.saveProfiles(ApiProfileStore(listOf(a, b), "a"))
-        assertEquals(0.3, reopened.current().generationParameters.values["temperature"])
-        assertEquals("原有参数", reopened.currentParameterGroups().groupFor("a")?.name)
-        assertNull(reopened.currentParameterGroups().groupFor("b"))
+    @Test fun sameApiGroupSharesAndBlankApiGroupRemainsIndependent()=runTest {
+        val disk=store();val repo=SettingsRepository(disk,backgroundScope)
+        repo.setGenerationParameter("top_p",.8,"TEAM ALPHA")
+        assertEquals(.8,repo.parametersForProfile("b").values["top_p"])
+        assertNull(repo.parametersForProfile("c").values["top_p"])
+        repo.setGenerationParameter("temperature",.9,"c")
+        assertEquals(.3,repo.parametersForProfile("a").values["temperature"])
+        assertEquals(.9,repo.parametersForProfile("c").values["temperature"])
+        assertEquals(setOf("team alpha","c"),repo.currentParameterGroups().values.keys)
     }
 
-    @Test fun differentGroupsStayIsolatedThroughEditsResetCopyRenameAndDeletion() = runTest {
-        val repository = SettingsRepository(Store(initial()), backgroundScope)
-        val original = requireNotNull(repository.currentParameterGroups().groupFor("a"))
-        val second = repository.addParameterGroup("闲聊参数")
-        repository.setGenerationParameter("temperature", 0.9, second)
-        repository.setTokenUnit(TokenUnit.M, second)
-        repository.setCustomGenerationParameters(true, "{\"seed\":42}", second)
-        repository.bindParameterGroup("b", second)
-        assertEquals(0.3, repository.current().generationParameters.values["temperature"])
-        assertEquals(0.9, repository.parametersForProfile("b").values["temperature"])
-        val copy = repository.addParameterGroup("副本", second)
-        repository.setGenerationParameter("temperature", 0.6, copy)
-        assertEquals(0.9, repository.parametersForProfile("b").values["temperature"])
-        repository.renameParameterGroup(second, "日常")
-        assertEquals("日常", repository.currentParameterGroups().groupFor("b")?.name)
-        repository.resetGenerationParameters(copy)
-        assertEquals(GenerationParameters(), repository.currentParameterGroups().groups.first { it.id == copy }.parameters)
-        assertEquals(TokenUnit.M, repository.parametersForProfile("b").tokenUnit)
-        repository.deleteParameterGroup(second)
-        assertNull(repository.currentParameterGroups().groupFor("b"))
-        assertEquals(GenerationParameters(), repository.parametersForProfile("b"))
-        assertEquals(original.parameters, repository.parametersForProfile("a"))
-        try { repository.setGenerationParameter("temperature", 0.2, second); fail("Must not recreate deleted group") }
-        catch (_: IllegalArgumentException) { }
-    }
-
-    @Test fun sharedBindingsAreExplicitAndUnbindingDoesNotAffectOtherApis() = runTest {
-        val repository = SettingsRepository(Store(initial()), backgroundScope)
-        val group = requireNotNull(repository.currentParameterGroups().groupFor("a")).id
-        repository.bindParameterGroup("b", group)
-        repository.setGenerationParameter("max_tokens", 32000.0, group)
-        assertEquals(32000.0, repository.parametersForProfile("a").values["max_tokens"])
-        assertEquals(32000.0, repository.parametersForProfile("b").values["max_tokens"])
-        repository.bindParameterGroup("b", null)
-        assertEquals(GenerationParameters(), repository.parametersForProfile("b"))
-        assertEquals(32000.0, repository.parametersForProfile("a").values["max_tokens"])
-    }
-
-    @Test fun legacyProviderMigrationTransfersOnlyTheActiveBinding() = runTest {
-        val store = Store(preferencesOf(
-            stringPreferencesKey("api_key_openai") to "test",
-            stringPreferencesKey("generation_parameters_v1") to json.encodeToString(GenerationParameters.serializer(), GenerationParameters(mapOf("top_p" to 0.7)))
-        ))
-        val repository = SettingsRepository(store, backgroundScope)
-        repository.migrateProfilesIfNeeded()
-        assertEquals(0.7, repository.current().generationParameters.values["top_p"])
-        assertNotNull(repository.currentParameterGroups().groupFor(repository.current().parameterBindingKey))
+    @Test fun preexistingParameterGroupBindingsMigrateToApiGroupLabels()=runTest {
+        val old=ParameterGroupStore(groups=listOf(ParameterGroup("old-a","A",GenerationParameters(mapOf("temperature" to .25))),ParameterGroup("old-b","B",GenerationParameters(mapOf("top_p" to .75)))),bindings=mapOf("a" to "old-a","b" to "old-b"))
+        val disk=store();disk.data.value=disk.data.value.toMutablePreferences().apply { this[stringPreferencesKey("parameter_groups_v1")]=json.encodeToString(ParameterGroupStore.serializer(),old) }
+        val repo=SettingsRepository(disk,backgroundScope)
+        val values=repo.currentParameterGroups()
+        assertTrue(values.groups.isEmpty())
+        assertEquals(.25,repo.parametersForProfile("a").values["temperature"])
+        assertEquals(.25,repo.parametersForProfile("b").values["temperature"])
+        assertNull(repo.parametersForProfile("c").values["temperature"])
     }
 }
