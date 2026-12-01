@@ -54,7 +54,15 @@ internal fun readParameterGroups(prefs: Preferences): ParameterGroupStore {
         old.groups.forEach { legacy -> old.bindings.filterValues { it == legacy.id }.keys.forEach { binding ->
             val profile = profiles.profiles.firstOrNull { it.id == binding }
             val key = profile?.let(::profileParameterKey) ?: binding
-            values.putIfAbsent(normalizeApiGroup(key), legacy.parameters)
+            val normalizedKey = normalizeApiGroup(key)
+            val existing = values[normalizedKey]
+            values[normalizedKey] = if (existing == null) legacy.parameters else existing.copy(
+                values = existing.values + legacy.parameters.values,
+                savedValues = existing.savedValues + legacy.parameters.savedValues,
+                customEnabled = existing.customEnabled || legacy.parameters.customEnabled,
+                customJson = if (legacy.parameters.customEnabled) legacy.parameters.customJson else existing.customJson,
+                tokenUnit = legacy.parameters.tokenUnit
+            )
         } }
         if (prefs[legacyKey] != null) {
             val key = parameterBindingKey(prefs)
