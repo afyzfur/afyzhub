@@ -203,7 +203,7 @@ fun NavGraph() {
 
         composable(Screen.ApiProfileAdvancedSettings.route) { entry ->
             val id = entry.arguments?.getString("profileId").orEmpty()
-            AdvancedApiSettingsScreen(id) { navController.popBackStack() }
+            AdvancedApiSettingsScreen(id, onNavigateBack = { navController.popBackStack() })
         }
         composable(Screen.ApiProfileEdit.route) { entry ->
             // id 缺失时给空串，编辑页会显示"已被删除"而不是崩掉
