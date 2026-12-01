@@ -27,21 +27,6 @@ class ApiProfilesViewModel(
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
-    val parameterGroups = settingsRepository.parameterGroupsFlow.stateIn(
-        viewModelScope, SharingStarted.WhileSubscribed(5_000), com.afyzfur.afyzhub.data.settings.ParameterGroupStore()
-    )
-    private val mutableParameterBindingError = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
-    val parameterBindingError = mutableParameterBindingError.asStateFlow()
-    fun bindParameters(profileId: String, groupId: String?) {
-        viewModelScope.launch {
-            try { settingsRepository.bindParameterGroup(profileId, groupId); mutableParameterBindingError.value = null }
-            catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                mutableParameterBindingError.value = e.message ?: "保存参数分组失败"
-            }
-        }
-    }
-
     val credentialsUnavailable = settingsRepository.credentialsUnavailable
     private val mutableRecoveryFailed = kotlinx.coroutines.flow.MutableStateFlow(false)
     val recoveryFailed: StateFlow<Boolean> = mutableRecoveryFailed

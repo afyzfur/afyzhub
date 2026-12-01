@@ -56,6 +56,7 @@ sealed class Screen(val route: String) {
     object Settings : Screen("settings")
     /** API 配置组列表。原「提供商」入口现在指向这里 */
     object ApiProfiles : Screen("settings/api_profiles")
+    object ApiProfileEdit : Screen("settings/api_profiles/{profileId}") { fun routeFor(profileId:String) = "settings/api_profiles/$profileId" }
     object ApiProfileAdvancedSettings : Screen("settings/api_profiles/{profileId}/advanced") { fun routeFor(profileId:String)="settings/api_profiles/$profileId/advanced" }
 
     /** 配置组的模型管理页，从编辑页进入 */
@@ -214,7 +215,7 @@ fun NavGraph() {
                     navController.navigate(Screen.ApiProfileModels.routeFor(id))
                 },
                 onNavigateToAdvancedPrompt = { navController.navigate(Screen.PromptAdvanced.routeFor(id)) },
-                onNavigateToAdvancedSettings = { navController.navigate(Screen.ApiProfileAdvancedSettings.routeFor(id)) },
+                onNavigateToAdvancedSettings = { navController.navigate(Screen.ApiProfileAdvancedSettings.routeFor(id)) }
             )
         }
 

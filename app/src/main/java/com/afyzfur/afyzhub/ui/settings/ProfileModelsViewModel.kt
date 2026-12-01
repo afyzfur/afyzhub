@@ -6,6 +6,8 @@ import com.afyzfur.afyzhub.data.remote.provider.ChatClientRegistry
 import com.afyzfur.afyzhub.data.remote.provider.ChatTurn
 import com.afyzfur.afyzhub.data.settings.AppSettings
 import com.afyzfur.afyzhub.domain.model.ApiProfile
+import com.afyzfur.afyzhub.data.settings.SettingsRepository
+import com.afyzfur.afyzhub.data.settings.profileParameterKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,7 +36,7 @@ sealed interface TestResult {
 
 class ProfileModelsViewModel(
     private val clientRegistry: ChatClientRegistry,
-    private val settingsRepository: com.afyzfur.afyzhub.data.settings.SettingsRepository
+    private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
     private val _loading = MutableStateFlow(false)
