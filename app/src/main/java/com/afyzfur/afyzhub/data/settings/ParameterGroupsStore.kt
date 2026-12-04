@@ -85,7 +85,7 @@ internal fun readParameterGroups(prefs: Preferences): ParameterGroupStore {
     // Migrate explicit old parameter groups without making similarly named API
     // profiles share a key.
     oldStore?.groups.orEmpty().forEach { legacy ->
-        oldStore.bindings.filterValues { it == legacy.id }.keys.forEach { binding ->
+        oldStore?.bindings.orEmpty().filterValues { it == legacy.id }.keys.forEach { binding ->
             val profileId = profiles.profiles.firstOrNull { it.id == binding }?.id ?: binding
             val target = values[profileId] ?: GenerationParameters(thinkingEnabled = legacyThinkingEnabled, thinkingEffort = legacyThinkingEffort)
             values[profileId] = target.mergeLegacy(legacy.parameters)
