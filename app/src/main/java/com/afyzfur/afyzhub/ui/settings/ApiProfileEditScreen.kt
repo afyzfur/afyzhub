@@ -282,7 +282,7 @@ fun ApiProfileEditScreen(
                     )
                 }
                 SettingsCategoryTitle("高级设置")
-                SettingsGroup { SettingsNavItem(Icons.Default.Tune,"高级设置","参数、思考与自定义请求配置（按 API 分组共享）",onClick=onNavigateToAdvancedSettings) }
+                SettingsGroup { SettingsNavItem(Icons.Default.Tune,"高级设置","参数、思考与自定义请求配置（仅当前 API 配置）",onClick=onNavigateToAdvancedSettings) }
                 Spacer(Modifier.height(12.dp))
                 Text(
                     text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_5a034fa39789),

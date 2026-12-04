@@ -212,6 +212,7 @@ class SettingsRepository(
      */
     val settingsFlow: Flow<AppSettings> = dataStore.data.map { prefs ->
         val active = readProfiles(prefs).active
+        val generationParameters = readParameterGroups(prefs).parametersFor(parameterBindingKey(prefs))
         if (active != null) {
             AppSettings(
                 provider = active.provider,
@@ -219,11 +220,11 @@ class SettingsRepository(
                 apiKey = active.apiKey,
                 model = active.effectiveModel,
                 baseUrl = normalizeBaseUrl(active.effectiveBaseUrl, active.provider),
-                generationParameters = readParameterGroups(prefs).parametersFor(parameterBindingKey(prefs)),
+                generationParameters = generationParameters,
                 parameterBindingKey = parameterBindingKey(prefs),
                 streamEnabled = prefs[streamKey] ?: true,
-                thinkingEnabled = prefs[thinkingEnabledKey] ?: (ThinkingEffort.legacyThinkingEnabled(prefs[thinkingEffortKey]) ?: false),
-                thinkingEffort = ThinkingEffort.fromId(prefs[thinkingEffortKey]),
+                thinkingEnabled = generationParameters.thinkingEnabled,
+                thinkingEffort = generationParameters.thinkingEffort,
                 thinkingGuidanceEnabled = prefs[thinkingGuidanceEnabledKey] ?: false,
                 webSearchEnabled = prefs[webSearchEnabledKey] ?: false,
                 geminiSearchEnabled = prefs[geminiSearchKey] ?: false,
@@ -242,11 +243,11 @@ class SettingsRepository(
                 apiKey = readApiKey(prefs, provider),
                 model = readModel(prefs, provider),
                 baseUrl = readBaseUrl(prefs, provider),
-                generationParameters = readParameterGroups(prefs).parametersFor(parameterBindingKey(prefs)),
+                generationParameters = generationParameters,
                 parameterBindingKey = parameterBindingKey(prefs),
                 streamEnabled = prefs[streamKey] ?: true,
-                thinkingEnabled = prefs[thinkingEnabledKey] ?: (ThinkingEffort.legacyThinkingEnabled(prefs[thinkingEffortKey]) ?: false),
-                thinkingEffort = ThinkingEffort.fromId(prefs[thinkingEffortKey]),
+                thinkingEnabled = generationParameters.thinkingEnabled,
+                thinkingEffort = generationParameters.thinkingEffort,
                 thinkingGuidanceEnabled = prefs[thinkingGuidanceEnabledKey] ?: false,
                 webSearchEnabled = prefs[webSearchEnabledKey] ?: false,
                 geminiSearchEnabled = prefs[geminiSearchKey] ?: false,
@@ -345,11 +346,11 @@ class SettingsRepository(
      * 会把界面上那份可能已过时的快照写回去。
      */
     suspend fun setThinkingEnabled(enabled: Boolean) {
-        dataStore.edit { it[thinkingEnabledKey] = enabled }
+        setThinkingEnabledForApi(enabled)
     }
 
     suspend fun setThinkingEffort(effort: ThinkingEffort) {
-        dataStore.edit { it[thinkingEffortKey] = effort.id }
+        setThinkingEffortForApi(effort)
     }
 
     suspend fun setThinkingGuidanceEnabled(enabled: Boolean) {

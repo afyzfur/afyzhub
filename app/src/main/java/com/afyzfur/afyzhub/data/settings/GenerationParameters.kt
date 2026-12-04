@@ -1,6 +1,7 @@
 package com.afyzfur.afyzhub.data.settings
 
 import com.afyzfur.afyzhub.domain.model.AiProvider
+import com.afyzfur.afyzhub.domain.model.ThinkingEffort
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 
@@ -11,7 +12,9 @@ data class GenerationParameters(
     val customEnabled: Boolean = false,
     val customJson: String = "{}",
     val tokenUnit: TokenUnit = TokenUnit.K,
-    val savedValues: Map<String, Double> = emptyMap()
+    val savedValues: Map<String, Double> = emptyMap(),
+    val thinkingEnabled: Boolean = false,
+    val thinkingEffort: ThinkingEffort = ThinkingEffort.DEFAULT
 ) {
     fun validate(): String? {
         for ((key, value) in savedValues + values) {

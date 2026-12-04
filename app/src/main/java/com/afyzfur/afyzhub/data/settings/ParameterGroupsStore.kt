@@ -2,10 +2,13 @@ package com.afyzfur.afyzhub.data.settings
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.afyzfur.afyzhub.domain.model.AiProvider
+import com.afyzfur.afyzhub.domain.model.ApiProfile
 import com.afyzfur.afyzhub.domain.model.ApiProfileStore
+import com.afyzfur.afyzhub.domain.model.ThinkingEffort
 import com.afyzfur.afyzhub.util.Constants
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -18,15 +21,16 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 data class ParameterGroup(val id: String, val name: String, val parameters: GenerationParameters = GenerationParameters())
+
 @Serializable
 data class ParameterGroupStore(
-    /** Normalized existing API-profile group name -> generation settings. */
+    /** Per-API-configuration values. Group names are labels only, never storage keys. */
     val values: Map<String, GenerationParameters> = emptyMap(),
-    /** Legacy fields are read only to migrate previous app builds. */
+    /** Legacy fields retained for one-time migration from older app versions. */
     val groups: List<ParameterGroup> = emptyList(),
     val bindings: Map<String, String> = emptyMap()
 ) {
-    fun parametersFor(key: String): GenerationParameters = values[normalizeApiGroup(key)] ?: GenerationParameters()
+    fun parametersFor(key: String): GenerationParameters = values[key] ?: GenerationParameters()
 }
 
 internal fun normalizeApiGroup(value: String?): String = value.orEmpty().trim().lowercase(java.util.Locale.ROOT).replace(Regex("\\s+"), " ")
@@ -38,44 +42,71 @@ internal fun apiProfiles(prefs: Preferences): ApiProfileStore = try {
     prefs[stringPreferencesKey(Constants.KEY_API_PROFILES)]?.let { parameterJson.decodeFromString(ApiProfileStore.serializer(), it) } ?: ApiProfileStore()
 } catch (_: Exception) { ApiProfileStore() }
 
-fun profileParameterKey(profile: com.afyzfur.afyzhub.domain.model.ApiProfile): String =
-    profile.group.trim().takeIf { it.isNotEmpty() }?.let(::normalizeApiGroup) ?: profile.id
+fun profileParameterKey(profile: ApiProfile): String = profile.id
 
 internal fun parameterBindingKey(prefs: Preferences): String {
     val active = apiProfiles(prefs).active
-    return active?.let(::profileParameterKey) ?: "legacy:${AiProvider.fromId(prefs[stringPreferencesKey(Constants.KEY_PROVIDER)]).id}"
+    return active?.id ?: "legacy:${AiProvider.fromId(prefs[stringPreferencesKey(Constants.KEY_PROVIDER)]).id}"
 }
 
+private fun GenerationParameters.mergeLegacy(legacy: GenerationParameters) = copy(
+    values = values + legacy.values,
+    savedValues = savedValues + legacy.savedValues,
+    customEnabled = customEnabled || legacy.customEnabled,
+    customJson = if (legacy.customEnabled) legacy.customJson else customJson,
+    tokenUnit = legacy.tokenUnit,
+    thinkingEnabled = thinkingEnabled || legacy.thinkingEnabled,
+    thinkingEffort = if (thinkingEffort != ThinkingEffort.DEFAULT) thinkingEffort else legacy.thinkingEffort
+)
+
 internal fun readParameterGroups(prefs: Preferences): ParameterGroupStore {
-    prefs[groupsKey]?.let { raw ->
-        val old = parameterJson.decodeFromString(ParameterGroupStore.serializer(), raw)
-        val values = old.values.toMutableMap()
-        val profiles = apiProfiles(prefs)
-        old.groups.forEach { legacy -> old.bindings.filterValues { it == legacy.id }.keys.forEach { binding ->
-            val profile = profiles.profiles.firstOrNull { it.id == binding }
-            val key = profile?.let(::profileParameterKey) ?: binding
-            val normalizedKey = normalizeApiGroup(key)
-            val existing = values[normalizedKey]
-            values[normalizedKey] = if (existing == null) legacy.parameters else existing.copy(
-                values = existing.values + legacy.parameters.values,
-                savedValues = existing.savedValues + legacy.parameters.savedValues,
-                customEnabled = existing.customEnabled || legacy.parameters.customEnabled,
-                customJson = if (legacy.parameters.customEnabled) legacy.parameters.customJson else existing.customJson,
-                tokenUnit = legacy.parameters.tokenUnit
+    val profiles = apiProfiles(prefs)
+    val legacyThinkingEnabled = prefs[booleanPreferencesKey("thinking_enabled")]
+        ?: (ThinkingEffort.legacyThinkingEnabled(prefs[stringPreferencesKey(Constants.KEY_THINKING_EFFORT)]) ?: false)
+    val legacyThinkingEffort = ThinkingEffort.fromId(prefs[stringPreferencesKey(Constants.KEY_THINKING_EFFORT)])
+    val oldStore = prefs[groupsKey]?.let { parameterJson.decodeFromString(ParameterGroupStore.serializer(), it) }
+    val values = oldStore?.values?.toMutableMap() ?: mutableMapOf()
+
+    // Previous releases stored generation settings under normalized group labels.
+    // Copy old values to every member profile; after an edit they diverge by ID.
+    val oldSharedValues = values.toMap()
+    profiles.profiles.forEach { profile ->
+        val groupKey = normalizeApiGroup(profile.group)
+        if (profile.id !in values) {
+            val oldShared = oldSharedValues[groupKey] ?: GenerationParameters()
+            values[profile.id] = oldShared.copy(
+                thinkingEnabled = oldShared.thinkingEnabled || legacyThinkingEnabled,
+                thinkingEffort = if (oldShared.thinkingEffort != ThinkingEffort.DEFAULT) oldShared.thinkingEffort else legacyThinkingEffort
             )
-        } }
-        if (prefs[legacyKey] != null) {
-            val key = parameterBindingKey(prefs)
-            if (key !in values) runCatching { parameterJson.decodeFromString(GenerationParameters.serializer(), prefs[legacyKey].orEmpty()) }
-                .getOrNull()?.takeIf { it.validate() == null }?.let { values[key] = it }
         }
-        require(values.values.all { it.validate() == null })
-        return ParameterGroupStore(values = values)
+        values.remove(groupKey)
     }
-    val old = runCatching { prefs[legacyKey]?.let { parameterJson.decodeFromString(GenerationParameters.serializer(), it) } }
+
+    // Migrate explicit old parameter groups without making similarly named API
+    // profiles share a key.
+    oldStore?.groups.orEmpty().forEach { legacy ->
+        oldStore.bindings.filterValues { it == legacy.id }.keys.forEach { binding ->
+            val profileId = profiles.profiles.firstOrNull { it.id == binding }?.id ?: binding
+            val target = values[profileId] ?: GenerationParameters(thinkingEnabled = legacyThinkingEnabled, thinkingEffort = legacyThinkingEffort)
+            values[profileId] = target.mergeLegacy(legacy.parameters)
+        }
+    }
+
+    val legacy = runCatching { prefs[legacyKey]?.let { parameterJson.decodeFromString(GenerationParameters.serializer(), it) } }
         .getOrNull()?.takeIf { it.validate() == null } ?: GenerationParameters()
-    val key = parameterBindingKey(prefs)
-    return ParameterGroupStore(if (prefs[legacyKey] == null && old == GenerationParameters()) emptyMap() else mapOf(key to old))
+    val fallbackKey = parameterBindingKey(prefs)
+    val migratedFallback = legacy.copy(
+        thinkingEnabled = legacy.thinkingEnabled || legacyThinkingEnabled,
+        thinkingEffort = if (legacy.thinkingEffort != ThinkingEffort.DEFAULT) legacy.thinkingEffort else legacyThinkingEffort
+    )
+
+    return if (oldStore == null) {
+        ParameterGroupStore(if (prefs[legacyKey] == null && migratedFallback == GenerationParameters()) emptyMap() else mapOf(fallbackKey to migratedFallback))
+    } else {
+        if (profiles.profiles.isEmpty() && fallbackKey !in values && migratedFallback != GenerationParameters()) values[fallbackKey] = migratedFallback
+        require(values.values.all { it.validate() == null })
+        ParameterGroupStore(values = values)
+    }
 }
 
 interface ParameterGroupsAccess {
@@ -84,25 +115,34 @@ interface ParameterGroupsAccess {
     suspend fun setGenerationParameter(key: String, value: Double?, groupId: String? = null)
     suspend fun setCustomGenerationParameters(enabled: Boolean, raw: String, groupId: String? = null)
     suspend fun setTokenUnit(unit: TokenUnit, groupId: String? = null)
+    suspend fun setThinkingEnabledForApi(enabled: Boolean, profileId: String? = null)
+    suspend fun setThinkingEffortForApi(effort: ThinkingEffort, profileId: String? = null)
     suspend fun resetGenerationParameters(groupId: String? = null)
 }
 
 internal class ParameterGroupsStore(private val dataStore: DataStore<Preferences>) : ParameterGroupsAccess {
     override val parameterGroupsFlow: Flow<ParameterGroupStore> = dataStore.data.map { readParameterGroups(it) }.distinctUntilChanged().flowOn(Dispatchers.Default)
     override suspend fun currentParameterGroups(): ParameterGroupStore = parameterGroupsFlow.first()
+
     private suspend fun update(key: String, transform: (GenerationParameters) -> GenerationParameters) {
         dataStore.edit { prefs ->
-            val bucket = normalizeApiGroup(key).ifBlank { parameterBindingKey(prefs) }
+            val bucket = key.ifBlank { parameterBindingKey(prefs) }
             val current = readParameterGroups(prefs)
             val next = transform(current.parametersFor(bucket))
             require(next.validate() == null) { next.validate().orEmpty() }
             prefs[groupsKey] = parameterJson.encodeToString(ParameterGroupStore.serializer(), current.copy(values = current.values + (bucket to next), groups = emptyList(), bindings = emptyMap()))
         }
     }
+
     override suspend fun setGenerationParameter(key: String, value: Double?, groupId: String?) = update(groupId.orEmpty()) { current ->
-        current.copy(values = current.values.toMutableMap().apply { if (value == null) remove(key) else put(key, value) }, savedValues = current.savedValues.toMutableMap().apply { current.values[key]?.let { put(key, it) }; if (value != null) put(key, value) })
+        current.copy(
+            values = current.values.toMutableMap().apply { if (value == null) remove(key) else put(key, value) },
+            savedValues = current.savedValues.toMutableMap().apply { current.values[key]?.let { put(key, it) }; if (value != null) put(key, value) }
+        )
     }
     override suspend fun setCustomGenerationParameters(enabled: Boolean, raw: String, groupId: String?) = update(groupId.orEmpty()) { it.copy(customEnabled = enabled, customJson = raw) }
     override suspend fun setTokenUnit(unit: TokenUnit, groupId: String?) = update(groupId.orEmpty()) { it.copy(tokenUnit = unit) }
+    override suspend fun setThinkingEnabledForApi(enabled: Boolean, profileId: String?) = update(profileId.orEmpty()) { it.copy(thinkingEnabled = enabled) }
+    override suspend fun setThinkingEffortForApi(effort: ThinkingEffort, profileId: String?) = update(profileId.orEmpty()) { it.copy(thinkingEffort = effort) }
     override suspend fun resetGenerationParameters(groupId: String?) = update(groupId.orEmpty()) { GenerationParameters() }
 }
