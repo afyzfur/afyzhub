@@ -73,8 +73,8 @@ internal fun readParameterGroups(prefs: Preferences): ParameterGroupStore {
     profiles.profiles.forEach { profile ->
         val groupKey = normalizeApiGroup(profile.group)
         if (profile.id !in values) {
-            val oldShared = oldSharedValues[groupKey] ?: GenerationParameters()
-            values[profile.id] = oldShared.copy(
+            val oldShared = oldSharedValues[groupKey]
+            if (oldShared != null) values[profile.id] = oldShared.copy(
                 thinkingEnabled = oldShared.thinkingEnabled || legacyThinkingEnabled,
                 thinkingEffort = if (oldShared.thinkingEffort != ThinkingEffort.DEFAULT) oldShared.thinkingEffort else legacyThinkingEffort
             )
