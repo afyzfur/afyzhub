@@ -33,7 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Calendar
 
-// Same native Black structure and advances, with lightly softened outline corners.
+// Native Black weight and advances; rounded outlines are baked into the font,
+// with no runtime path effects, extra text layers or blur passes.
 private val GreetingSoftSans = FontFamily(Font(com.afyzhub.chat.R.font.greeting_soft_sans_black, weight = FontWeight.Black))
 
 private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L

@@ -187,7 +187,8 @@ fun ConversationDrawer(
 
                 items(
                     items = items,
-                    key = { it.id }
+                    key = { it.id },
+                    contentType = { "conversation" }
                 ) { conversation ->
                     ConversationRow(
                         conversation = conversation,

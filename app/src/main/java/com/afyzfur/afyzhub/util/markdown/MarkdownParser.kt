@@ -11,6 +11,7 @@ package com.afyzfur.afyzhub.util.markdown
 object MarkdownParser {
 
     private const val FENCE = "```"
+    private val tableSeparatorRegex = Regex(":?-{3,}:?")
 
     fun parse(source: String): List<MarkdownBlock> {
         if (source.isBlank()) return emptyList()
@@ -80,7 +81,7 @@ object MarkdownParser {
         val separator = lines[index + 1].trim()
         return header.count { it == '|' } >= 1 &&
             separator.contains('|') &&
-            separator.split('|').filter { it.isNotBlank() }.all { it.trim().matches(Regex(":?-{3,}:?")) }
+            separator.split('|').filter { it.isNotBlank() }.all { it.trim().matches(tableSeparatorRegex) }
     }
 
     private fun splitTableRow(line: String): List<String> =

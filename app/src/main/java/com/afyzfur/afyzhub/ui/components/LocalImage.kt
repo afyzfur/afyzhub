@@ -2,6 +2,7 @@ package com.afyzfur.afyzhub.ui.components
 
 import android.os.Build
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
@@ -44,22 +45,28 @@ fun LocalImage(
     // 只有拿不到绘制层模糊时才退回解码阶段处理
     val decodeBlur = !canGpuBlur && blur > 0.01f
 
-    AsyncImage(
-        model = ImageRequest.Builder(context)
+    // GPU blur strength is a draw-only change, not a new decode request.
+    val decodeStrength = if (canGpuBlur) 0f else blur
+    val request = remember(context, path, version, decodeStrength, canGpuBlur) {
+        ImageRequest.Builder(context)
             .data(File(path))
             // 路径在换图后不变，用版本号区分缓存条目。
             //
             // 模糊强度只在低版本进缓存键。走 GPU 模糊时图片本身与
             // 强度无关，把强度放进键会让每次拖动滑块都重新解码整张图，
             // 拖动过程因此明显卡顿——这正是之前预览不跟手的原因
-            .memoryCacheKey(cacheKey(path, version, blur, canGpuBlur))
-            .diskCacheKey(cacheKey(path, version, blur, canGpuBlur))
+            .memoryCacheKey(cacheKey(path, version, decodeStrength, canGpuBlur))
+            .diskCacheKey(cacheKey(path, version, decodeStrength, canGpuBlur))
             .apply {
                 // 低版本才用 transformation：它每次强度变化都要重新解码，
                 // 但那是这些设备上唯一能做到的方式
-                if (decodeBlur) transformations(BlurTransformation(blur))
+                if (decodeBlur) transformations(BlurTransformation(decodeStrength))
             }
-            .build(),
+            .build()
+    }
+
+    AsyncImage(
+        model = request,
         contentDescription = contentDescription,
         contentScale = contentScale,
         // 支持绘制层模糊的系统上恒定套一层 blur，半径为 0 时无视觉

@@ -273,7 +273,7 @@ internal fun ChatContent(
                         // 间距比改版前放宽，助手消息取消容器后需要更多留白来分隔
                         verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
-                        items(messages, key = { it.id }) { message ->
+                        items(messages, key = { it.id }, contentType = { it.isFromUser }) { message ->
                             MessageBlock(
                                 message = message,
                                 displayOptions = displayOptions,
