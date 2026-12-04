@@ -19,17 +19,24 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class ModelParametersViewModelTest {
     private class SlowStore:DataStore<Preferences>{override val data=MutableStateFlow(emptyPreferences());private val mutex=Mutex();override suspend fun updateData(transform:suspend(Preferences)->Preferences):Preferences=mutex.withLock{delay(100);transform(data.value).also{data.value=it}}}
-    @Test fun switchingApisUsesExistingApiGroupAndQueuesWritesToTheirGroup()=runTest{
+    @Test fun eachApiConfigUsesOwnBucketAndQueuesWritesIndependently()=runTest{
         val dispatcher=StandardTestDispatcher(testScheduler);Dispatchers.setMain(dispatcher)
         try{
             val repo=SettingsRepository(SlowStore(),backgroundScope)
             repo.saveProfiles(ApiProfileStore(listOf(ApiProfile("a","A",group="team"),ApiProfile("b","B",group=" team "),ApiProfile("c","C")),"a"))
             val vm=ModelParametersViewModel(repo,dispatcher);val owner=androidx.lifecycle.ViewModelStore();owner.put("vm",vm)
             try{
-                vm.profiles.first{it.profiles.size==3};vm.selectApi("a");vm.parameters.filterNotNull().first()
-                vm.setParameter("temperature",.2);vm.selectApi("b");runCurrent();vm.setParameter("top_p",.8);vm.selectApi("c");runCurrent();vm.setParameter("temperature",.9);vm.awaitPendingWrites()
+                vm.profiles.first{it.profiles.size==3}
+                vm.selectApi("a"); vm.parameters.filterNotNull().first()
+                vm.setParameter("temperature",.2); vm.awaitPendingWrites(); runCurrent()
+                vm.selectApi("b"); vm.parameters.filterNotNull().first()
+                vm.setParameter("top_p",.8); vm.awaitPendingWrites(); runCurrent()
+                vm.selectApi("c"); vm.parameters.filterNotNull().first()
+                vm.setParameter("temperature",.9); vm.awaitPendingWrites()
                 assertEquals(.2,repo.parametersForProfile("a").values["temperature"])
                 assertEquals(.8,repo.parametersForProfile("b").values["top_p"])
+                assertNull(repo.parametersForProfile("a").values["top_p"])
+                assertNull(repo.parametersForProfile("b").values["temperature"])
                 assertEquals(.9,repo.parametersForProfile("c").values["temperature"])
             }finally{vm.viewModelScope.coroutineContext[Job]?.cancelAndJoin();owner.clear()}
         }finally{Dispatchers.resetMain()}
