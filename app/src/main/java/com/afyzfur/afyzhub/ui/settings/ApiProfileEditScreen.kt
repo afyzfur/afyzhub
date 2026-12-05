@@ -17,9 +17,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.LaunchedEffect
@@ -273,7 +273,7 @@ fun ApiProfileEditScreen(
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_98fd0cbd9c31))
                 SettingsGroup {
                     SettingsNavItem(
-                        icon = Icons.Default.SmartToy,
+                        icon = Icons.Default.Hub,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_183414408d44),
                         subtitle = profile.effectiveModel,
                         onClick = onNavigateToModels

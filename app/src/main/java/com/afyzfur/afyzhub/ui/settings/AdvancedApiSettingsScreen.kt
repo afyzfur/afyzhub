@@ -85,7 +85,27 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,error
                             Text(if(active==null) "关闭" else "已启用",style=MaterialTheme.typography.labelLarge,color=if(active==null)MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,modifier=Modifier.weight(1f))
                             Switch(checked=active!=null,onCheckedChange={on->if(on){enableValue?.let { value -> if(isTokens) text=unit.display(value) else text=value.toString(); vm.setParameter(spec.apiName,value) }}else vm.setParameter(spec.apiName,null)},modifier=Modifier.testTag("advanced-switch-${spec.apiName}"))
                         }
-                        if(isTokens){ Spacer(Modifier.height(8.dp)); SettingsDropdownItem(Icons.Default.Tune,"计数单位","1 K = 1,000 · 1 M = 1,000,000",TokenUnit.entries,unit,{it.name},{next->unit.parse(text)?.let{text=next.display(it)};unit=next;vm.setUnit(next)}) }
+                        if(isTokens){
+                            var unitMenu by remember(profile.id,spec.apiName) { mutableStateOf(false) }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("计数单位", style=MaterialTheme.typography.titleSmall)
+                                    Text("1 K = 1,000 · 1 M = 1,000,000", style=MaterialTheme.typography.bodySmall, color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Box {
+                                    Surface(onClick={unitMenu=true},color=MaterialTheme.colorScheme.surfaceContainerHighest,shape=AppShapeTokens.DropdownButton) {
+                                        Row(Modifier.padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+                                            Text(unit.name,style=MaterialTheme.typography.labelLarge)
+                                            Spacer(Modifier.width(4.dp))
+                                            Icon(Icons.Default.Tune,null,modifier=Modifier.size(16.dp))
+                                        }
+                                    }
+                                    DropdownMenu(expanded=unitMenu,onDismissRequest={unitMenu=false}) {
+                                        TokenUnit.entries.forEach { next -> DropdownMenuItem(text={Text(next.name)},onClick={unit.parse(text)?.let{text=next.display(it)};unit=next;vm.setUnit(next);unitMenu=false}) }
+                                    }
+                                }
+                            }
+                        }
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(text,{text=it},label={Text(if(isTokens) "最大生成 Token 数（${unit.name}）" else spec.title)},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=if(spec.integer) KeyboardType.Number else KeyboardType.Decimal),modifier=Modifier.fillMaxWidth().keepEditorVisible().testTag("advanced-value-${spec.apiName}"),shape=RoundedCornerShape(18.dp))
                         Spacer(Modifier.height(10.dp))
@@ -100,7 +120,7 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,error
 
 @Composable
 private fun SectionHeading(title:String,subtitle:String){
-    Column(Modifier.fillMaxWidth().padding(start=28.dp,end=28.dp,bottom=8.dp,top=2.dp)){
+    Column(Modifier.fillMaxWidth().padding(start=32.dp,end=32.dp,bottom=8.dp,top=2.dp)){
         Text(title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
         if(subtitle.isNotBlank()) { Spacer(Modifier.height(3.dp)); Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
     }
