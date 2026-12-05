@@ -2,6 +2,7 @@ package com.afyzfur.afyzhub.ui.chat
 
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
+import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -119,8 +120,9 @@ private fun ActionRow(
         horizontalArrangement = Arrangement.Start,
         modifier = Modifier
             .fillMaxWidth()
+            .clip(AppShapeTokens.SettingsGroup)
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 11.dp)
+            .padding(horizontal = 12.dp, vertical = 11.dp)
     ) {
         Icon(
             imageVector = icon,

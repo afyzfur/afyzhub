@@ -1,6 +1,7 @@
 package com.afyzfur.afyzhub.ui.chat
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -249,7 +250,10 @@ private fun ActionRow(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(AppShapeTokens.SettingsGroup)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
             Icon(
                 imageVector = icon,
