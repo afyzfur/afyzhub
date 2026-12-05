@@ -359,7 +359,7 @@ private fun ConversationRow(
                 softWrap = selected,
                 overflow = TextOverflow.Clip,
                 modifier = Modifier.weight(1f).testTag("conversation-title-${conversation.id}")
-                    .combinedClickable(onClick = { if (selected) reading = true else onClick() }, onLongClick = { showSheet = true }).then(
+                    .then(
                     if (selected) Modifier else Modifier.horizontalScroll(rememberScrollState())
                 )
             )
@@ -392,7 +392,7 @@ private fun ConversationRow(
                 softWrap = selected,
                 overflow = TextOverflow.Clip,
                 modifier = Modifier.fillMaxWidth().testTag("conversation-summary-${conversation.id}")
-                    .combinedClickable(onClick = { if (selected) reading = true else onClick() }, onLongClick = { showSheet = true }).then(
+                    .then(
                     if (selected) Modifier else Modifier.horizontalScroll(rememberScrollState())
                 )
             )

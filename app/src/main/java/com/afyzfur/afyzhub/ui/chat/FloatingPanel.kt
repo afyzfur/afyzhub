@@ -1,11 +1,11 @@
 package com.afyzfur.afyzhub.ui.chat
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,7 +57,9 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
             modifier = Modifier.width(if (wide) (config.screenWidthDp.dp - 32.dp).coerceAtMost(440.dp) else 280.dp)
                 .heightIn(max = (config.screenHeightDp.dp - 128.dp).coerceAtLeast(180.dp))
                 .testTag(tag)) {
-            Column(Modifier.padding(vertical = 8.dp), content = content)
+            AnimatedVisibility(visible = true, enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.98f, animationSpec = tween(150)), exit = fadeOut(tween(100)) + scaleOut(targetScale = 0.98f, animationSpec = tween(100))) {
+                Column(Modifier.padding(vertical = 8.dp), content = content)
+            }
         }
     }
 }
