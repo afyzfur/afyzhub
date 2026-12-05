@@ -48,9 +48,7 @@ import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 /**
  * 会话长按后的操作表。
  *
- * 用 ModalBottomSheet 而非 DropdownMenu：操作有六项且带状态
- * （置顶与星标是开关），菜单在小屏上会顶到边缘，而底部表始终
- * 从下方展开、有足够宽度显示每项的当前状态。
+ * 长按触点旁显示圆角悬浮操作面板；屏幕边缘会自动避让。
  *
  * 重命名、改简介、移动分组这三项需要输入，各自弹自己的对话框而不是
  * 在表里内联编辑——表的高度会随键盘变化，内联输入会让布局跳动。
@@ -78,8 +76,6 @@ fun ConversationActionSheet(
             modifier = Modifier
                 // 内容仍可能超出可用高度（小屏、大字体），留一条滚动通道
                 .verticalScroll(rememberScrollState())
-                // 导航栏区域的额外留白，否则最后一项会贴在手势条上
-                
                 .padding(bottom = 16.dp)
         ) {
             // 标题行显示会话名，确认操作对象——长按容易按错行

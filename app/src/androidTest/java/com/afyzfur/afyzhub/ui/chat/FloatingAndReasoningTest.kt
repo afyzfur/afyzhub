@@ -58,7 +58,7 @@ class FloatingAndReasoningTest {
         val popup = compose.onNodeWithTag("message-action-popup").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         assertTrue("Popup remains near the long press", popup.top < 220f)
         assertTrue("Popup stays inside visible screen", popup.left >= 0f)
-        compose.onNodeWithText("复制").performClick()
+        compose.onNodeWithText("复制消息").performClick()
     }
 
     @Test fun floatingPositionFlipsAtCornersAndBottomPanelLeavesAGap() {

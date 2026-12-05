@@ -17,11 +17,11 @@ import androidx.compose.ui.window.PopupProperties
 val LocalFloatingPress = staticCompositionLocalOf { Offset.Unspecified }
 
 internal class FloatingPanelPosition(private val touch: Offset, private val margin: Int, private val gap: Int,
-    private val bottom: Boolean) : PopupPositionProvider {
+    private val bottom: Boolean, private val bottomInset: Int = 0) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection,
         popupContentSize: IntSize): IntOffset {
         val maxX = (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin)
-        val maxY = (windowSize.height - popupContentSize.height - margin).coerceAtLeast(margin)
+        val maxY = (windowSize.height - popupContentSize.height - margin - bottomInset).coerceAtLeast(margin)
         if (bottom || !touch.isSpecified) return IntOffset(((windowSize.width - popupContentSize.width) / 2).coerceIn(margin, maxX), maxY)
         val right = touch.x.toInt() + gap
         val x = if (right + popupContentSize.width <= windowSize.width - margin) right else touch.x.toInt() - popupContentSize.width - gap
@@ -41,14 +41,15 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     val margin = with(density) { 16.dp.roundToPx() }
     val gap = with(density) { 10.dp.roundToPx() }
-    val provider = remember(touch, margin, gap, bottom) { FloatingPanelPosition(touch, margin, gap, bottom) }
+    val safeBottom = WindowInsets.navigationBars.getBottom(density)
+    val provider = remember(touch, margin, gap, bottom, safeBottom) { FloatingPanelPosition(touch, margin, gap, bottom, if (bottom) safeBottom else 0) }
     Popup(popupPositionProvider = provider, onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)) {
         Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f),
             shadowElevation = 10.dp,
             modifier = Modifier.width(if (wide) (config.screenWidthDp.dp - 32.dp).coerceAtMost(440.dp) else 280.dp)
-                .heightIn(max = (config.screenHeightDp.dp - 96.dp).coerceAtLeast(180.dp))
+                .heightIn(max = (config.screenHeightDp.dp - 128.dp).coerceAtLeast(180.dp))
                 .testTag(tag)) {
             Column(Modifier.padding(vertical = 8.dp), content = content)
         }
