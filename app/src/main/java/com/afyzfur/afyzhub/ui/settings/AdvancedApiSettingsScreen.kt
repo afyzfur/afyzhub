@@ -109,7 +109,7 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int?,erro
 
 @Composable
 private fun SectionHeading(title:String,subtitle:String){
-    Column(Modifier.padding(start=4.dp,bottom=8.dp,top=2.dp)){
+    Column(Modifier.fillMaxWidth().padding(start=28.dp,end=28.dp,bottom=8.dp,top=2.dp)){
         Text(title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
         if(subtitle.isNotBlank()) { Spacer(Modifier.height(3.dp)); Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
     }
