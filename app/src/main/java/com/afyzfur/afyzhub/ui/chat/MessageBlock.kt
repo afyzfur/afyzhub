@@ -328,9 +328,9 @@ private fun MessageBody(
                         if (fromUser) AppShapeTokens.UserMessage
                         else AppShapeTokens.AssistantMessage
                     )
-                    .then(longPress)
                     .animateContentSize()
                     .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .then(longPress)
             ) {
                 content()
             }
