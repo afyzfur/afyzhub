@@ -331,66 +331,42 @@ private fun ConversationRow(
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // 置顶与星标各用一个小图标标在标题前，不占额外行高
             if (conversation.pinned) {
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowUp,
-                    contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_d7d97038a32a),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp)
-                )
+                Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
             }
             if (conversation.starred) {
-                Icon(
-                    imageVector = Icons.Default.Star,
-                    contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_603fa1ceb202),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp)
-                )
+                Icon(Icons.Default.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
             }
             Text(
                 text = com.afyzfur.afyzhub.domain.usecase.limitConversationText(conversation.title, 15),
                 style = MaterialTheme.typography.labelLarge,
-                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-                else MaterialTheme.colorScheme.onSurface,
+                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                 maxLines = if (selected) Int.MAX_VALUE else 1,
                 softWrap = selected,
                 overflow = TextOverflow.Clip,
                 modifier = Modifier.weight(1f).testTag("conversation-title-${conversation.id}")
                     .then(if (selected) Modifier.clickable { reading = true }
                         else Modifier.horizontalScroll(rememberScrollState()))
-        // 优先显示模型生成的总结，没有则退回末条消息。
-        // 总结是对整轮问答的概括，比末条消息更能说明这个会话在谈什么
-        // 用户自己写的简介优先于模型生成的总结：他明确写下的东西
-        // 比模型的概括更贴近他想记住的内容
+            )
+        }
         val previewSource = conversation.note?.takeIf { it.isNotBlank() }
             ?: conversation.summary?.takeIf { it.isNotBlank() }
             ?: conversation.lastMessage
-        // 无消息的会话不显示空摘要行，避免行高不齐
         previewSource?.let { raw ->
-            // 摘要取的是原始正文，带思考标签的模型会让预览全是
-            // 标签内容，看不到实际回答。
-            //
-            // 上一版这里在 answer 为空时退回原文，但那正是带标签的
-            // 全文——整条都还在思考中时（回答尚未开始）预览依旧是
-            // 一堆标签。现在改为给一个状态文案：预览的用途是让人
-            // 认出这个会话，标签内容对此毫无帮助
             val summary = remember(raw) { com.afyzfur.afyzhub.domain.usecase.limitConversationText(previewOf(raw), 30) }
             Spacer(Modifier.height(2.dp))
             Text(
                 text = summary,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
-                else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = if (selected) Int.MAX_VALUE else 1,
                 softWrap = selected,
                 overflow = TextOverflow.Clip,
                 modifier = Modifier.fillMaxWidth().testTag("conversation-summary-${conversation.id}")
-                    .then(
-                    if (selected) Modifier else Modifier.horizontalScroll(rememberScrollState())
-                )
+                    .then(if (selected) Modifier.clickable { reading = true }
+                        else Modifier.horizontalScroll(rememberScrollState()))
             )
         }
         if (summarizing) Text("正在重新总结…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
