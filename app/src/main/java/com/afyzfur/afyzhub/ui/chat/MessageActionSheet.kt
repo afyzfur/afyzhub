@@ -1,5 +1,6 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import androidx.compose.foundation.clip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
