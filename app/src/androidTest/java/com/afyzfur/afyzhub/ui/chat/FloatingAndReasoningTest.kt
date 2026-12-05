@@ -39,15 +39,18 @@ class FloatingAndReasoningTest {
         compose.onNodeWithTag("reasoning-unavailable").assertDoesNotExist()
     }
 
-    @Test fun answerOnlyHasNoThinkingPlaceholder() {
+    @Test fun answerOnlyAndEmptyThinkingTagsHaveNoThinkingPlaceholder() {
+        var text by mutableStateOf("直接回答")
         compose.setContent { MaterialTheme {
-            MessageBlock(Message(1, 1, "直接回答", "assistant", createdAt = 0), MessageDisplayOptions(),
+            MessageBlock(Message(1, 1, text, "assistant", createdAt = 0), MessageDisplayOptions(),
                 ChatAppearance(showAssistantAvatar = false), "test")
         } }
-        compose.onNodeWithText("直接回答").assertExists()
-        compose.onNodeWithTag("message-reasoning").assertDoesNotExist()
-        compose.onNodeWithTag("reasoning-unavailable").assertDoesNotExist()
-        compose.onNodeWithText("思考过程 · 接口未返回").assertDoesNotExist()
+        for (content in listOf("直接回答", "<think></think>直接回答", "<think>  </think>直接回答", "<think>")) {
+            compose.runOnIdle { text = content }
+            compose.onNodeWithTag("message-reasoning").assertDoesNotExist()
+            compose.onNodeWithTag("reasoning-unavailable").assertDoesNotExist()
+            compose.onNodeWithText("思考过程 · 接口未返回").assertDoesNotExist()
+        }
     }
 
     @Test fun messageActionsFloatNearPressAndRemainAwayFromBottomEdge() {

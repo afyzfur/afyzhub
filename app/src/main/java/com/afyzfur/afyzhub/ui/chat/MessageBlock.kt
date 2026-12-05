@@ -214,7 +214,10 @@ private fun MessageBody(
     val parsed = remember(message.content, fromUser) {
         if (fromUser) null else parseContentBlocks(message.content)
     }
-    val contentBlocks = parsed ?: emptyList()
+    // Empty/whitespace tags are not visible reasoning, including an opening tag before the first token.
+    val contentBlocks = remember(parsed) {
+        parsed.orEmpty().filterNot { it is ContentBlock.Think && it.text.isBlank() }
+    }
     val answerText = remember(parsed, message.content, fromUser) {
         when {
             fromUser -> message.content
