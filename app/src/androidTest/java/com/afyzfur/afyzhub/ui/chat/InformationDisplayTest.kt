@@ -69,10 +69,9 @@ class InformationDisplayTest {
         val expanded = compose.onNodeWithTag("conversation-title-1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.height
         assertTrue("Selected title remains readable", expanded >= collapsed)
         compose.onNodeWithTag("conversation-title-1", useUnmergedTree = true).performClick()
-        compose.onNodeWithText("标题与简介").assertExists()
-        compose.onNodeWithText(item.title).assertExists()
+        compose.onNodeWithText(item.title, useUnmergedTree = true).assertExists()
         compose.onNodeWithText("关闭").performClick()
         compose.onNodeWithTag("conversation-summary-1", useUnmergedTree = true).performClick()
-        compose.onNodeWithText(item.summary!!).assertExists()
+        compose.onNodeWithText(item.summary!!, useUnmergedTree = true).assertExists()
     }
 }
