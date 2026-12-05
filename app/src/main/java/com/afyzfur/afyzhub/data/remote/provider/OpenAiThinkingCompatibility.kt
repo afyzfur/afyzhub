@@ -11,12 +11,12 @@ internal fun applyOpenAiThinking(body: String, settings: AppSettings, json: Json
     when {
         model.startsWith("qwen") && !model.contains("-thinking") && !model.contains("-instruct") &&
             (model.startsWith("qwen3") || model.startsWith("qwen-plus") || model.startsWith("qwen-max")) -> {
-            root["enable_thinking"] = JsonPrimitive(settings.thinkingEnabled)
+            if ("enable_thinking" !in root) root["enable_thinking"] = JsonPrimitive(settings.thinkingEnabled)
         }
         model.startsWith("glm-4.5") || model.startsWith("glm-4.6") || model.startsWith("glm-4.7") || model.startsWith("glm-5") ||
             model.startsWith("kimi-k2.5") || model.startsWith("kimi-k3") ||
             model.startsWith("deepseek-v3.1") || model.startsWith("deepseek-v3.2") || model == "deepseek-chat" -> {
-            root["thinking"] = buildJsonObject { put("type", if (settings.thinkingEnabled) "enabled" else "disabled") }
+            if ("thinking" !in root) root["thinking"] = buildJsonObject { put("type", if (settings.thinkingEnabled) "enabled" else "disabled") }
         }
         ThinkingEffort.isNativeOpenAiReasoner(settings.model) && settings.thinkingEnabled -> {
             root["reasoning_effort"] = JsonPrimitive(ThinkingEffort.openAiEffort(settings.thinkingEffort, settings.model))

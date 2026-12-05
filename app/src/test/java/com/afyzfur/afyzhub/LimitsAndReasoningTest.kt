@@ -3,6 +3,8 @@ package com.afyzfur.afyzhub
 import com.afyzfur.afyzhub.data.log.RequestLogContext
 import com.afyzfur.afyzhub.data.remote.provider.*
 import com.afyzfur.afyzhub.data.settings.AppSettings
+import com.afyzfur.afyzhub.data.settings.*
+import androidx.datastore.preferences.core.*
 import com.afyzfur.afyzhub.domain.model.*
 import com.afyzfur.afyzhub.domain.usecase.*
 import kotlinx.coroutines.flow.*
@@ -19,6 +21,16 @@ class LimitsAndReasoningTest {
         override suspend fun postForText(baseUrl: String, path: String, headers: Map<String, String>, body: String, query: Map<String, String>, logContext: RequestLogContext): String { this.body = body; return response }
         override fun postForSse(baseUrl: String, path: String, headers: Map<String, String>, body: String, query: Map<String, String>, logContext: RequestLogContext): Flow<String> { this.body = body; return chunks.asFlow() }
     }
+    @Test fun parameterBucketWhoseIdMatchesGroupLabelIsNotDeleted() {
+        val profile = ApiProfile("same", "same", group = "same")
+        val params = GenerationParameters(thinkingEnabled = true, thinkingEffort = ThinkingEffort.HIGH)
+        val prefs = preferencesOf(
+            stringPreferencesKey(com.afyzfur.afyzhub.util.Constants.KEY_API_PROFILES) to Json.encodeToString(ApiProfileStore.serializer(), ApiProfileStore(listOf(profile), "same")),
+            stringPreferencesKey("parameter_groups_v1") to Json.encodeToString(ParameterGroupStore.serializer(), ParameterGroupStore(mapOf("same" to params)))
+        )
+        assertEquals(params, readParameterGroups(prefs).parametersFor("same"))
+    }
+
     @Test fun limitsIncludeEllipsisAndNeverSplitUnicode() {
         assertEquals(15, conversationTextLength(cleanTitle("长".repeat(80))))
         assertEquals(30, conversationTextLength(cleanSummary("长".repeat(80))))

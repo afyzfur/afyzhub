@@ -62,7 +62,7 @@ enum class GenerationParameter(
 
 private val protectedParameterNames = setOf(
     "model", "messages", "stream", "stream_options", "contents", "system", "systemInstruction",
-    "enable_thinking", "reasoning", "generationConfig", "tools", "tool_choice", "thinking", "thinkingConfig", "reasoning_effort",
+    "generationConfig", "tools", "tool_choice", "thinking", "thinkingConfig", "reasoning_effort",
     "max_tokens", "max_completion_tokens", "maxOutputTokens", "temperature", "top_p", "topP", "top_k", "topK",
     "presence_penalty", "frequency_penalty", "repetition_penalty", "presencePenalty", "frequencyPenalty"
 )

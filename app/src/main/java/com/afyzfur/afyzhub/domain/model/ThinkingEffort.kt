@@ -36,7 +36,7 @@ enum class ThinkingEffort(
         fun isNativeOpenAiReasoner(model: String): Boolean {
             val name = canonicalModelName(model)
             return name.startsWith("o1") || name.startsWith("o3") || name.startsWith("o4") ||
-                name.startsWith("gpt-5") || name.startsWith("gpt-6") || name.startsWith("grok-3-mini")
+                name.startsWith("gpt-5") || name.startsWith("gpt-6")
         }
 
         fun supportsNativeThinking(provider: AiProvider, model: String): Boolean {
