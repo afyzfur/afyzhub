@@ -3,6 +3,7 @@ package com.afyzfur.afyzhub.ui.settings
 import com.afyzfur.afyzhub.ui.components.keepEditorVisible
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.ripple
@@ -210,8 +211,9 @@ fun SettingsTextFieldItem(
         var field by remember(identityKey) {
             mutableStateOf(TextFieldValue(value, TextRange(value.length)))
         }
-        LaunchedEffect(identityKey, value) {
-            if (field.text != value) {
+        var editing by remember(identityKey) { mutableStateOf(false) }
+        LaunchedEffect(identityKey, value, editing) {
+            if (!editing && field.text != value) {
                 field = TextFieldValue(value, TextRange(value.length))
             }
         }
@@ -234,9 +236,9 @@ fun SettingsTextFieldItem(
                 PasswordVisualTransformation()
             } else VisualTransformation.None,
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.weight(1f).keepEditorVisible(),
+            modifier = Modifier.weight(1f).onFocusChanged { editing = it.isFocused }.keepEditorVisible(),
             decorationBox = { inner ->
-                if (value.isEmpty() && placeholder.isNotEmpty()) {
+                if (field.text.isEmpty() && placeholder.isNotEmpty()) {
                     Text(
                         text = placeholder,
                         style = MaterialTheme.typography.bodyLarge,

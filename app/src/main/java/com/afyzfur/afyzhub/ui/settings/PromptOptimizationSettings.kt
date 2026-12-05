@@ -89,7 +89,7 @@ fun PromptOptimizationSettings(profile: ApiProfile, viewModel: ApiProfilesViewMo
             TextButton(enabled = !running, onClick = {
                 error = null
                 if (preview == null) {
-                    val source = profile.activePrompt
+                    val source = viewModel.promptSnapshot(profile.id, profile.activePrompt)
                     original = source
                     running = true
                     job = scope.launch {

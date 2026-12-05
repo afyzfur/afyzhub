@@ -101,6 +101,15 @@ fun ChatScreen(
     // 写「OpenAI」分不出是哪一组，而组名是用户自己起的
     val profileName by hostViewModel.activeProfileName.collectAsState()
     val messages by viewModel.messages.collectAsState()
+    val metadataBusy by viewModel.metadataBusy.collectAsState()
+    val metadataError by viewModel.metadataError.collectAsState()
+    metadataError?.let { text ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = viewModel::clearMetadataError,
+            title = { Text("对话总结") }, text = { Text(text) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = viewModel::clearMetadataError) { Text("知道了") } }
+        )
+    }
     val isLoading by viewModel.isLoading.collectAsState()
     val sendPhase by viewModel.sendPhase.collectAsState()
 
@@ -283,7 +292,7 @@ fun ChatScreen(
                         keyboardTrigger = with(density) { 48.dp.toPx() },
                         keyboardCanShow = keyboardBottomState.value && !listState.isScrollInProgress,
                         // 主聊天页全屏横向唤出/收起；方向锁定后不与竖向键盘手势混用。
-                        drawerEligible = true,
+                        drawerEligible = !openAtDown || down.position.x >= drawerWidthState.value - with(density) { 24.dp.toPx() },
                         drawerInitiallyOpen = drawerTargetState.value
                     )
                     var lastScreen = down.position + rootScreenOrigin.value
@@ -445,6 +454,8 @@ listState = listState,
                     onToggleStar = hostViewModel::setStarred,
                     onRenameConversation = hostViewModel::renameConversation,
                     onUpdateNote = hostViewModel::updateNote,
+                    onRegenerateMetadata = viewModel::regenerateConversationMetadata,
+                    metadataBusy = metadataBusy,
                     onMoveToGroup = hostViewModel::moveToGroup,
                     conversations = conversations,
                     currentConversationId = currentConversationId,

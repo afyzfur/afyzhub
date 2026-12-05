@@ -1,6 +1,9 @@
 package com.afyzfur.afyzhub.ui.chat
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -69,6 +72,8 @@ fun ConversationDrawer(
     onToggleStar: (Long, Boolean) -> Unit = { _, _ -> },
     onRenameConversation: (Long, String) -> Unit = { _, _ -> },
     onUpdateNote: (Long, String) -> Unit = { _, _ -> },
+    onRegenerateMetadata: (Long) -> Unit = {},
+    metadataBusy: Set<Long> = emptySet(),
     onMoveToGroup: (Long, String) -> Unit = { _, _ -> },
     onSettingsClick: () -> Unit,
     onModelClick: () -> Unit,
@@ -205,6 +210,8 @@ fun ConversationDrawer(
                         },
                         onRename = { onRenameConversation(conversation.id, it) },
                         onUpdateNote = { onUpdateNote(conversation.id, it) },
+                        onRegenerateMetadata = { onRegenerateMetadata(conversation.id) },
+                        summarizing = conversation.id in metadataBusy,
                         onMoveToGroup = { onMoveToGroup(conversation.id, it) },
                         onDelete = { onDeleteConversation(conversation.id) }
                     )
@@ -297,6 +304,8 @@ private fun ConversationRow(
     onToggleStar: () -> Unit,
     onRename: (String) -> Unit,
     onUpdateNote: (String) -> Unit,
+    onRegenerateMetadata: () -> Unit,
+    summarizing: Boolean,
     onMoveToGroup: (String) -> Unit,
     onDelete: () -> Unit
 ) {
@@ -342,8 +351,12 @@ private fun ConversationRow(
                 style = MaterialTheme.typography.labelLarge,
                 color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
                 else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                maxLines = if (selected) Int.MAX_VALUE else 1,
+                softWrap = selected,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier.weight(1f).testTag("conversation-title-${conversation.id}").then(
+                    if (selected) Modifier else Modifier.horizontalScroll(rememberScrollState())
+                )
             )
         }
 
@@ -370,10 +383,15 @@ private fun ConversationRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
                 else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                maxLines = if (selected) Int.MAX_VALUE else 1,
+                softWrap = selected,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier.fillMaxWidth().testTag("conversation-summary-${conversation.id}").then(
+                    if (selected) Modifier else Modifier.horizontalScroll(rememberScrollState())
+                )
             )
         }
+        if (summarizing) Text("正在重新总结…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
     }
 
     if (showSheet) {
@@ -385,6 +403,8 @@ private fun ConversationRow(
             onToggleStar = onToggleStar,
             onRename = onRename,
             onUpdateNote = onUpdateNote,
+            onRegenerateMetadata = onRegenerateMetadata,
+            summarizing = summarizing,
             onMoveToGroup = onMoveToGroup,
             onDelete = onDelete
         )

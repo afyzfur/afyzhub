@@ -225,11 +225,10 @@ fun ApiProfileEditScreen(
                         onSelect = { group -> viewModel.changePrompts(profileId) { it.copy(activePromptId = group.id) } }
                     )
                     SettingsItemDivider()
-                    SettingsTextFieldItem(
-                        identityKey = profileId + profile.activePrompt.id,
+                    PromptTextFieldItem(
+                        profileId = profileId, groupId = profile.activePrompt.id, field = "role", viewModel = viewModel,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_338affe37fbd),
                         value = profile.activePrompt.role,
-                        onValueChange = { text -> viewModel.changePrompts(profileId) { it.editActivePrompt { group -> group.copy(role = text) } } },
                         placeholder = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_dba6c64184ee),
                         subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_98859a6b7d9a),
                         singleLine = false

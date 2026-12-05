@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Delete
@@ -65,7 +67,9 @@ fun ConversationActionSheet(
     onRename: (String) -> Unit,
     onUpdateNote: (String) -> Unit,
     onMoveToGroup: (String) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onRegenerateMetadata: () -> Unit = {},
+    summarizing: Boolean = false
 ) {
     var dialog by remember { mutableStateOf<ActionDialog?>(null) }
 
@@ -89,7 +93,7 @@ fun ConversationActionSheet(
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).horizontalScroll(rememberScrollState())
             )
             if (conversation.group.isNotEmpty()) {
                 Text(
@@ -130,6 +134,11 @@ fun ConversationActionSheet(
                 onClick = { dialog = ActionDialog.Note }
             )
             ActionRow(
+                icon = Icons.Default.AutoAwesome,
+                title = if (summarizing) "正在重新总结…" else "重新自动总结标题和简介",
+                onClick = { if (!summarizing) dialog = ActionDialog.Summarize }
+            )
+            ActionRow(
                 icon = Icons.Default.List,
                 title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_fe238ad8bfec),
                 onClick = { dialog = ActionDialog.Group }
@@ -161,7 +170,7 @@ fun ConversationActionSheet(
 
         ActionDialog.Note -> TextInputDialog(
             title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_5ea2e0cde2c8),
-            initial = conversation.note ?: "",
+            initial = conversation.note?.takeIf { it.isNotBlank() } ?: conversation.summary.orEmpty(),
             placeholder = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_889d7ed13c7c),
             // 允许清空：简介本来就是可选的
             allowEmpty = true,
@@ -183,6 +192,14 @@ fun ConversationActionSheet(
                 onDismiss()
             },
             onDismiss = { dialog = null }
+        )
+
+        ActionDialog.Summarize -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text("重新自动总结") },
+            text = { Text("将使用当前模型根据此对话重新生成标题和简介，并替换目前显示的内容（包括手动简介），可能消耗 API 额度。") },
+            confirmButton = { TextButton(onClick = { onRegenerateMetadata(); dialog = null; onDismiss() }) { Text("重新总结") } },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text("取消") } }
         )
 
         ActionDialog.Delete -> AlertDialog(
@@ -209,7 +226,7 @@ fun ConversationActionSheet(
     }
 }
 
-private enum class ActionDialog { Rename, Note, Group, Delete }
+private enum class ActionDialog { Rename, Note, Group, Delete, Summarize }
 
 /**
  * 操作表里的一行。

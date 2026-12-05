@@ -13,7 +13,7 @@ data class ConversationItem(
     val updatedAt: Long,
     /** 模型生成的一句话总结，未生成时为 null */
     val summary: String?,
-    /** 末条消息正文，无消息时为 null。已在数据层截断 */
+    /** 末条消息正文，无消息时为 null；保留全文供滑动及展开阅读。 */
     val lastMessage: String?,
     /** 置顶，排在列表最前 */
     val pinned: Boolean = false,

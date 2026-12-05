@@ -161,6 +161,13 @@ enum class ColorMode(val id: String, val label: String) {
  * [showTokenUsage] / [showSpeed] / [showLatency] 依赖阶段 6 的 Room 字段，
  * 历史消息缺少数据时对应项不显示。
  */
+enum class MetadataStyle(val id: String) {
+    SEPARATE("separate"), COMBINED("combined");
+    companion object {
+        fun fromId(id: String?): MetadataStyle = entries.firstOrNull { it.id == id } ?: SEPARATE
+    }
+}
+
 data class MessageDisplayOptions(
     val showTimestamp: Boolean = true,
     val showActions: Boolean = true,
@@ -168,7 +175,8 @@ data class MessageDisplayOptions(
     // 默认开: 用户需要常驻看到 token 用量与缓存命中
     val showTokenUsage: Boolean = true,
     val showSpeed: Boolean = false,
-    val showLatency: Boolean = false
+    val showLatency: Boolean = false,
+    val metadataStyle: MetadataStyle = MetadataStyle.SEPARATE
 ) {
     /** 是否有任何依赖 usage 数据的项被打开，用于跳过整行渲染 */
     val anyUsageShown: Boolean

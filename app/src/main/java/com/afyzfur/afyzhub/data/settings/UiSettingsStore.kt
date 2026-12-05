@@ -35,6 +35,7 @@ internal class UiSettingsStore(private val dataStore: DataStore<Preferences>, sc
     // 界面偏好，全局项
     private val colorModeKey = stringPreferencesKey(Constants.KEY_COLOR_MODE)
     private val dynamicColorKey = booleanPreferencesKey(Constants.KEY_DYNAMIC_COLOR)
+    private val metadataStyleKey = stringPreferencesKey("metadata_style")
     private val showTimestampKey = booleanPreferencesKey(Constants.KEY_SHOW_TIMESTAMP)
     private val showTokenUsageKey = booleanPreferencesKey(Constants.KEY_SHOW_TOKEN_USAGE)
     private val showSpeedKey = booleanPreferencesKey(Constants.KEY_SHOW_SPEED)
@@ -85,7 +86,8 @@ internal class UiSettingsStore(private val dataStore: DataStore<Preferences>, sc
                 showModelName = prefs[showModelNameKey] ?: false,
                 showTokenUsage = prefs[showTokenUsageKey] ?: true,
                 showSpeed = prefs[showSpeedKey] ?: false,
-                showLatency = prefs[showLatencyKey] ?: false
+                showLatency = prefs[showLatencyKey] ?: false,
+                metadataStyle = MetadataStyle.fromId(prefs[metadataStyleKey])
             ),
             // 未设置过时给内置默认值；用户清空后存入空串，此时应保持为空
             quickPrompts = prefs[quickPromptsKey]
@@ -156,6 +158,7 @@ internal class UiSettingsStore(private val dataStore: DataStore<Preferences>, sc
 
     override suspend fun setMessageDisplay(options: MessageDisplayOptions) {
         dataStore.edit { prefs ->
+            prefs[metadataStyleKey] = options.metadataStyle.id
             prefs[showTimestampKey] = options.showTimestamp
             prefs[showActionsKey] = options.showActions
             prefs[showModelNameKey] = options.showModelName

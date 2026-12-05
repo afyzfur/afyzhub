@@ -8,6 +8,8 @@ import com.afyzfur.afyzhub.domain.model.SendPhase
 import com.afyzfur.afyzhub.domain.usecase.GenerateTitleUseCase
 import com.afyzfur.afyzhub.domain.usecase.fallbackTitle
 import com.afyzfur.afyzhub.domain.usecase.SendMessageUseCase
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -136,11 +138,13 @@ class ChatViewModel(
             _error.value = null
 
             // 必须在创建会话之前取，否则新会话的订阅可能已回填列表
-            val isFirstMessage = _messages.value.isEmpty()
+            // Check persisted user turns, not the UI cache or preset assistant opening.
+            var isFirstMessage = false
 
             // 会话创建也必须纳入 try/finally；创建失败时同样要恢复输入状态。
             try {
                 val conversationId = resolveConversationId()
+                isFirstMessage = repository.getMessagesByConversationId(conversationId).first().none { it.isFromUser }
 
                 // 收尾放在 finally: 暂停时取消异常会直接穿出这个协程，
                 // 写在末尾的复位执行不到，输入框会永久停在禁用状态
@@ -192,24 +196,71 @@ class ChatViewModel(
         replyContent: String,
         needTitle: Boolean
     ) {
-        viewModelScope.launch {
+        if (!needTitle) return // Only the first user turn triggers automatic metadata.
+        metadataJobs[conversationId]?.cancel()
+        metadataJobs[conversationId] = viewModelScope.launch {
+            val original = repository.getConversationItems().first().firstOrNull { it.id == conversationId } ?: return@launch
             // 标题与总结各自独立请求，并行发出：串行会让总结
             // 白等一次网络往返，两件事本无依赖
             val titleJob = if (needTitle) {
                 launch {
                     val title = generateTitleUseCase.title(userText)
-                    repository.renameConversation(conversationId, title)
+                    val latest = repository.getConversationItems().first().firstOrNull { it.id == conversationId }
+                    if (latest?.title == original.title) repository.renameConversation(conversationId, title)
                 }
             } else null
 
             // 先取已有总结，新总结在其基础上合并——否则多轮
             // 对话的总结只反映最后一轮
-            val previous = repository.getConversationSummary(conversationId)
-            generateTitleUseCase.summary(userText, replyContent, previous)?.let { summary ->
-                repository.updateSummary(conversationId, summary)
+            generateTitleUseCase.summary(userText, replyContent)?.let { summary ->
+                val latest = repository.getConversationItems().first().firstOrNull { it.id == conversationId }
+                if (latest != null && latest.summary == original.summary && latest.note == original.note) {
+                    repository.updateSummary(conversationId, summary)
+                }
             }
 
             titleJob?.join()
+        }
+    }
+
+    private val metadataJobs = mutableMapOf<Long, Job>()
+    private val _metadataBusy = MutableStateFlow<Set<Long>>(emptySet())
+    val metadataBusy: StateFlow<Set<Long>> = _metadataBusy.asStateFlow()
+    private val _metadataError = MutableStateFlow<String?>(null)
+    val metadataError: StateFlow<String?> = _metadataError.asStateFlow()
+    fun clearMetadataError() { _metadataError.value = null }
+
+    /** Explicit long-press action: summarize stored conversation, never every subsequent reply. */
+    fun regenerateConversationMetadata(conversationId: Long) {
+        if (conversationId in _metadataBusy.value) return
+        metadataJobs[conversationId]?.cancel()
+        _metadataBusy.value += conversationId
+        metadataJobs[conversationId] = viewModelScope.launch {
+            try {
+                val original = repository.getConversationItems().first().firstOrNull { it.id == conversationId } ?: return@launch
+                val history = repository.getMessagesByConversationId(conversationId).first()
+                val text = conversationMetadataText(history)
+                if (text.isBlank()) {
+                    _metadataError.value = "此对话还没有可总结的用户消息"
+                    return@launch
+                }
+                val generated = generateTitleUseCase.conversation(text)
+                if (generated == null) {
+                    _metadataError.value = "未能生成标题和简介，请检查模型、网络与额度后重试；原内容未更改"
+                    return@launch
+                }
+                val latest = repository.getConversationItems().first().firstOrNull { it.id == conversationId } ?: return@launch
+                if (latest.title != original.title || latest.summary != original.summary || latest.note != original.note) {
+                    _metadataError.value = "标题或简介已修改，本次总结未覆盖新内容"
+                    return@launch
+                }
+                repository.renameConversation(conversationId, generated.first)
+                repository.updateSummary(conversationId, generated.second)
+                // This action explicitly replaces the displayed description, including a prior manual note.
+                repository.updateNote(conversationId, null)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _metadataError.value = "总结失败，请稍后重试" }
+            finally { _metadataBusy.value -= conversationId }
         }
     }
 

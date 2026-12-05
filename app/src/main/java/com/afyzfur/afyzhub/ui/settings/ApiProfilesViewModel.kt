@@ -32,7 +32,8 @@ import java.util.UUID
  */
 class ApiProfilesViewModel(
     private val settingsRepository: SettingsRepository,
-    private val clientRegistry: ChatClientRegistry? = null
+    private val clientRegistry: ChatClientRegistry? = null,
+    private val promptDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.IO
 ) : ViewModel() {
 
     val credentialsUnavailable = settingsRepository.credentialsUnavailable
@@ -99,8 +100,68 @@ class ApiProfilesViewModel(
 
     private val promptMutex = kotlinx.coroutines.sync.Mutex()
     private val profileUpdateMutex = kotlinx.coroutines.sync.Mutex()
+    private data class PromptEditKey(val profileId: String, val groupId: String, val field: String)
+    private val pendingPromptText = linkedMapOf<PromptEditKey, String>()
+    private var promptSaveJob: kotlinx.coroutines.Job? = null
+
+    fun promptSnapshot(profileId: String, source: PromptGroup): PromptGroup {
+        var next = source
+        pendingPromptText.filterKeys { it.profileId == profileId && it.groupId == source.id }.forEach { (key, text) ->
+            next = when (key.field) {
+                "name" -> next.copy(name = text)
+                "role" -> next.copy(role = text)
+                "opening" -> next.copy(opening = text)
+                else -> next.copy(chat = text)
+            }
+        }
+        return next
+    }
+
+    fun editPromptText(profileId: String, groupId: String, field: String, value: String) {
+        require(field in listOf("name", "role", "opening", "chat"))
+        pendingPromptText[PromptEditKey(profileId, groupId, field)] = value
+        promptSaveJob?.cancel()
+        promptSaveJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(350)
+            flushPromptTextNow()
+        }
+    }
+
+    fun flushPromptText() {
+        promptSaveJob?.cancel()
+        promptSaveJob = viewModelScope.launch(kotlinx.coroutines.NonCancellable) { flushPromptTextNow() }
+    }
+
+    suspend fun flushPromptTextNow() {
+        promptMutex.withLock {
+            val batch = pendingPromptText.toMap()
+            if (batch.isEmpty()) return@withLock
+            kotlinx.coroutines.withContext(promptDispatcher + kotlinx.coroutines.NonCancellable) {
+                settingsRepository.updateProfiles { current ->
+                    current.copy(profiles = current.profiles.map { profile ->
+                        val edits = batch.filterKeys { it.profileId == profile.id }
+                        if (edits.isEmpty()) profile else profile.copy(promptGroups = profile.availablePrompts.map { group ->
+                            var next = group
+                            edits.filterKeys { it.groupId == group.id }.forEach { (key, text) ->
+                                next = when (key.field) {
+                                    "name" -> next.copy(name = text)
+                                    "role" -> next.copy(role = text)
+                                    "opening" -> next.copy(opening = text)
+                                    else -> next.copy(chat = text)
+                                }
+                            }
+                            next
+                        })
+                    })
+                }
+            }
+            batch.forEach { (key, text) -> if (pendingPromptText[key] == text) pendingPromptText.remove(key) }
+        }
+    }
+
     fun changePrompts(id: String, edit: (ApiProfile) -> ApiProfile) {
         viewModelScope.launch {
+            flushPromptTextNow()
             promptMutex.lock()
             try {
                 settingsRepository.updateProfiles { current ->
@@ -110,6 +171,7 @@ class ApiProfilesViewModel(
         }
     }
     suspend fun optimizePrompt(profile: ApiProfile, source: PromptGroup, direction: String): PromptGroup {
+        flushPromptTextNow()
         val parameters = settingsRepository.parametersForProfile(profile.id)
         val settings = AppSettings(
             provider = profile.provider, profileLabel = profile.displayName,
@@ -122,7 +184,12 @@ class ApiProfilesViewModel(
     }
 
     /** Compare and replace inside one DataStore transaction; never resurrect deleted groups. */
-    suspend fun applyOptimization(profileId: String, source: PromptGroup, result: PromptGroup): Boolean = promptMutex.withLock {
+    suspend fun applyOptimization(profileId: String, source: PromptGroup, result: PromptGroup): Boolean {
+        flushPromptTextNow()
+        return applyOptimizationSaved(profileId, source, result)
+    }
+
+    private suspend fun applyOptimizationSaved(profileId: String, source: PromptGroup, result: PromptGroup): Boolean = promptMutex.withLock {
         var applied = false
         settingsRepository.updateProfiles { store ->
             applied = false

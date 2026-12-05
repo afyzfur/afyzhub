@@ -59,13 +59,11 @@ class ChatRepositoryImpl(
                     id = summary.id,
                     title = summary.title,
                     updatedAt = summary.updatedAt,
-                    // 在此处截断而不是留给 UI：摘要只用于一行预览，
-                    // 长文本传到 UI 层再截断没有意义，还会白占内存
+                    // Keep complete text for horizontal reading and the selected expanded row.
                     summary = summary.summary,
                     lastMessage = summary.lastMessage
                         ?.replace('\n', ' ')
                         ?.trim()
-                        ?.take(SUMMARY_MAX_LENGTH)
                         ?.takeIf { it.isNotEmpty() },
                     pinned = summary.pinned,
                     starred = summary.starred,
@@ -588,7 +586,5 @@ class ChatRepositoryImpl(
 
     private companion object {
         private const val THINKING_GUIDANCE = "请在回答前审慎分析问题、检查前提并考虑重要边界情况；只输出结论与必要的简要说明，不输出隐藏的逐步思维过程。"
-        /** 抽屉摘要行的字符上限，足够填满一行且留有余量 */
-        const val SUMMARY_MAX_LENGTH = 60
     }
 }

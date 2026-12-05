@@ -65,6 +65,17 @@ fun MessageDisplaySettingsScreen(
                     body = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_display_body),
                     icon = IconBarChart
                 )
+                SettingsCategoryTitle("元信息")
+                SettingsGroup {
+                    SettingsDropdownItem(
+                        icon = IconBarChart, title = "元信息样式",
+                        subtitle = "独立小气泡，或合并在同一个气泡中；不影响显示项目开关",
+                        options = com.afyzfur.afyzhub.data.settings.MetadataStyle.entries,
+                        selected = display.metadataStyle,
+                        label = { if (it == com.afyzfur.afyzhub.data.settings.MetadataStyle.SEPARATE) "独立气泡" else "合并气泡" },
+                        onSelect = { viewModel.setMessageDisplay(display.copy(metadataStyle = it)) }
+                    )
+                }
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_5f83e7f6a1ee))
 
                 SettingsGroup {

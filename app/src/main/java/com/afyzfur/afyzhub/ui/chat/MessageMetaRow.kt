@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import com.afyzfur.afyzhub.data.settings.MetadataStyle
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
@@ -43,6 +45,11 @@ fun MessageMetaRow(
     val parts = remember(message, options) { buildMetaParts(message, options) }
     if (parts.isEmpty()) return
 
+    val combined = options.metadataStyle == MetadataStyle.COMBINED
+    val plate = if (contrastBackground) Modifier
+        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = opacity.coerceIn(0f, 1f)), RoundedCornerShape(10.dp))
+        .padding(horizontal = 8.dp, vertical = 4.dp) else Modifier
+    Box(modifier.fillMaxWidth(), contentAlignment = if (message.isFromUser) Alignment.CenterEnd else Alignment.CenterStart) {
     FlowRow(
         // 用户消息靠右，与其气泡对齐；助手消息全宽靠左
         horizontalArrangement = if (message.isFromUser) {
@@ -51,7 +58,7 @@ fun MessageMetaRow(
             Arrangement.spacedBy(12.dp)
         },
         verticalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = modifier.fillMaxWidth()
+        modifier = (if (combined) Modifier.testTag("metadata-combined").then(plate) else Modifier.fillMaxWidth())
     ) {
         parts.forEach { part ->
             Text(
@@ -59,13 +66,11 @@ fun MessageMetaRow(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("metadata-chip").then(
-                    if (contrastBackground) Modifier
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = opacity.coerceIn(0f, 1f)), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                    else Modifier
+                    if (!combined) plate else Modifier
                 )
             )
         }
+    }
     }
 }
 

@@ -140,10 +140,9 @@ fun ChatInputBar(
     // 就该是全透
     val alpha = if (transparent || deepSeeThrough) (1f - seeThrough).coerceIn(0f, 1f) else 1f
 
-    // The outer floating margin remains transparent; only the input surface is painted.
-    // Ordinary mode fades its plate, while enhanced mode fades the complete surface.
+    // Only the plate and (in enhanced mode) editor fade; controls retain consistent accent colors.
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.let {
-        if (deepSeeThrough) it else it.copy(alpha = alpha)
+        it.copy(alpha = alpha)
     }
     val layerAlpha = if (deepSeeThrough) alpha else 1f
 
@@ -166,7 +165,8 @@ fun ChatInputBar(
                 .testTag("chat-input-surface")
                 .onGloballyPositioned(onSurfacePositioned)
                 .graphicsLayer {
-                    this.alpha = layerAlpha
+                    // Control colors stay opaque and identical in both transparency modes.
+                    this.alpha = 1f
                     shape = containerShape
                     clip = true
                 }
@@ -199,6 +199,7 @@ fun ChatInputBar(
                 maxLines = 6,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .graphicsLayer { this.alpha = layerAlpha }
                     .focusRequester(focusRequester)
                     .onFocusChanged { hasFocus = it.isFocused }
                     .heightIn(min = 44.dp)
@@ -311,11 +312,11 @@ private fun ThinkingEffortButton(
     val activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer
 
     Surface(
-        color = if (active) activeColor else Color.Transparent,
+        color = activeColor,
         contentColor = if (active) {
             activeContentColor
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
+            activeContentColor
         },
         shape = AppShapeTokens.Pill,
         border = if (active) {
@@ -326,6 +327,7 @@ private fun ThinkingEffortButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier
+            .testTag("thinking-effort-button")
             .alpha(if (enabled) 1f else 0.5f)
     ) {
         Row(
@@ -370,19 +372,17 @@ private fun SendButton(
     // 用主色会让两种状态难以区分
     val container = when {
         isLoading -> MaterialTheme.colorScheme.error
-        canSend -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+        else -> MaterialTheme.colorScheme.primaryContainer
     }
     val content = when {
         isLoading -> MaterialTheme.colorScheme.onError
-        canSend -> MaterialTheme.colorScheme.onPrimary
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onPrimaryContainer
     }
 
     Surface(
         color = container,
         shape = AppShapeTokens.CircleButton,
-        modifier = Modifier.size(44.dp)
+        modifier = Modifier.size(44.dp).testTag("send-button")
     ) {
         // 用 IconButton 承接点击，以获得涟漪反馈与无障碍语义。
         // 若改用 Modifier.clickable 需自行处理这两点
