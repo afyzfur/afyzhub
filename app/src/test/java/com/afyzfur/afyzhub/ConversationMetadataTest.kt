@@ -45,7 +45,7 @@ class ConversationMetadataTest {
                     val user = Message(history.value.size.toLong() + 1, 1, args!![1] as String, Constants.ROLE_USER, createdAt = 0)
                     val reply = Message(user.id + 1, 1, "回答", Constants.ROLE_ASSISTANT, createdAt = 0)
                     history.value += listOf(user, reply)
-                    Result.success(reply)
+                    reply // suspend Result<Message> uses the unboxed success value on the JVM
                 }
                 else -> error("Unexpected repository call ${method.name}")
             }

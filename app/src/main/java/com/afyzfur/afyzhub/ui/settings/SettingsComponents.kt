@@ -177,7 +177,8 @@ fun SettingsTextFieldItem(
      */
     identityKey: Any? = Unit,
     trailing: (@Composable () -> Unit)? = null,
-    passwordVisibleToggle: Boolean = false
+    passwordVisibleToggle: Boolean = false,
+    maxLines: Int = Int.MAX_VALUE
 ) {
     var passwordVisible by remember(identityKey) { mutableStateOf(false) }
     Column(
@@ -229,6 +230,7 @@ fun SettingsTextFieldItem(
                 onValueChange(it.text)
             },
             singleLine = singleLine,
+            maxLines = if (singleLine) 1 else maxLines,
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 color = MaterialTheme.colorScheme.onSurface
             ),

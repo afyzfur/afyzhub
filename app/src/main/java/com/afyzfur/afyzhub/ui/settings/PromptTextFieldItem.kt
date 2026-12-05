@@ -42,7 +42,7 @@ fun PromptTextFieldItem(
                     if (!dirty) draft = value
                 }
             },
-            placeholder = placeholder, subtitle = subtitle, singleLine = singleLine
+            placeholder = placeholder, subtitle = subtitle, singleLine = singleLine, maxLines = 10
         )
     }
 }
