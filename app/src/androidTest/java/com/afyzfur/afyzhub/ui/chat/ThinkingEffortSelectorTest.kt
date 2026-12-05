@@ -227,7 +227,10 @@ class ThinkingEffortSelectorTest {
             assertEquals(trackColor.blue, pixel.blue, 0.03f)
             compose.onNodeWithTag("effort-max").assertIsDisplayed().performClick()
             compose.runOnIdle { assertEquals(ThinkingEffort.MAX, saved.last()) }
-            androidx.test.espresso.Espresso.pressBack()
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                .uiAutomation.executeShellCommand("input keyevent 4").use { descriptor ->
+                    java.io.FileInputStream(descriptor.fileDescriptor).use { it.readBytes() }
+                }
             compose.waitForIdle()
             compose.onNodeWithTag("thinking-sheet").assertDoesNotExist()
         }
