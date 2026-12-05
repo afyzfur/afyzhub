@@ -324,8 +324,9 @@ private fun ConversationRow(
                 if (selected) MaterialTheme.colorScheme.secondaryContainer
                 else MaterialTheme.colorScheme.surface
             )
+            .testTag("conversation-row-${conversation.id}")
             .combinedClickable(
-                onClick = onClick,
+                onClick = { if (selected) reading = true else onClick() },
                 onLongClick = { showSheet = true }
             )
             .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -347,8 +348,7 @@ private fun ConversationRow(
                 softWrap = selected,
                 overflow = TextOverflow.Clip,
                 modifier = Modifier.weight(1f).testTag("conversation-title-${conversation.id}")
-                    .then(if (selected) Modifier.clickable { reading = true }
-                        else Modifier.horizontalScroll(rememberScrollState()))
+                    .then(if (selected) Modifier else Modifier.horizontalScroll(rememberScrollState()))
             )
         }
         val previewSource = conversation.note?.takeIf { it.isNotBlank() }
@@ -365,8 +365,7 @@ private fun ConversationRow(
                 softWrap = selected,
                 overflow = TextOverflow.Clip,
                 modifier = Modifier.fillMaxWidth().testTag("conversation-summary-${conversation.id}")
-                    .then(if (selected) Modifier.clickable { reading = true }
-                        else Modifier.horizontalScroll(rememberScrollState()))
+                    .then(if (selected) Modifier else Modifier.horizontalScroll(rememberScrollState()))
             )
         }
         if (summarizing) Text("正在重新总结…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)

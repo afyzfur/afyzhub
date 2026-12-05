@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -56,12 +58,12 @@ fun MessageActionSheet(
     /** 仅用户消息：删除这条及其之后的全部消息 */
     onRollback: () -> Unit = {}
 ) {
-    FloatingPanel(onDismiss = onDismiss, tag = "message-action-popup") {
+    FloatingPanel(onDismiss = onDismiss, tag = "message-action-popup", contentPadding = 0.dp) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(bottom = 8.dp)
+
         ) {
             ActionRow(
                 // 可用图标清单里没有 copy，List 的多层视觉与"副本"意象接近；
@@ -104,7 +106,6 @@ fun MessageActionSheet(
                 onClick = onInfo
             )
 
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -121,7 +122,8 @@ private fun ActionRow(
         horizontalArrangement = Arrangement.Start,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(AppShapeTokens.SettingsGroup)
+            .testTag("message-action-" + text)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 11.dp)
     ) {

@@ -1,5 +1,8 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -309,21 +312,16 @@ private fun ThinkingEffortButton(
     val active = thinkingEnabled
 
     val activeColor = MaterialTheme.colorScheme.primaryContainer
-    val activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val activeContentColor by animateColorAsState(
+        if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
+        animationSpec = tween(150), label = "thinking-content-color"
+    )
 
     Surface(
         color = activeColor,
-        contentColor = if (active) {
-            activeContentColor
-        } else {
-            activeContentColor
-        },
+        contentColor = activeContentColor,
         shape = AppShapeTokens.Pill,
-        border = if (active) {
-            null
-        } else {
-            BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
-        },
+        border = null,
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier
@@ -342,13 +340,11 @@ private fun ThinkingEffortButton(
             // 档名始终显示，包括关闭时。此前关闭态只有一个图标，
             // 既看不出当前是什么状态，点击区域也小得容易点偏
             Spacer(Modifier.width(5.dp))
-            Text(
-                text = if (thinkingEnabled) effort.id.uppercase() else "OFF",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                softWrap = false
-            )
+            Crossfade(targetState = if (thinkingEnabled) effort.id.uppercase() else "OFF",
+                animationSpec = tween(150), label = "thinking-label") { label ->
+                Text(text = label, style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+            }
         }
     }
 }

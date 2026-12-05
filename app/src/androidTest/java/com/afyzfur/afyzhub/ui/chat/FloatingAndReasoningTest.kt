@@ -10,6 +10,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.*
 import com.afyzfur.afyzhub.data.settings.*
 import com.afyzfur.afyzhub.domain.model.Message
+import com.afyzfur.afyzhub.domain.model.ConversationItem
+import com.afyzfur.afyzhub.domain.model.ThinkingEffort
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -37,13 +39,15 @@ class FloatingAndReasoningTest {
         compose.onNodeWithTag("reasoning-unavailable").assertDoesNotExist()
     }
 
-    @Test fun missingThinkingIsExplicitlyDistinguishedFromHiddenThinking() {
+    @Test fun answerOnlyHasNoThinkingPlaceholder() {
         compose.setContent { MaterialTheme {
             MessageBlock(Message(1, 1, "直接回答", "assistant", createdAt = 0), MessageDisplayOptions(),
                 ChatAppearance(showAssistantAvatar = false), "test")
         } }
         compose.onNodeWithText("直接回答").assertExists()
         compose.onNodeWithTag("message-reasoning").assertDoesNotExist()
+        compose.onNodeWithTag("reasoning-unavailable").assertDoesNotExist()
+        compose.onNodeWithText("思考过程 · 接口未返回").assertDoesNotExist()
     }
 
     @Test fun messageActionsFloatNearPressAndRemainAwayFromBottomEdge() {
@@ -68,5 +72,91 @@ class FloatingAndReasoningTest {
         val bottom = FloatingPanelPosition(Offset.Zero, 16, 10, true)
             .calculatePosition(IntRect.Zero, IntSize(400, 800), LayoutDirection.Ltr, IntSize(360, 300))
         assertTrue(bottom.y <= 484)
+    }
+
+    @Test fun messageMenuFirstAndLastRowsReachAllPanelEdges() {
+        compose.setContent { MaterialTheme {
+            MessageActionSheet(false, {}, {}, {}, {})
+        } }
+        val panel = compose.onNodeWithTag("message-action-popup").fetchSemanticsNode().boundsInRoot
+        // Use the actual localized first/last rows rather than a hard-coded menu height.
+        val first = compose.onNodeWithText("复制消息").fetchSemanticsNode().boundsInRoot
+        assertEquals(panel.left, first.left, 1f)
+        assertEquals(panel.right, first.right, 1f)
+        assertEquals(panel.top, first.top, 1f)
+        val targets = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
+            .filter { it.boundsInRoot.width >= panel.width - 1f }
+        val last = targets.maxBy { it.boundsInRoot.bottom }.boundsInRoot
+        assertEquals(panel.bottom, last.bottom, 1f)
+        assertTrue("Action targets are not text-height strips", first.height >= 48f)
+    }
+
+    @Test fun conversationDeleteRowReachesPanelBottomAndFullWidth() {
+        compose.setContent { MaterialTheme {
+            ConversationActionSheet(ConversationItem(1, "测试会话", 0, null, null), emptyList(),
+                {}, {}, {}, {}, {}, {}, {})
+        } }
+        val panel = compose.onNodeWithTag("conversation-action-popup").fetchSemanticsNode().boundsInRoot
+        val row = compose.onNodeWithTag("conversation-action-删除对话").fetchSemanticsNode().boundsInRoot
+        assertEquals(panel.left, row.left, 1f)
+        assertEquals(panel.right, row.right, 1f)
+        assertEquals(panel.bottom, row.bottom, 1f)
+        compose.onNodeWithTag("conversation-action-删除对话").performClick()
+        compose.onNodeWithText("测试会话", substring = true).assertExists()
+    }
+
+    @Test fun selectedConversationLongPressOnTitleUsesWholeRowTarget() {
+        compose.setContent { MaterialTheme {
+            Box(Modifier.fillMaxSize()) {
+                ConversationDrawer(listOf(ConversationItem(9, "选中标题", 0, "简介", null)), 9, "test",
+                    ChatAppearance(showUserAvatar = false), onConversationClick = {}, onNewConversation = {},
+                    onDeleteConversation = {}, onSettingsClick = {}, onModelClick = {})
+            }
+        } }
+        val row = compose.onNodeWithTag("conversation-row-9").fetchSemanticsNode().boundsInRoot
+        val title = compose.onNodeWithTag("conversation-title-9", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue(row.height > title.height)
+        compose.onNodeWithTag("conversation-title-9", useUnmergedTree = true).performTouchInput { longClick() }
+        compose.onNodeWithTag("conversation-action-popup").assertIsDisplayed()
+    }
+
+    @Test fun thinkingToggleCrossfadePreservesButtonBoundsAndState() {
+        var enabled by mutableStateOf(false)
+        compose.setContent { MaterialTheme {
+            ChatInputBar("", {}, {}, {}, "test", false, thinkingEnabled = enabled,
+                thinkingEffort = ThinkingEffort.DEFAULT, applyWindowInsets = false)
+        } }
+        compose.onNodeWithText("OFF").assertExists()
+        val before = compose.onNodeWithTag("thinking-effort-button").fetchSemanticsNode().boundsInRoot
+        compose.runOnIdle { enabled = true }
+        compose.waitForIdle()
+        compose.onNodeWithText("OFF").assertDoesNotExist()
+        val after = compose.onNodeWithTag("thinking-effort-button").fetchSemanticsNode().boundsInRoot
+        assertEquals(before.height, after.height, 1f)
+        compose.runOnIdle { enabled = false }
+        compose.onNodeWithText("OFF").assertExists()
+    }
+
+    @Test fun floatingCloseWaitsForBriefExitAndDismissesOnce() {
+        var opened by mutableStateOf(true)
+        var dismisses = 0
+        compose.setContent { MaterialTheme {
+            Box(Modifier.fillMaxSize())
+            if (opened) FloatingPanel(onDismiss = { opened = false; dismisses++ }, tag = "animated-panel") {
+                val close = LocalDismissFloatingPanel.current
+                androidx.compose.material3.TextButton(onClick = close) { androidx.compose.material3.Text("测试关闭") }
+            }
+        } }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("测试关闭").performClick()
+        compose.mainClock.advanceTimeBy(32)
+        compose.onNodeWithTag("animated-panel").assertExists()
+        assertEquals(0, dismisses)
+        compose.mainClock.advanceTimeBy(200)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        compose.onNodeWithTag("animated-panel").assertDoesNotExist()
+        assertEquals(1, dismisses)
     }
 }

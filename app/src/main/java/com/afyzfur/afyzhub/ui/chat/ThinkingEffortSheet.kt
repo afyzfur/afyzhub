@@ -54,7 +54,7 @@ fun ThinkingEffortSheet(
     var showEffortInfo by remember { mutableStateOf(false) }
     FloatingPanel(onDismiss = onDismiss, bottom = true, wide = true, tag = "thinking-sheet") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
-            TextButton(onClick = onDismiss, modifier = Modifier.testTag("close-thinking-panel")) { Text("关闭") }
+            TextButton(onClick = LocalDismissFloatingPanel.current, modifier = Modifier.testTag("close-thinking-panel")) { Text("关闭") }
         }
         Column(
             modifier = Modifier

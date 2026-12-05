@@ -32,6 +32,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,12 +74,12 @@ fun ConversationActionSheet(
 ) {
     var dialog by remember { mutableStateOf<ActionDialog?>(null) }
 
-    if (dialog == null) FloatingPanel(onDismiss = onDismiss, tag = "conversation-action-popup") {
+    if (dialog == null) FloatingPanel(onDismiss = onDismiss, tag = "conversation-action-popup", contentPadding = 0.dp) {
         Column(
             modifier = Modifier
                 // 内容仍可能超出可用高度（小屏、大字体），留一条滚动通道
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 16.dp)
+
         ) {
             // 标题行显示会话名，确认操作对象——长按容易按错行
             Text(
@@ -85,14 +87,14 @@ fun ConversationActionSheet(
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).horizontalScroll(rememberScrollState())
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).horizontalScroll(rememberScrollState())
             )
             if (conversation.group.isNotEmpty()) {
                 Text(
                     text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.conversation_group, conversation.group),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
 
@@ -246,13 +248,12 @@ private fun ActionRow(
         // 每行再铺一层 surface 就成了两种深浅，末尾没有行覆盖的那段
         // 会露出底色，看着像多了一条颜色不同的横带
         color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("conversation-action-" + title)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(AppShapeTokens.SettingsGroup)
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
             Icon(
