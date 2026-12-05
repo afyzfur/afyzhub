@@ -26,7 +26,7 @@ class OpenAiChatClient(
 ) : ChatClient {
 
     override suspend fun complete(turns: List<ChatTurn>, settings: AppSettings): CompletionResult {
-        val body = applyGenerationParameters(json.encodeToString(ChatRequest.serializer(), buildRequest(turns, settings, false)), settings, json)
+        val body = applyOpenAiThinking(applyGenerationParameters(json.encodeToString(ChatRequest.serializer(), buildRequest(turns, settings, false)), settings, json), settings, json)
         val text = transport.postForText(
             baseUrl = settings.baseUrl,
             path = CHAT_PATH,
@@ -48,7 +48,7 @@ class OpenAiChatClient(
     }
 
     override fun stream(turns: List<ChatTurn>, settings: AppSettings): Flow<StreamEvent> = flow {
-        val body = applyGenerationParameters(json.encodeToString(ChatRequest.serializer(), buildRequest(turns, settings, true)), settings, json)
+        val body = applyOpenAiThinking(applyGenerationParameters(json.encodeToString(ChatRequest.serializer(), buildRequest(turns, settings, true)), settings, json), settings, json)
         var usage: TokenUsage? = null
         // 思考是否已开始/已结束，用于把独立字段拼成 think 标签
         var thinkingOpen = false
@@ -138,7 +138,7 @@ class OpenAiChatClient(
         stream_options = if (stream) StreamOptions() else null,
         // OFF 时为 null，序列化会省略该字段
         reasoning_effort = ThinkingEffort.openAiEffort(settings.thinkingEffort, settings.model)
-            .takeIf { settings.thinkingEnabled && ThinkingEffort.supportsNativeThinking(settings.provider, settings.model) }
+            .takeIf { settings.thinkingEnabled && ThinkingEffort.isNativeOpenAiReasoner(settings.model) }
     )
 
     private fun authHeaders(settings: AppSettings) = mapOf(
@@ -148,7 +148,7 @@ class OpenAiChatClient(
 
     /** Decode text independently: a malformed or string-valued usage field must not discard content. */
     private fun contentObject(payload: String): JsonObject {
-        val root = json.parseToJsonElement(payload) as JsonObject
+        val root = json.parseToJsonElement(normalizeReasoningPayload(payload, json)) as JsonObject
         return JsonObject(root.filterKeys { it !in listOf("usage", "usage_metadata", "usageMetadata") })
     }
 

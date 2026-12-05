@@ -19,7 +19,7 @@ internal fun applyGenerationParameters(body: String, settings: AppSettings, json
     for (spec in GenerationParameter.entries) {
         val value = parameters.values[spec.apiName] ?: continue
         if (!spec.supported(provider)) continue
-        if (spec == GenerationParameter.TEMPERATURE && provider == AiProvider.OPENAI && nativeThinking) continue
+        if (spec == GenerationParameter.TEMPERATURE && provider == AiProvider.OPENAI && ThinkingEffort.isNativeOpenAiReasoner(settings.model)) continue
         if (provider == AiProvider.ANTHROPIC && settings.thinkingEnabled && nativeThinking &&
             spec in setOf(GenerationParameter.TEMPERATURE, GenerationParameter.TOP_P, GenerationParameter.TOP_K)) continue
         // Claude only accepts temperature up to 1.
@@ -28,7 +28,7 @@ internal fun applyGenerationParameters(body: String, settings: AppSettings, json
         }
         if (provider == AiProvider.ANTHROPIC && spec == GenerationParameter.TEMPERATURE &&
             parameters.values.containsKey("top_p")) continue
-        val name = if (provider == AiProvider.OPENAI && nativeThinking && spec == GenerationParameter.MAX_TOKENS)
+        val name = if (provider == AiProvider.OPENAI && ThinkingEffort.isNativeOpenAiReasoner(settings.model) && spec == GenerationParameter.MAX_TOKENS)
             "max_completion_tokens" else spec.requestName(provider)
         if (provider == AiProvider.ANTHROPIC && spec == GenerationParameter.MAX_TOKENS) {
             val budget = root["thinking"]?.jsonObject?.get("budget_tokens")?.jsonPrimitive?.intOrNull

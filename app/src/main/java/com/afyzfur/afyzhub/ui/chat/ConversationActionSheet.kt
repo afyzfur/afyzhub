@@ -159,6 +159,7 @@ fun ConversationActionSheet(
         ActionDialog.Rename -> TextInputDialog(
             title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_1cd80fd7a8b3),
             initial = conversation.title,
+            maxCharacters = com.afyzfur.afyzhub.domain.usecase.TITLE_MAX_LENGTH,
             placeholder = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_877673cdd2ac),
             onConfirm = {
                 onRename(it)
@@ -171,6 +172,7 @@ fun ConversationActionSheet(
         ActionDialog.Note -> TextInputDialog(
             title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_5ea2e0cde2c8),
             initial = conversation.note?.takeIf { it.isNotBlank() } ?: conversation.summary.orEmpty(),
+            maxCharacters = com.afyzfur.afyzhub.domain.usecase.SUMMARY_MAX_LENGTH,
             placeholder = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_889d7ed13c7c),
             // 允许清空：简介本来就是可选的
             allowEmpty = true,

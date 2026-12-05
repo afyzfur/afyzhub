@@ -508,7 +508,7 @@ class ChatRepositoryImpl(
     override suspend fun updateSummary(conversationId: Long, summary: String) {
         val trimmed = summary.trim()
         if (trimmed.isEmpty()) return
-        conversationDao.updateSummary(conversationId, trimmed)
+        conversationDao.updateSummary(conversationId, com.afyzfur.afyzhub.domain.usecase.limitConversationText(trimmed, com.afyzfur.afyzhub.domain.usecase.SUMMARY_MAX_LENGTH))
     }
 
     override suspend fun getConversationSummary(conversationId: Long): String? =
@@ -519,7 +519,7 @@ class ChatRepositoryImpl(
         if (trimmed.isEmpty()) return
         // 不刷新 updatedAt：改名不是"对话有了新进展"，此前的实现会把
         // 会话挪进抽屉的「今天」分组，改个错别字就让它跳位
-        conversationDao.updateTitle(conversationId, trimmed)
+        conversationDao.updateTitle(conversationId, com.afyzfur.afyzhub.domain.usecase.limitConversationText(trimmed, com.afyzfur.afyzhub.domain.usecase.TITLE_MAX_LENGTH))
     }
 
     override suspend fun setPinned(conversationId: Long, pinned: Boolean) {
@@ -532,7 +532,9 @@ class ChatRepositoryImpl(
 
     override suspend fun updateNote(conversationId: Long, note: String?) {
         // 空串归一成 null，界面判空只需要认一种形式
-        conversationDao.updateNote(conversationId, note?.trim()?.ifBlank { null })
+        conversationDao.updateNote(conversationId, note?.trim()?.ifBlank { null }?.let {
+            com.afyzfur.afyzhub.domain.usecase.limitConversationText(it, com.afyzfur.afyzhub.domain.usecase.SUMMARY_MAX_LENGTH)
+        })
     }
 
     override suspend fun updateGroup(conversationId: Long, group: String) {

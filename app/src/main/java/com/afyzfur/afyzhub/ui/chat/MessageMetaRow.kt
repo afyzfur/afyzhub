@@ -47,17 +47,17 @@ fun MessageMetaRow(
 
     val combined = options.metadataStyle == MetadataStyle.COMBINED
     val plate = if (contrastBackground) Modifier
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = opacity.coerceIn(0f, 1f)), RoundedCornerShape(10.dp))
-        .padding(horizontal = 8.dp, vertical = 4.dp) else Modifier
+        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = opacity.coerceIn(0f, 1f)), if (combined) com.afyzfur.afyzhub.ui.theme.AppShapeTokens.Pill else RoundedCornerShape(10.dp))
+        .padding(horizontal = if (combined) 14.dp else 8.dp, vertical = if (combined) 7.dp else 4.dp) else Modifier
     Box(modifier.fillMaxWidth(), contentAlignment = if (message.isFromUser) Alignment.CenterEnd else Alignment.CenterStart) {
     FlowRow(
         // 用户消息靠右，与其气泡对齐；助手消息全宽靠左
         horizontalArrangement = if (message.isFromUser) {
-            Arrangement.spacedBy(12.dp, Alignment.End)
+            Arrangement.spacedBy(if (combined) 8.dp else 12.dp, Alignment.End)
         } else {
-            Arrangement.spacedBy(12.dp)
+            Arrangement.spacedBy(if (combined) 8.dp else 12.dp)
         },
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(if (combined) 4.dp else 2.dp),
         modifier = (if (combined) Modifier.testTag("metadata-combined").then(plate) else Modifier.fillMaxWidth())
     ) {
         parts.forEach { part ->

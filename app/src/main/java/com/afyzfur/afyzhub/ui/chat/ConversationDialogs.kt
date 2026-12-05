@@ -44,14 +44,17 @@ fun TextInputDialog(
     allowEmpty: Boolean = false,
     singleLine: Boolean = true,
     onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    maxCharacters: Int? = null
 ) {
     // 光标放末尾：进来就是要接着改，停在开头得先自己移过去
     var field by remember {
         mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
     }
     val trimmed = field.text.trim()
-    val canConfirm = allowEmpty || trimmed.isNotEmpty()
+    val length = com.afyzfur.afyzhub.domain.usecase.conversationTextLength(trimmed)
+    val overLimit = maxCharacters != null && length > maxCharacters
+    val canConfirm = (allowEmpty || trimmed.isNotEmpty()) && !overLimit
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -61,6 +64,8 @@ fun TextInputDialog(
                 value = field,
                 onValueChange = { field = it },
                 placeholder = { Text(placeholder) },
+                isError = overLimit,
+                supportingText = { maxCharacters?.let { maximum -> Text("$length / $maximum 字" + if (overLimit) "，请精简后保存" else "") } },
                 singleLine = singleLine,
                 maxLines = if (singleLine) 1 else 4,
                 modifier = Modifier.fillMaxWidth().keepEditorVisible()
@@ -94,7 +99,8 @@ fun GroupPickerDialog(
     current: String,
     existingGroups: List<String>,
     onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    maxCharacters: Int? = null
 ) {
     var selected by remember { mutableStateOf(current) }
     var newGroup by remember { mutableStateOf(TextFieldValue("")) }

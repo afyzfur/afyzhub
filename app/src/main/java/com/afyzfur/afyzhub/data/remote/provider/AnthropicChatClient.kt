@@ -37,7 +37,7 @@ class AnthropicChatClient(
                 model = settings.model
             )
         )
-        val response = json.decodeFromString(MessagesResponse.serializer(), text)
+        val response = json.decodeFromString(MessagesResponse.serializer(), normalizeReasoningPayload(text, json))
         return CompletionResult(
             content = response.extractText(),
             usage = parseTokenUsage(text, json, anthropic = true)
@@ -91,12 +91,9 @@ class AnthropicChatClient(
                     // 这类中转把思考放在 OpenAI 的 reasoning_content 字段里，
                     // 同样要折回标签，否则用中转访问 Claude 就看不到思考
                     val d = event.choices?.firstOrNull()?.delta
-                    val piece = when {
-                        !d?.reasoningContent.isNullOrEmpty() ->
-                            wrapper.onThinking(d.reasoningContent.orEmpty())
-                        !d?.content.isNullOrEmpty() ->
-                            wrapper.onText(d.content.orEmpty())
-                        else -> ""
+                    val piece = buildString {
+                        d?.reasoningContent?.takeIf { it.isNotEmpty() }?.let { append(wrapper.onThinking(it)) }
+                        d?.content?.takeIf { it.isNotEmpty() }?.let { append(wrapper.onText(it)) }
                     }
                     if (piece.isNotEmpty()) emit(StreamEvent.TextDelta(piece))
 
@@ -181,7 +178,7 @@ class AnthropicChatClient(
      * 调用方按 type 分发；单个事件解析失败返回 null 表示跳过。
      */
     private fun parseEvent(payload: String): AnthropicEvent? = try {
-        json.decodeFromString(AnthropicEvent.serializer(), payload)
+        json.decodeFromString(AnthropicEvent.serializer(), normalizeReasoningPayload(payload, json))
     } catch (e: Exception) {
         ParseDiagnostics.failed("AnthropicChatClient", e)
         null

@@ -29,7 +29,7 @@ class GenerateTitleUseCaseTest {
         val long = "这是一句很长的话".repeat(10)
         val title = fallbackTitle(long)
 
-        assertEquals(21, title.length)
+        assertEquals(15, title.length)
         assertEquals('…', title.last())
     }
 
@@ -82,7 +82,7 @@ class GenerateTitleUseCaseTest {
         val raw = "这是一个非常非常长的标题完全不符合要求需要被截断处理掉"
         val cleaned = cleanTitle(raw)
 
-        assertEquals(21, cleaned.length)
+        assertEquals(15, cleaned.length)
         assertEquals('…', cleaned.last())
     }
 

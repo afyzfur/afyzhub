@@ -310,6 +310,10 @@ private fun ConversationRow(
     onDelete: () -> Unit
 ) {
     var showSheet by remember { mutableStateOf(false) }
+    var reading by remember { mutableStateOf(false) }
+    val fullSummary = conversation.note?.takeIf { it.isNotBlank() }
+        ?: conversation.summary?.takeIf { it.isNotBlank() } ?: conversation.lastMessage.orEmpty()
+    if (reading) ConversationTextDialog(conversation.title, previewOf(fullSummary), onDismiss = { reading = false })
 
     Column(
         modifier = Modifier
@@ -347,14 +351,15 @@ private fun ConversationRow(
                 Spacer(Modifier.width(4.dp))
             }
             Text(
-                text = conversation.title,
+                text = com.afyzfur.afyzhub.domain.usecase.limitConversationText(conversation.title, 15),
                 style = MaterialTheme.typography.labelLarge,
                 color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
                 else MaterialTheme.colorScheme.onSurface,
                 maxLines = if (selected) Int.MAX_VALUE else 1,
                 softWrap = selected,
                 overflow = TextOverflow.Clip,
-                modifier = Modifier.weight(1f).testTag("conversation-title-${conversation.id}").then(
+                modifier = Modifier.weight(1f).testTag("conversation-title-${conversation.id}")
+                    .combinedClickable(onClick = { reading = true }, onLongClick = { showSheet = true }).then(
                     if (selected) Modifier else Modifier.horizontalScroll(rememberScrollState())
                 )
             )
@@ -376,7 +381,7 @@ private fun ConversationRow(
             // 全文——整条都还在思考中时（回答尚未开始）预览依旧是
             // 一堆标签。现在改为给一个状态文案：预览的用途是让人
             // 认出这个会话，标签内容对此毫无帮助
-            val summary = remember(raw) { previewOf(raw) }
+            val summary = remember(raw) { com.afyzfur.afyzhub.domain.usecase.limitConversationText(previewOf(raw), 30) }
             Spacer(Modifier.height(2.dp))
             Text(
                 text = summary,
@@ -386,7 +391,8 @@ private fun ConversationRow(
                 maxLines = if (selected) Int.MAX_VALUE else 1,
                 softWrap = selected,
                 overflow = TextOverflow.Clip,
-                modifier = Modifier.fillMaxWidth().testTag("conversation-summary-${conversation.id}").then(
+                modifier = Modifier.fillMaxWidth().testTag("conversation-summary-${conversation.id}")
+                    .combinedClickable(onClick = { reading = true }, onLongClick = { showSheet = true }).then(
                     if (selected) Modifier else Modifier.horizontalScroll(rememberScrollState())
                 )
             )

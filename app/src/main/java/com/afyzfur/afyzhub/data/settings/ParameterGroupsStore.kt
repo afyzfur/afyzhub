@@ -79,7 +79,7 @@ internal fun readParameterGroups(prefs: Preferences): ParameterGroupStore {
                 thinkingEffort = if (oldShared.thinkingEffort != ThinkingEffort.DEFAULT) oldShared.thinkingEffort else legacyThinkingEffort
             )
         }
-        values.remove(groupKey)
+        if (profiles.profiles.none { it.id == groupKey }) values.remove(groupKey)
     }
 
     // Migrate explicit old parameter groups without making similarly named API

@@ -99,6 +99,8 @@ fun ThinkingEffortSheet(
                 }
                 Switch(checked = thinkingGuidanceEnabled, onCheckedChange = onGuidanceEnabledChange)
             }
+            Text("思考开关按当前 API 配置保存。只有模型或中转实际返回可见思考时才显示思考块；部分模型仅内部推理，不公开过程。",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
         }
     }

@@ -27,15 +27,26 @@ enum class ThinkingEffort(
         }
 
         private fun supportsExtendedOpenAiEffort(model: String): Boolean {
-            val normalized = model.trim().lowercase()
+            val normalized = canonicalModelName(model)
             return normalized.startsWith("gpt-6")
         }
 
+        fun canonicalModelName(model: String): String = model.trim().lowercase(java.util.Locale.ROOT).substringAfterLast('/')
+
+        fun isNativeOpenAiReasoner(model: String): Boolean {
+            val name = canonicalModelName(model)
+            return name.startsWith("o1") || name.startsWith("o3") || name.startsWith("o4") ||
+                name.startsWith("gpt-5") || name.startsWith("gpt-6") || name.startsWith("grok-3-mini")
+        }
+
         fun supportsNativeThinking(provider: AiProvider, model: String): Boolean {
-            val normalized = model.trim().lowercase()
+            val normalized = canonicalModelName(model)
             return when (provider) {
-                AiProvider.OPENAI -> normalized.startsWith("o1") || normalized.startsWith("o3") ||
-                    normalized.startsWith("o4") || normalized.startsWith("gpt-5") || normalized.startsWith("gpt-6")
+                AiProvider.OPENAI -> isNativeOpenAiReasoner(model) || normalized.startsWith("deepseek-r1") ||
+                    normalized == "deepseek-reasoner" || normalized.startsWith("deepseek-v3.1") || normalized.startsWith("deepseek-v3.2") ||
+                    normalized == "deepseek-chat" || normalized.startsWith("qwen3") || normalized.startsWith("qwen-plus") ||
+                    normalized.startsWith("glm-4.5") || normalized.startsWith("glm-4.6") || normalized.startsWith("glm-4.7") ||
+                    normalized.startsWith("glm-5") || normalized.startsWith("kimi-k2.5") || normalized.startsWith("kimi-k2-thinking") || normalized.startsWith("kimi-k3")
                 AiProvider.ANTHROPIC -> normalized.startsWith("claude-3-7") ||
                     normalized.startsWith("claude-4") ||
                     normalized.startsWith("claude-opus-4") ||

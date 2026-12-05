@@ -3,10 +3,10 @@ package com.afyzfur.afyzhub.domain.usecase
 import com.afyzfur.afyzhub.domain.model.parseThinking
 
 /** 标题长度上限 */
-const val TITLE_MAX_LENGTH = 20
+const val TITLE_MAX_LENGTH = 15
 
 /** 总结长度上限。比标题宽松，一句话概括需要更多空间 */
-const val SUMMARY_MAX_LENGTH = 40
+const val SUMMARY_MAX_LENGTH = 30
 
 /**
  * 标题与总结的纯文本处理。
@@ -20,11 +20,7 @@ const val SUMMARY_MAX_LENGTH = 40
 fun fallbackTitle(firstMessage: String): String {
     val oneLine = firstMessage.trim().replace(WHITESPACE, " ")
     if (oneLine.isEmpty()) return DEFAULT_TITLE
-    return if (oneLine.length <= TITLE_MAX_LENGTH) {
-        oneLine
-    } else {
-        oneLine.take(TITLE_MAX_LENGTH) + "…"
-    }
+    return limitConversationText(oneLine, TITLE_MAX_LENGTH)
 }
 
 /**
@@ -66,7 +62,16 @@ private fun clean(raw: String, maxLength: Int): String {
         changed = text != before
     }
 
-    return if (text.length <= maxLength) text else text.take(maxLength) + "…"
+    return limitConversationText(text, maxLength)
+}
+
+/** Unicode code points, including the ellipsis, fit inside the requested limit. */
+fun conversationTextLength(text: String): Int = text.codePointCount(0, text.length)
+
+fun limitConversationText(text: String, maxLength: Int): String {
+    require(maxLength > 0)
+    if (conversationTextLength(text) <= maxLength) return text
+    return text.substring(0, text.offsetByCodePoints(0, maxLength - 1)) + "…"
 }
 
 private const val DEFAULT_TITLE = "新对话"

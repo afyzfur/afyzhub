@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -134,6 +136,9 @@ internal fun ChatContent(
     onRetry: (Long) -> Unit,
     onClearError: () -> Unit
 ) {
+    var readingTitle by remember { mutableStateOf(false) }
+    if (readingTitle && title != null) ConversationTextDialog(title, onDismiss = { readingTitle = false })
+
     Box(modifier = Modifier.fillMaxSize()) {
         // 背景图铺满整个页面（含系统栏区域）。图片与效果的组合逻辑
         // 收在 ChatBackgroundLayer 里，设置页的预览用的是同一个组件，
@@ -175,10 +180,12 @@ internal fun ChatContent(
                             // 空会话时省略会话名，避免与首屏问候语重复占位
                             if (title != null) {
                                 Text(
-                                    text = title,
+                                    text = com.afyzfur.afyzhub.domain.usecase.limitConversationText(title, 15),
                                     style = MaterialTheme.typography.titleMedium,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    softWrap = false,
+                                    overflow = TextOverflow.Clip,
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()).clickable { readingTitle = true }
                                 )
                             }
                             Text(
