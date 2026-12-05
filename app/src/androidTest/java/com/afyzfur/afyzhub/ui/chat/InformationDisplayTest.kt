@@ -61,12 +61,12 @@ class InformationDisplayTest {
                     onSettingsClick = {}, onModelClick = {})
             }
         } }
-        val collapsed = compose.onNodeWithTag("conversation-title-1").fetchSemanticsNode().boundsInRoot.height
-        compose.onNodeWithTag("conversation-title-1").performTouchInput { swipeLeft() }
-        compose.onNodeWithTag("conversation-title-1").performTouchInput { swipeRight() }
+        val collapsed = compose.onNodeWithTag("conversation-title-1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.height
+        compose.onNodeWithTag("conversation-title-1", useUnmergedTree = true).performTouchInput { swipeLeft() }
+        compose.onNodeWithTag("conversation-title-1", useUnmergedTree = true).performTouchInput { swipeRight() }
         compose.runOnIdle { selected = 1 }
         compose.waitForIdle()
-        val expanded = compose.onNodeWithTag("conversation-title-1").fetchSemanticsNode().boundsInRoot.height
+        val expanded = compose.onNodeWithTag("conversation-title-1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.height
         assertTrue("Selected title wraps instead of truncating", expanded > collapsed * 2)
     }
 }
