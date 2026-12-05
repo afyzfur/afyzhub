@@ -79,7 +79,6 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,error
                     var text by remember(profile.id,spec.apiName,active,unit){ mutableStateOf(if(isTokens) active?.let{unit.display(it)}.orEmpty() else active?.toString().orEmpty()) }
                     val number=if(isTokens) unit.parse(text) else text.toDoubleOrNull()
                     val enableValue=number ?: if(text.isBlank()) spec.initial else null
-                    val enableValue = number ?: if (text.isBlank()) spec.initial else null
                     SectionHeading(spec.title,spec.description)
                     SettingsGroup { Column(Modifier.padding(16.dp)){
                         Row(verticalAlignment=Alignment.CenterVertically){
