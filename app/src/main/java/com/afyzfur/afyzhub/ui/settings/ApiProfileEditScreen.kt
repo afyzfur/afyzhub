@@ -74,6 +74,9 @@ fun ApiProfileEditScreen(
     val thinkingEnabled by parametersViewModel.thinkingEnabled.collectAsState()
     val thinkingEffort by parametersViewModel.thinkingEffort.collectAsState()
     LaunchedEffect(profile?.id) { profile?.let { parametersViewModel.selectApi(it.id) } }
+    val thinkingEnabled by parametersViewModel.thinkingEnabled.collectAsState()
+    val thinkingEffort by parametersViewModel.thinkingEffort.collectAsState()
+    LaunchedEffect(profile?.id) { profile?.let { parametersViewModel.selectApi(it.id) } }
     // Gemini 原生搜索开关: 全局项但只在此页(provider=GEMINI 时)出现
     val geminiSearchEnabled by settingsViewModel.geminiSearchEnabled.collectAsState()
 

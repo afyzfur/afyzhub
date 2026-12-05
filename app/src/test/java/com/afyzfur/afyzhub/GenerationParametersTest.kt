@@ -99,6 +99,15 @@ class GenerationParametersTest {
         assertEquals(1.0, result["repetition_penalty"]?.jsonPrimitive?.double)
     }
 
+    @Test fun enabledDefaultsAreAppliedToProviderRequest() {
+        val values=GenerationParameter.entries.associate { it.apiName to it.initial }
+        val result=json.parseToJsonElement(applyGenerationParameters("{}",AppSettings(generationParameters=GenerationParameters(values)),json)).jsonObject
+        assertEquals(4096,result["max_tokens"]?.jsonPrimitive?.int)
+        assertEquals(0.7,result["temperature"]?.jsonPrimitive?.double)
+        assertEquals(0.9,result["top_p"]?.jsonPrimitive?.double)
+        assertEquals(40,result["top_k"]?.jsonPrimitive?.int)
+    }
+
     @Test fun disabledParametersLeaveRequestUnchanged() {
         val body = "{\"model\":\"x\",\"stream\":true}"
         assertEquals(json.parseToJsonElement(body), json.parseToJsonElement(applyGenerationParameters(body, AppSettings(), json)))
