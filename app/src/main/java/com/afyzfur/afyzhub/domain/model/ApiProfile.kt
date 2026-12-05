@@ -48,6 +48,10 @@ data class ApiProfile(
         get() = availablePrompts.firstOrNull { it.id == activePromptId } ?: availablePrompts.first()
     val effectiveSystemPrompt: String
         get() = if (!promptsEnabled) "" else listOf(activePrompt.role, activePrompt.chat).filter { it.isNotBlank() }.joinToString("\n\n")
+    val effectivePromptInjectionMode: PromptInjectionMode
+        get() = if (promptsEnabled) activePrompt.injectionMode else PromptInjectionMode.SYSTEM
+    val effectiveNaturalStyle: Boolean
+        get() = promptsEnabled && activePrompt.naturalStyle
     val effectiveOpening: String
         get() = if (promptsEnabled) activePrompt.opening else ""
     fun editActivePrompt(edit: (PromptGroup) -> PromptGroup): ApiProfile {
@@ -100,11 +104,20 @@ data class ApiProfileStore(
 }
 
 @Serializable
+enum class PromptInjectionMode {
+    SYSTEM,
+    CURRENT_MESSAGE,
+    FIRST_REPLY
+}
+
+@Serializable
 data class PromptGroup(
     val id: String,
     val name: String,
     val role: String = "",
     val opening: String = "",
     val chat: String = "",
-    val importedCardJson: String = ""
+    val importedCardJson: String = "",
+    val injectionMode: PromptInjectionMode = PromptInjectionMode.SYSTEM,
+    val naturalStyle: Boolean = true
 )

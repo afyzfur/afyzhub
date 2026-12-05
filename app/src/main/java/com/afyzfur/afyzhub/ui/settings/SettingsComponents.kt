@@ -80,7 +80,9 @@ fun SettingsCategoryTitle(
         text = text,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(start = 28.dp, top = 20.dp, bottom = 8.dp)
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 32.dp, end = 32.dp, top = 20.dp, bottom = 8.dp)
     )
 }
 
@@ -136,15 +138,14 @@ fun SettingsGroup(
  * 每个子项之间加：Compose 的 content lambda 拿不到子项数量，
  * 无法判断哪里是边界，硬做需要引入子项包装类型。
  *
- * 左侧留出与条目文字对齐的缩进，右侧到底——不通栏是为了让
- * 分隔线读起来属于这一组内部，而非切断整个容器。
+ * 两端与内容区内边距对齐，既适用于图标行也适用于表单。
  */
 @Composable
 fun SettingsItemDivider() {
     HorizontalDivider(
         thickness = 0.5.dp,
         color = MaterialTheme.colorScheme.outlineVariant,
-        modifier = Modifier.padding(start = 20.dp)
+        modifier = Modifier.padding(horizontal = 16.dp)
     )
 }
 
@@ -181,7 +182,7 @@ fun SettingsTextFieldItem(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -319,35 +320,13 @@ fun SettingsActionItem(
     } else {
         MaterialTheme.colorScheme.primary
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .settingsRowClickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = tint
-            )
-            subtitle?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
+    SettingsRowBase(
+        icon = icon,
+        title = title,
+        subtitle = subtitle.orEmpty(),
+        modifier = Modifier.settingsRowClickable(onClick = onClick),
+        accent = tint
+    )
 }
 
 /**
@@ -583,7 +562,8 @@ private fun SettingsRowBase(
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
-    trailing: @Composable () -> Unit
+    accent: androidx.compose.ui.graphics.Color? = null,
+    trailing: (@Composable () -> Unit)? = null
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -594,7 +574,7 @@ private fun SettingsRowBase(
         Icon(
             icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = accent ?: MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(22.dp)
         )
 
@@ -604,7 +584,7 @@ private fun SettingsRowBase(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                color = accent ?: MaterialTheme.colorScheme.onSurface
             )
             if (subtitle.isNotEmpty()) {
                 Spacer(Modifier.height(2.dp))
@@ -616,9 +596,10 @@ private fun SettingsRowBase(
             }
         }
 
-        Spacer(Modifier.width(12.dp))
-
-        trailing()
+        if (trailing != null) {
+            Spacer(Modifier.width(12.dp))
+            trailing()
+        }
     }
 }
 

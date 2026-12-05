@@ -38,6 +38,7 @@ import com.afyzfur.afyzhub.ui.settings.RequestLogScreen
 import com.afyzfur.afyzhub.ui.settings.SettingsHomeScreen
 import com.afyzfur.afyzhub.ui.settings.AdvancedApiSettingsScreen
 import com.afyzfur.afyzhub.ui.settings.BrowserSettingsScreen
+import com.afyzfur.afyzhub.ui.settings.MemoryScreen
 import com.afyzfur.afyzhub.data.settings.ChatAnimation
 import com.afyzfur.afyzhub.data.settings.SettingsRepository
 import org.koin.java.KoinJavaComponent
@@ -265,6 +266,10 @@ fun NavGraph() {
 
         composable(Screen.QuickPromptsSettings.route) {
             QuickPromptsSettingsScreen(onNavigateBack = { navController.popBackStack() })
+        }
+
+        composable(Screen.MemorySettings.route) {
+            MemoryScreen(onNavigateBack = { navController.popBackStack() })
         }
 
         composable(Screen.RequestLog.route) {

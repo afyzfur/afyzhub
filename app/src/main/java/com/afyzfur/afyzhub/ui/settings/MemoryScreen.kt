@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -118,7 +120,7 @@ internal fun MemoryContent(
     var editing by remember { mutableStateOf<MemoryEditTarget?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             SettingsPageHeader(title = stringResource(R.string.memory_title), onNavigateBack = onNavigateBack)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 MemoryIntroCard()
@@ -212,34 +214,14 @@ internal fun MemoryContent(
 
 @Composable
 private fun MemoryIntroCard() {
-    Surface(
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        shape = AppShapeTokens.SettingsGroup,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+    SettingsIntroCard(
+        title = stringResource(R.string.memory_intro_title),
+        body = stringResource(R.string.memory_intro_body),
+        icon = Icons.Default.AutoStories
     ) {
-        Column(Modifier.padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    color = MaterialTheme.colorScheme.tertiary,
-                    contentColor = MaterialTheme.colorScheme.onTertiary,
-                    shape = AppShapeTokens.CircleButton,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.AutoStories, contentDescription = null, modifier = Modifier.size(21.dp))
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Text(stringResource(R.string.memory_intro_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(stringResource(R.string.memory_intro_body), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MemoryInfoPill(Icons.Default.Lock, stringResource(R.string.memory_intro_safe))
-                MemoryInfoPill(Icons.Default.Tune, stringResource(R.string.memory_intro_control))
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MemoryInfoPill(Icons.Default.Lock, stringResource(R.string.memory_intro_safe))
+            MemoryInfoPill(Icons.Default.Tune, stringResource(R.string.memory_intro_control))
         }
     }
 }
@@ -248,7 +230,7 @@ private fun MemoryIntroCard() {
 private fun MemoryInfoPill(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
     Surface(
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shape = AppShapeTokens.DropdownButton
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {

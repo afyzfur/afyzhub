@@ -44,7 +44,7 @@ fun AdvancedApiSettingsScreen(profileId:String,onNavigateBack:()->Unit,viewModel
 @Composable
 private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,errors:Map<String,String>,vm:ModelParametersViewModel){
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=24.dp)){
-        SettingsIntroCard(title="专属参数",body="参数仅作用于当前 API 配置；同组其他配置互不影响。",icon=Icons.Default.Tune,accent=SettingsIntroAccent.SECONDARY)
+        SettingsIntroCard(title="专属参数",body="参数仅作用于当前 API 配置；同组其他配置互不影响。",icon=Icons.Default.Tune)
         Spacer(Modifier.height(4.dp))
         Surface(shape=AppShapeTokens.SettingsGroup,color=MaterialTheme.colorScheme.surfaceContainerLowest,modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=4.dp)){
             Row(Modifier.padding(horizontal=16.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){

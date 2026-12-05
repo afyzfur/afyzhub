@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.ManageSearch
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
@@ -23,7 +26,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.afyzfur.afyzhub.data.remote.provider.SearchEngine
 import com.afyzfur.afyzhub.data.settings.SettingsRepository
-import com.afyzfur.afyzhub.ui.components.IconPalette
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -109,8 +111,7 @@ fun BrowserSettingsScreen(
                 SettingsIntroCard(
                     title = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_browser_title),
                     body = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_browser_body),
-                    icon = Icons.Default.Search,
-                    accent = SettingsIntroAccent.TERTIARY
+                    icon = Icons.Default.Search
                 )
                 if (unavailable) Text(
                     androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.credential_recovery_message),
@@ -119,7 +120,7 @@ fun BrowserSettingsScreen(
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_1a0fdce8f88f))
                 SettingsGroup {
                     SettingsSwitchItem(
-                        icon = IconPalette,
+                        icon = Icons.Default.Language,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_b99c16ed8931),
                         subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_b24ce2da8283),
                         checked = browserEnabled,
@@ -129,16 +130,16 @@ fun BrowserSettingsScreen(
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_45e62e474f4a))
                 SettingsGroup {
                     SettingsSwitchItem(
-                        icon = Icons.Default.Search,
-                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_8afa289e32a2),
+                        icon = Icons.Default.ManageSearch,
+                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzfur.afyzhub.chat.R.string.ui_8afa289e32a2),
                         subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_c679c1387b44),
                         checked = aiWebSearch,
                         onCheckedChange = viewModel::setAiWebSearch
                     )
                     SettingsItemDivider()
                     SettingsDropdownItem(
-                        icon = Icons.Default.Search,
-                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_e58371cb291e),
+                        icon = Icons.Default.TravelExplore,
+                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzfur.afyzhub.chat.R.string.ui_e58371cb291e),
                         subtitle = engine.label,
                         options = SearchEngine.entries,
                         selected = engine,

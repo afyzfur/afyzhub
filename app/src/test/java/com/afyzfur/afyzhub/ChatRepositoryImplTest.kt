@@ -155,6 +155,43 @@ class ChatRepositoryImplTest {
     }
 
     @Test
+    fun `首答注入忽略预设开场白且只在第一轮发送`() = runTest {
+        val client = RecordingClient()
+        val repo = repository(client, AppSettings(
+            apiKey = "sk-test",
+            streamEnabled = false,
+            openingPrompt = "先打个招呼",
+            systemPrompt = "用同事的口吻回答",
+            promptInjectionMode = com.afyzfur.afyzhub.domain.model.PromptInjectionMode.FIRST_REPLY,
+            naturalPromptStyle = false
+        ))
+        val id = repo.createConversation("新对话")
+        assertTrue(repo.sendMessage(id, "第一问").isSuccess)
+        assertEquals(ChatTurn("system", "用同事的口吻回答"), client.completeTurns?.first())
+        assertTrue(repo.sendMessage(id, "第二问").isSuccess)
+        assertTrue(checkNotNull(client.completeTurns).none { it.role == "system" })
+    }
+
+    @Test
+    fun `随本轮消息注入不改写已保存消息或历史轮次`() = runTest {
+        val client = RecordingClient()
+        val repo = repository(client, AppSettings(
+            apiKey = "sk-test",
+            streamEnabled = false,
+            systemPrompt = "不用套话",
+            promptInjectionMode = com.afyzfur.afyzhub.domain.model.PromptInjectionMode.CURRENT_MESSAGE
+        ))
+        val id = newConversation()
+        assertTrue(repo.sendMessage(id, "上个问题").isSuccess)
+        assertTrue(repo.sendMessage(id, "现在的问题").isSuccess)
+        val turns = checkNotNull(client.completeTurns)
+        assertEquals(ChatTurn("user", "上个问题"), turns.first())
+        assertTrue(turns.last().content.contains("不用套话"))
+        assertTrue(turns.last().content.endsWith("现在的问题"))
+        assertEquals("现在的问题", messageDao.getMessagesOnce(id).filter { it.role == "user" }.last().content)
+    }
+
+    @Test
     fun `请求使用设置中选择的模型`() = runTest {
         val client = RecordingClient()
         val repo = repository(

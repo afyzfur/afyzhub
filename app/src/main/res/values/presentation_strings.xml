@@ -47,7 +47,7 @@
   <string name="settings_intro_appearance_title">打造适合自己的聊天界面</string>
   <string name="settings_intro_appearance_body">从配色、消息、头像、背景、输入栏和透明度分别调整。先选择需要修改的类别；部分细项提供即时预览。</string>
   <string name="settings_intro_prompt_advanced_title">设定助手行为与角色</string>
-  <string name="settings_intro_prompt_advanced_body">在这里管理当前配置的角色设定和聊天规则，也可以导入角色卡。导入后请先检查内容，再决定是否使用。</string>
+  <string name="settings_intro_prompt_advanced_body">分开编写角色设定、开场白和聊天规则，再选择设定怎样发送给模型。也可以导入角色卡，使用前先检查内容。</string>
   <string name="greeting_rotate_hint">每天轮换一条问候，优先匹配记忆话题</string>
   <string name="greeting_fixed_hint">固定显示首条匹配的问候</string>
 </resources>

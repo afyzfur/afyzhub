@@ -12,6 +12,7 @@ import com.afyzfur.afyzhub.data.log.LogRetention
 import com.afyzfur.afyzhub.domain.model.AiProvider
 import com.afyzfur.afyzhub.domain.model.ApiProfileStore
 import com.afyzfur.afyzhub.domain.model.ThinkingEffort
+import com.afyzfur.afyzhub.domain.model.PromptInjectionMode
 import com.afyzfur.afyzhub.ui.theme.ThemePalette
 import kotlinx.serialization.json.Json
 import com.afyzfur.afyzhub.util.Constants
@@ -67,15 +68,13 @@ data class AppSettings(
      * 放在 API 配置而非全局设置：它是协议能力，随配置组走。
      */
     val geminiSearchEnabled: Boolean = false,
-    /**
-     * 系统提示词。空串表示不注入。
-     *
-     * 全局项而非按配置组：它描述"我希望这个助手是什么样"，
-     * 与用哪家的 API 无关。
-     */
+    /** 新会话中显示的预设助手开场白。 */
     val openingPrompt: String = "",
     val parameterBindingKey: String = "legacy:openai",
     val generationParameters: GenerationParameters = GenerationParameters(),
-    val systemPrompt: String = ""
+    /** 生效提示词组的角色与聊天设定；为空时不注入。 */
+    val systemPrompt: String = "",
+    val promptInjectionMode: PromptInjectionMode = PromptInjectionMode.SYSTEM,
+    val naturalPromptStyle: Boolean = true
 )
 

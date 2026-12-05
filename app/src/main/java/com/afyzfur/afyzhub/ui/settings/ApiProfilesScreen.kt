@@ -87,8 +87,7 @@ fun ApiProfilesScreen(
                 SettingsIntroCard(
                     title = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_profiles_title),
                     body = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_profiles_body),
-                    icon = com.afyzfur.afyzhub.ui.components.IconTag,
-                    accent = SettingsIntroAccent.PRIMARY
+                    icon = com.afyzfur.afyzhub.ui.components.IconTag
                 )
                 if (store.profiles.isEmpty()) {
                     Spacer(Modifier.height(24.dp))

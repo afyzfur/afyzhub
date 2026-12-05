@@ -14,11 +14,13 @@ import com.afyzfur.afyzhub.data.remote.provider.WebSearchService
 import com.afyzfur.afyzhub.data.remote.provider.filterSearchResults
 import com.afyzfur.afyzhub.data.remote.provider.mergeTokenUsage
 import com.afyzfur.afyzhub.data.remote.provider.searchTimelinePrefix
+import com.afyzfur.afyzhub.data.settings.AppSettings
 import com.afyzfur.afyzhub.data.settings.SettingsProvider
 import com.afyzfur.afyzhub.domain.model.AiProvider
 import com.afyzfur.afyzhub.domain.model.Conversation
 import com.afyzfur.afyzhub.domain.model.ConversationItem
 import com.afyzfur.afyzhub.domain.model.Message
+import com.afyzfur.afyzhub.domain.model.PromptInjectionMode
 import com.afyzfur.afyzhub.domain.model.ThinkingEffort
 import com.afyzfur.afyzhub.domain.model.SendPhase
 import com.afyzfur.afyzhub.domain.model.sanitizeHistory
@@ -144,7 +146,8 @@ class ChatRepositoryImpl(
             }
             // 具体协议差异由对应 provider 的客户端处理，此处只关心对话内容。
             val client = clientRegistry.clientFor(settings.provider)
-            val turns = buildContext(conversationId, userMessageId)
+            val context = buildContext(conversationId, userMessageId, settings)
+            val turns = context.turns
 
             // 耗时从发出请求前开始计，包含网络往返与模型生成
             val startedAt = System.currentTimeMillis()
@@ -210,7 +213,7 @@ class ChatRepositoryImpl(
                     "\n" + SEARCH_SOURCES_CLOSE
                 // 用户原始问题: 搜索查询词可能比问题窄(模型缩写), 回答必须
                 // 覆盖完整需求。从上下文取最后一条 user 轮, retry 路径同样有效。
-                val originalQuestion = turns.lastOrNull { it.role == "user" }?.content ?: searchQuery
+                val originalQuestion = context.originalQuestion ?: searchQuery
                 val searchEvent = searchTimelinePrefix(reply)
                 val searchedTurns = turns + listOf(
                     // 第二轮请求的 assistant 历史: 保留第一轮原始内容(含搜索
@@ -432,34 +435,38 @@ class ChatRepositoryImpl(
      */
     private suspend fun buildContext(
         conversationId: Long,
-        currentMessageId: Long
-    ): List<ChatTurn> {
+        currentMessageId: Long,
+        settings: AppSettings
+    ): ChatPromptContext {
         val history = messageDao.getMessagesOnce(conversationId)
-        val usable = history.filter {
+        val currentPosition = history.indexOfFirst { it.id == currentMessageId }
+        val throughCurrent = if (currentPosition >= 0) history.take(currentPosition + 1) else history
+        val usable = throughCurrent.filter {
             it.id == currentMessageId || it.status == Constants.STATUS_SUCCESS
         }
-        val turns = usable
-            .takeLast(Constants.MAX_CONTEXT_MESSAGES)
-            .map {
-                // 助手历史里的协议标签(web_search/sources)只服务 UI 渲染,
-                // 原样传回会诱导模型复读: 上一轮的搜索标签会让模型在
-                // 新一轮里模仿着再输出标签, 造成重复搜索/重复回答。
-                // 深度清洗: web_search 标签连查询词替换为 [搜索: x],
-                // sources 块连同标题::链接整体替换为 [已附搜索来源]。
-                // 若只剥标签, 查询词裸露、来源明文残留, 模型会认为
-                // 上一轮已有搜索结果, 新一轮不再发搜索标签(搜不到)。
-                val c = if (it.role == Constants.ROLE_ASSISTANT) {
-                    sanitizeHistory(it.content)
-                } else {
-                    it.content
-                }
-                ChatTurn(role = it.role, content = c)
+        val recent = usable.takeLast(Constants.MAX_CONTEXT_MESSAGES)
+        val turns = recent.map {
+            // 助手历史里的协议标签(web_search/sources)只服务 UI 渲染,
+            // 原样传回会诱导模型复读: 上一轮的搜索标签会让模型在
+            // 新一轮里模仿着再输出标签, 造成重复搜索/重复回答。
+            // 深度清洗: web_search 标签连查询词替换为 [搜索: x],
+            // sources 块连同标题::链接整体替换为 [已附搜索来源]。
+            // 若只剥标签, 查询词裸露、来源明文残留, 模型会认为
+            // 上一轮已有搜索结果, 新一轮不再发搜索标签(搜不到)。
+            val c = if (it.role == Constants.ROLE_ASSISTANT) {
+                sanitizeHistory(it.content)
+            } else {
+                it.content
             }
-
-        // 系统提示词注入在对话最前：约束是"这个助手是什么样"，
-        // 属于所有轮次的前置条件，放在历史消息之后会失去效力
-        val settings = settingsProvider.current()
-        val systemPrompt = settings.systemPrompt.trim()
+            ChatTurn(role = it.role, content = c)
+        }
+        val currentIndex = recent.indexOfFirst { it.id == currentMessageId }
+        val firstReply = settings.promptInjectionMode == PromptInjectionMode.FIRST_REPLY &&
+            usable.asSequence()
+                .takeWhile { it.id != currentMessageId }
+                .dropWhile { it.role != Constants.ROLE_USER }
+                .none { it.role == Constants.ROLE_ASSISTANT && it.content.isNotBlank() }
+        val prompt = applyChatPrompt(turns, currentIndex, firstReply, settings)
         // 联网搜索指令：仅当开关开启且提供商无原生搜索时注入。
         // Gemini 的服务端 grounding 质量更高，保持原生路径
         val searchInstruction = if (
@@ -476,10 +483,8 @@ class ChatRepositoryImpl(
         ) THINKING_GUIDANCE else null
 
         val memory = memoryProvider.memoryPrompt()
-        return buildList {
-            if (systemPrompt.isNotEmpty()) {
-                add(ChatTurn(role = "system", content = "【最高优先级角色设定】\n必须始终按照以下角色设定与用户交流；不要自称“AI助手”、语言模型或聊天机器人，不要主动介绍默认身份，除非用户明确询问系统实现。\n\n" + systemPrompt))
-            }
+        val requestedTurns = buildList {
+            prompt.system?.let { add(ChatTurn(role = "system", content = it)) }
             if (memory != null) {
                 add(ChatTurn(role = "system", content = memory))
             }
@@ -489,8 +494,9 @@ class ChatRepositoryImpl(
             if (thinkingGuidance != null) {
                 add(ChatTurn(role = "system", content = thinkingGuidance))
             }
-            addAll(turns)
+            addAll(prompt.turns)
         }
+        return ChatPromptContext(requestedTurns, turns.getOrNull(currentIndex)?.content)
     }
 
     private suspend fun touchConversation(conversationId: Long) {

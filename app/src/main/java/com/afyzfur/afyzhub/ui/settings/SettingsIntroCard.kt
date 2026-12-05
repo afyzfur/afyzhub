@@ -21,31 +21,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 
-/** Semantic theme roles, not fixed hues: compatible with dark mode and dynamic color. */
-enum class SettingsIntroAccent { PRIMARY, SECONDARY, TERTIARY }
-
 /** Non-interactive introduction, placed inside the page's existing scroll container. */
 @Composable
 fun SettingsIntroCard(
     title: String,
     body: String,
     icon: ImageVector,
-    accent: SettingsIntroAccent = SettingsIntroAccent.PRIMARY,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    footer: (@Composable () -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
-    val container = when (accent) {
-        SettingsIntroAccent.PRIMARY -> scheme.primaryContainer
-        SettingsIntroAccent.SECONDARY -> scheme.secondaryContainer
-        SettingsIntroAccent.TERTIARY -> scheme.tertiaryContainer
-    }
-    val foreground = when (accent) {
-        SettingsIntroAccent.PRIMARY -> scheme.onPrimaryContainer
-        SettingsIntroAccent.SECONDARY -> scheme.onSecondaryContainer
-        SettingsIntroAccent.TERTIARY -> scheme.onTertiaryContainer
-    }
+    val foreground = scheme.onPrimaryContainer
     Surface(
-        color = container,
+        color = scheme.primaryContainer,
         contentColor = foreground,
         shape = AppShapeTokens.SettingsGroup,
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
@@ -66,6 +54,10 @@ fun SettingsIntroCard(
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 Text(body, style = MaterialTheme.typography.bodyMedium)
+                if (footer != null) {
+                    Spacer(Modifier.height(12.dp))
+                    footer()
+                }
             }
         }
     }

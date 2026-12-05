@@ -8,11 +8,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.afyzhub.chat.R
 import androidx.compose.ui.unit.dp
 import com.afyzfur.afyzhub.domain.model.PromptGroup
 import kotlinx.coroutines.Dispatchers
@@ -52,18 +56,21 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
                 val group = profile.activePrompt
                 fun edit(transform: (PromptGroup) -> PromptGroup) {
                     val groupId = group.id
-                    viewModel.changePrompts(profileId) { p -> p.copy(promptGroups = p.availablePrompts.map { if (it.id == groupId) transform(it) else it }) }
+                    viewModel.changePrompts(profileId) { current ->
+                        current.copy(promptGroups = current.availablePrompts.map {
+                            if (it.id == groupId) transform(it) else it
+                        })
+                    }
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     SettingsIntroCard(
                         title = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_prompt_advanced_title),
                         body = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_prompt_advanced_body),
-                        icon = Icons.Default.PlayArrow,
-                        accent = SettingsIntroAccent.SECONDARY
+                        icon = Icons.Default.AutoAwesome
                     )
                     SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7f362bad0c29))
                     SettingsGroup {
-                        SettingsDropdownItem(icon = Icons.Default.PlayArrow, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_2401b106e4ec), subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ffc95cc3f495), options = profile.availablePrompts, selected = group, label = { it.name }, onSelect = { selected -> viewModel.changePrompts(profileId) { it.copy(activePromptId = selected.id) } })
+                        SettingsDropdownItem(icon = Icons.Default.EditNote, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_2401b106e4ec), subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ffc95cc3f495), options = profile.availablePrompts, selected = group, label = { it.name }, onSelect = { selected -> viewModel.changePrompts(profileId) { it.copy(activePromptId = selected.id) } })
                         SettingsItemDivider()
                         SettingsTextFieldItem(identityKey = profileId + group.id, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_65731c12ae52), value = group.name, onValueChange = { text -> edit { it.copy(name = text) } })
                         SettingsItemDivider()
@@ -74,14 +81,20 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
                             }
                         })
                         SettingsItemDivider()
-                        SettingsActionItem(icon = Icons.Default.Add, title = if (importing) com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_20d49aca4989) else com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_eff24c79566c), subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_d5247a5f3dca), onClick = { if (!importing) launcher.launch(arrayOf("*/*")) })
+                        SettingsActionItem(icon = Icons.Default.FileOpen, title = if (importing) com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_20d49aca4989) else com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_eff24c79566c), subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_d5247a5f3dca), onClick = { if (!importing) launcher.launch(arrayOf("*/*")) })
                     }
+                    PromptInjectionSettings(
+                        group = group,
+                        enabled = profile.promptsEnabled,
+                        onModeChange = { mode -> edit { it.copy(injectionMode = mode) } },
+                        onNaturalStyleChange = { enabled -> edit { it.copy(naturalStyle = enabled) } }
+                    )
                     SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_338affe37fbd))
-                    SettingsGroup { SettingsTextFieldItem(identityKey = profileId + group.id, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_338affe37fbd), value = group.role, onValueChange = { text -> edit { it.copy(role = text) } }, placeholder = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_d490709e1007), singleLine = false) }
+                    SettingsGroup { SettingsTextFieldItem(identityKey = profileId + group.id, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_338affe37fbd), value = group.role, onValueChange = { text -> edit { it.copy(role = text) } }, placeholder = stringResource(R.string.prompt_role_example), singleLine = false) }
                     SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_05adbf557d50))
-                    SettingsGroup { SettingsTextFieldItem(identityKey = profileId + group.id, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_05adbf557d50), value = group.opening, onValueChange = { text -> edit { it.copy(opening = text) } }, subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_c2bad11d6afd), singleLine = false) }
+                    SettingsGroup { SettingsTextFieldItem(identityKey = profileId + group.id, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_05adbf557d50), value = group.opening, onValueChange = { text -> edit { it.copy(opening = text) } }, subtitle = stringResource(R.string.prompt_opening_help), singleLine = false) }
                     SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7f80204448ae))
-                    SettingsGroup { SettingsTextFieldItem(identityKey = profileId + group.id, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7f80204448ae), value = group.chat, onValueChange = { text -> edit { it.copy(chat = text) } }, placeholder = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_633df04b9d49), singleLine = false) }
+                    SettingsGroup { SettingsTextFieldItem(identityKey = profileId + group.id, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7f80204448ae), value = group.chat, onValueChange = { text -> edit { it.copy(chat = text) } }, placeholder = stringResource(R.string.prompt_chat_example), singleLine = false) }
                     SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_4989b5cf9483))
                     SettingsGroup { SettingsActionItem(icon = Icons.Default.Delete, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_28f3d050234f), destructive = true, onClick = { deleting = true }) }
                     Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_4a11c79b6032), modifier = Modifier.padding(24.dp), style = MaterialTheme.typography.bodySmall)

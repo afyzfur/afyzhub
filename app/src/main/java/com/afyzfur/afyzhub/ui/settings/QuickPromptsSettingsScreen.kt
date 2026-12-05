@@ -81,8 +81,7 @@ internal fun GreetingsSettingsContent(
                 SettingsIntroCard(
                     title = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_prompts_title),
                     body = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_prompts_body),
-                    icon = Icons.Default.Refresh,
-                    accent = SettingsIntroAccent.SECONDARY
+                    icon = Icons.Default.Refresh
                 )
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_75589922ea22))
                 SettingsGroup {

@@ -232,7 +232,9 @@ class SettingsRepository(
                 searchEngine = prefs[searchEngineKey] ?: SearchEngine.BING.id,
                 tavilyApiKey = prefs[tavilyApiKeyKey].orEmpty(),
                 openingPrompt = active.effectiveOpening,
-                systemPrompt = active.effectiveSystemPrompt
+                systemPrompt = active.effectiveSystemPrompt,
+                promptInjectionMode = active.effectivePromptInjectionMode,
+                naturalPromptStyle = active.effectiveNaturalStyle
             )
         } else {
             val provider = AiProvider.fromId(prefs[providerKey])

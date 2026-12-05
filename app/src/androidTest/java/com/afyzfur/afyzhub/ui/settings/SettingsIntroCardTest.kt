@@ -36,12 +36,11 @@ class SettingsIntroCardTest {
             CompositionLocalProvider(LocalDensity provides Density(density.density, 1.8f)) {
                 MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
                     Column(Modifier.width(280.dp).verticalScroll(rememberScrollState())) {
-                        SettingsIntroAccent.entries.forEach { accent ->
+                        repeat(3) { index ->
                             SettingsIntroCard(
-                                title = "Introduction $accent",
+                                title = "Introduction $index",
                                 body = "A long explanation wraps on narrow screens and with large fonts without hiding the next action.",
                                 icon = Icons.Default.Info,
-                                accent = accent,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -50,7 +49,7 @@ class SettingsIntroCardTest {
                 }
             }
         }
-        compose.onNodeWithText("Introduction PRIMARY").assertIsDisplayed()
+        compose.onNodeWithText("Introduction 0").assertIsDisplayed()
         compose.onNodeWithText("Continue").performScrollTo().assertIsDisplayed().performClick()
         compose.runOnIdle { assertTrue(clicked) }
     }

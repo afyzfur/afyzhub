@@ -53,8 +53,7 @@ fun AppearanceHomeScreen(onNavigateBack: () -> Unit, onOpenSection: (AppearanceS
                 SettingsIntroCard(
                     title = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_appearance_title),
                     body = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_appearance_body),
-                    icon = Icons.Default.Palette,
-                    accent = SettingsIntroAccent.SECONDARY
+                    icon = Icons.Default.Palette
                 )
                 SettingsCategoryTitle(stringResource(R.string.appearance_customize))
                 SettingsGroup {

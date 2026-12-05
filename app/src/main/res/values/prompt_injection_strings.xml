@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prompt_injection_section">发送方式</string>
+    <string name="prompt_injection_mode">提示词注入</string>
+    <string name="prompt_mode_system">系统指令</string>
+    <string name="prompt_mode_message">随本轮消息</string>
+    <string name="prompt_mode_first_reply">仅首答</string>
+    <string name="prompt_mode_system_help">推荐。每轮都以系统指令发送角色和聊天设定，适合需要保持一致的对话。</string>
+    <string name="prompt_mode_message_help">作为参考附在本轮用户消息中。适合角色和聊天设定不便发在系统指令中的服务；聊天记录不会被改写。</string>
+    <string name="prompt_mode_first_reply_help">只在模型首次回复前以系统指令发送设定。预设开场白不算模型回复，后续不会重复附上设定。</string>
+    <string name="prompt_natural_style">自然表达</string>
+    <string name="prompt_natural_style_help">有角色或聊天设定时，提醒模型先回应当前问题、别照读设定。关闭后只发送你填写的内容。</string>
+    <string name="prompt_disabled_help">此 API 配置已关闭提示词。修改会保存，开启后才会随请求发送。</string>
+    <string name="prompt_role_example">例如：像熟悉项目的同事，用平实的语气帮我一起排查问题。</string>
+    <string name="prompt_chat_example">例如：先给结论，再说依据；只有缺少决定性信息时才追问。</string>
+    <string name="prompt_opening_help">仅在新建会话时作为第一条助手消息显示，不受注入方式影响。</string>
+</resources>
