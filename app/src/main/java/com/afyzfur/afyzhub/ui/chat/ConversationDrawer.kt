@@ -359,12 +359,8 @@ private fun ConversationRow(
                 softWrap = selected,
                 overflow = TextOverflow.Clip,
                 modifier = Modifier.weight(1f).testTag("conversation-title-${conversation.id}")
-                    .then(
-                    if (selected) Modifier else Modifier.horizontalScroll(rememberScrollState())
-                )
-            )
-        }
-
+                    .then(if (selected) Modifier.clickable { reading = true }
+                        else Modifier.horizontalScroll(rememberScrollState()))
         // 优先显示模型生成的总结，没有则退回末条消息。
         // 总结是对整轮问答的概括，比末条消息更能说明这个会话在谈什么
         // 用户自己写的简介优先于模型生成的总结：他明确写下的东西
