@@ -66,10 +66,14 @@ fun ApiProfileEditScreen(
     onNavigateToAdvancedSettings: () -> Unit = {},
     viewModel: ApiProfilesViewModel = koinViewModel(),
     modelsViewModel: ProfileModelsViewModel = koinViewModel(),
-    settingsViewModel: SettingsViewModel = koinViewModel()
+    settingsViewModel: SettingsViewModel = koinViewModel(),
+    parametersViewModel: ModelParametersViewModel = koinViewModel()
 ) {
     val store by viewModel.store.collectAsState()
     val profile = store.profiles.firstOrNull { it.id == profileId }
+    val thinkingEnabled by parametersViewModel.thinkingEnabled.collectAsState()
+    val thinkingEffort by parametersViewModel.thinkingEffort.collectAsState()
+    LaunchedEffect(profile?.id) { profile?.let { parametersViewModel.selectApi(it.id) } }
     // Gemini 原生搜索开关: 全局项但只在此页(provider=GEMINI 时)出现
     val geminiSearchEnabled by settingsViewModel.geminiSearchEnabled.collectAsState()
 
@@ -281,8 +285,14 @@ fun ApiProfileEditScreen(
                         onClick = { confirmDelete = true }
                     )
                 }
-                SettingsCategoryTitle("高级设置")
-                SettingsGroup { SettingsNavItem(Icons.Default.Tune,"高级设置","参数、思考与自定义请求配置（仅当前 API 配置）",onClick=onNavigateToAdvancedSettings) }
+                SettingsCategoryTitle("思考配置")
+                SettingsGroup {
+                    SettingsSwitchItem(Icons.Default.Tune, "启用思考", "未指定强度时使用模型默认值", thinkingEnabled, parametersViewModel::setThinkingEnabled)
+                    SettingsItemDivider()
+                    SettingsDropdownItem(Icons.Default.Tune, "思考强度", thinkingEffort.label, com.afyzfur.afyzhub.domain.model.ThinkingEffort.entries, thinkingEffort, { it.label }, parametersViewModel::setThinkingEffort)
+                }
+                SettingsCategoryTitle("生成与自定义参数")
+                SettingsGroup { SettingsNavItem(Icons.Default.Tune,"生成与自定义参数","采样、长度与自定义请求配置（仅当前 API 配置）",onClick=onNavigateToAdvancedSettings) }
                 Spacer(Modifier.height(12.dp))
                 Text(
                     text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_5a034fa39789),

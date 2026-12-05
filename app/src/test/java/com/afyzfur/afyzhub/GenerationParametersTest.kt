@@ -86,6 +86,19 @@ class GenerationParametersTest {
         assertEquals("未设置", reopened.summary(0))
     }
 
+    @Test fun defaultValuesAreSentWhenEnabledWithoutCustomValues() {
+        val defaults = GenerationParameter.entries.associate { it.apiName to it.initial }
+        val settings = AppSettings(generationParameters = GenerationParameters(defaults))
+        val result = json.parseToJsonElement(applyGenerationParameters("{}", settings, json)).jsonObject
+        assertEquals(4096, result["max_tokens"]?.jsonPrimitive?.int)
+        assertEquals(0.7, result["temperature"]?.jsonPrimitive?.double)
+        assertEquals(0.9, result["top_p"]?.jsonPrimitive?.double)
+        assertEquals(40, result["top_k"]?.jsonPrimitive?.int)
+        assertEquals(0.0, result["presence_penalty"]?.jsonPrimitive?.double)
+        assertEquals(0.0, result["frequency_penalty"]?.jsonPrimitive?.double)
+        assertEquals(1.0, result["repetition_penalty"]?.jsonPrimitive?.double)
+    }
+
     @Test fun disabledParametersLeaveRequestUnchanged() {
         val body = "{\"model\":\"x\",\"stream\":true}"
         assertEquals(json.parseToJsonElement(body), json.parseToJsonElement(applyGenerationParameters(body, AppSettings(), json)))

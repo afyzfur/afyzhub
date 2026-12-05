@@ -21,7 +21,7 @@ import com.afyzfur.afyzhub.ui.components.keepEditorVisible
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 import org.koin.androidx.compose.koinViewModel
 
-private val categories=listOf("生成长度","采样控制","重复控制","自定义参数","协议与思考")
+private val categories=listOf("生成长度","采样控制","重复控制","自定义参数")
 
 @Composable
 fun AdvancedApiSettingsScreen(profileId:String,onNavigateBack:()->Unit,viewModel:ModelParametersViewModel=koinViewModel()) {
@@ -30,21 +30,19 @@ fun AdvancedApiSettingsScreen(profileId:String,onNavigateBack:()->Unit,viewModel
     val category by viewModel.category.collectAsState()
     val params by viewModel.parameters.collectAsState()
     val errors by viewModel.errors.collectAsState()
-    val thinking by viewModel.thinkingEnabled.collectAsState()
-    val effort by viewModel.thinkingEffort.collectAsState()
-    LaunchedEffect(profile?.id){ profile?.let{viewModel.selectApi(it.id)} }
+        LaunchedEffect(profile?.id){ profile?.let{viewModel.selectApi(it.id)} }
     Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.surfaceContainerLow){
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()){
             SettingsPageHeader("高级设置",onNavigateBack)
             if(profile==null) Text("此 API 配置已不存在",Modifier.padding(24.dp))
             else if(params==null) LinearProgressIndicator(Modifier.fillMaxWidth())
-            else Content(params!!,profile,category,errors,thinking,effort,viewModel)
+            else Content(params!!,profile,category?.takeIf { it in categories.indices } ?: 0,errors,viewModel)
         }
     }
 }
 
 @Composable
-private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int?,errors:Map<String,String>,thinking:Boolean,effort:com.afyzfur.afyzhub.domain.model.ThinkingEffort,vm:ModelParametersViewModel){
+private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,errors:Map<String,String>,vm:ModelParametersViewModel){
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=24.dp)){
         SettingsIntroCard(title="专属参数",body="参数仅作用于当前 API 配置；同组其他配置互不影响。",icon=Icons.Default.Tune,accent=SettingsIntroAccent.SECONDARY)
         Spacer(Modifier.height(4.dp))
@@ -73,14 +71,6 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int?,erro
                     errors["custom"]?.let{Text(it,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(top=8.dp))}
                 } }
             }
-            4 -> {
-                SectionHeading("思考配置","单独保存于当前 API 配置")
-                SettingsGroup {
-                    SettingsSwitchItem(Icons.Default.Tune,"启用思考","向支持的模型发送思考设置",thinking,vm::setThinkingEnabled)
-                    SettingsItemDivider()
-                    SettingsDropdownItem(Icons.Default.Tune,"思考强度",effort.label,com.afyzfur.afyzhub.domain.model.ThinkingEffort.entries,effort,{it.label},vm::setThinkingEffort)
-                }
-            }
             else -> {
                 val cat=when(category?:0){0->0;1->1;else->2}
                 GenerationParameter.entries.filter{it.category==cat}.forEach{spec->
@@ -88,11 +78,12 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int?,erro
                     var unit by remember(profile.id,spec.apiName,p.tokenUnit){ mutableStateOf(p.tokenUnit) }
                     var text by remember(profile.id,spec.apiName,active,unit){ mutableStateOf(if(isTokens) active?.let{unit.display(it)}.orEmpty() else active?.toString().orEmpty()) }
                     val number=if(isTokens) unit.parse(text) else text.toDoubleOrNull()
+                    val enableValue = number ?: if (text.isBlank()) spec.initial else null
                     SectionHeading(spec.title,spec.description)
                     SettingsGroup { Column(Modifier.padding(16.dp)){
                         Row(verticalAlignment=Alignment.CenterVertically){
                             Text(if(active==null) "关闭" else "已启用",style=MaterialTheme.typography.labelLarge,color=if(active==null)MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,modifier=Modifier.weight(1f))
-                            Switch(checked=active!=null,onCheckedChange={on->if(on){if(number!=null)vm.setParameter(spec.apiName,number)}else vm.setParameter(spec.apiName,null)},modifier=Modifier.testTag("advanced-switch-${spec.apiName}"))
+                            Switch(checked=active!=null,onCheckedChange={on->if(on){enableValue?.let { value -> if(isTokens) text=unit.display(value) else text=value.toString(); vm.setParameter(spec.apiName,value) }}else vm.setParameter(spec.apiName,null)},modifier=Modifier.testTag("advanced-switch-${spec.apiName}"))
                         }
                         if(isTokens){ Spacer(Modifier.height(8.dp)); SettingsDropdownItem(Icons.Default.Tune,"计数单位","1 K = 1,000 · 1 M = 1,000,000",TokenUnit.entries,unit,{it.name},{next->unit.parse(text)?.let{text=next.display(it)};unit=next;vm.setUnit(next)}) }
                         Spacer(Modifier.height(8.dp))
