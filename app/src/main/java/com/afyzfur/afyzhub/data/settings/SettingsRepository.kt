@@ -146,6 +146,20 @@ class SettingsRepository(
         }
     }
 
+    /** Atomic read/transform/write for prompt edits and optimization conflict checks. */
+    suspend fun updateProfiles(edit: (ApiProfileStore) -> ApiProfileStore) {
+        dataStore.edit { prefs ->
+            val current = readProfiles(prefs)
+            val next = edit(current)
+            if (next != current) {
+                val parameterKey = stringPreferencesKey("parameter_groups_v1")
+                if (prefs[parameterKey] == null) prefs[parameterKey] = profileJson.encodeToString(ParameterGroupStore.serializer(), readParameterGroups(prefs))
+                prefs[apiProfilesKey] = profileJson.encodeToString(ApiProfileStore.serializer(), next)
+                prefs[profilesMigratedKey] = true
+            }
+        }
+    }
+
     suspend fun currentProfiles(): ApiProfileStore = apiProfilesFlow.first()
 
     /**

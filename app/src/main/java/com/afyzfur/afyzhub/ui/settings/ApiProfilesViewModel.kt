@@ -6,6 +6,13 @@ import com.afyzfur.afyzhub.data.settings.SettingsRepository
 import com.afyzfur.afyzhub.domain.model.AiProvider
 import com.afyzfur.afyzhub.domain.model.ApiProfile
 import com.afyzfur.afyzhub.domain.model.ApiProfileStore
+import com.afyzfur.afyzhub.domain.model.PromptGroup
+import com.afyzfur.afyzhub.domain.usecase.OptimizePromptUseCase
+import com.afyzfur.afyzhub.domain.usecase.hasSamePromptText
+import com.afyzfur.afyzhub.data.settings.AppSettings
+import com.afyzfur.afyzhub.data.settings.profileParameterKey
+import com.afyzfur.afyzhub.data.remote.provider.ChatClientRegistry
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -24,7 +31,8 @@ import java.util.UUID
  * 全量写的开销可以忽略，换来的是不需要处理增量合并的并发问题。
  */
 class ApiProfilesViewModel(
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val clientRegistry: ChatClientRegistry? = null
 ) : ViewModel() {
 
     val credentialsUnavailable = settingsRepository.credentialsUnavailable
@@ -95,11 +103,44 @@ class ApiProfilesViewModel(
         viewModelScope.launch {
             promptMutex.lock()
             try {
-                val current = settingsRepository.currentProfiles()
-                settingsRepository.saveProfiles(current.copy(profiles = current.profiles.map { if (it.id == id) edit(it) else it }))
+                settingsRepository.updateProfiles { current ->
+                    current.copy(profiles = current.profiles.map { if (it.id == id) edit(it) else it })
+                }
             } finally { promptMutex.unlock() }
         }
     }
+    suspend fun optimizePrompt(profile: ApiProfile, source: PromptGroup, direction: String): PromptGroup {
+        val parameters = settingsRepository.parametersForProfile(profile.id)
+        val settings = AppSettings(
+            provider = profile.provider, profileLabel = profile.displayName,
+            apiKey = profile.apiKey, model = profile.effectiveModel,
+            baseUrl = profile.effectiveBaseUrl.trim().trimEnd('/') + "/",
+            parameterBindingKey = profileParameterKey(profile), generationParameters = parameters,
+            thinkingEnabled = parameters.thinkingEnabled, thinkingEffort = parameters.thinkingEffort
+        )
+        return OptimizePromptUseCase(checkNotNull(clientRegistry))(source, settings, direction)
+    }
+
+    /** Compare and replace inside one DataStore transaction; never resurrect deleted groups. */
+    suspend fun applyOptimization(profileId: String, source: PromptGroup, result: PromptGroup): Boolean = promptMutex.withLock {
+        var applied = false
+        settingsRepository.updateProfiles { store ->
+            applied = false
+            store.copy(profiles = store.profiles.map { profile ->
+                if (profile.id != profileId) profile else {
+                    val target = profile.availablePrompts.firstOrNull { it.id == source.id }
+                    if (target == null || !target.hasSamePromptText(source)) profile else {
+                        applied = true
+                        profile.copy(promptGroups = profile.availablePrompts.map {
+                            if (it.id != source.id) it else it.copy(role = result.role, opening = result.opening, chat = result.chat)
+                        })
+                    }
+                }
+            })
+        }
+        applied
+    }
+
     fun updateProfileLatest(id: String, transform: (ApiProfile) -> ApiProfile) {
         viewModelScope.launch {
             profileUpdateMutex.lock()

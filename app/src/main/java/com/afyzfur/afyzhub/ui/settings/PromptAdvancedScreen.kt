@@ -83,6 +83,9 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
                         SettingsItemDivider()
                         SettingsActionItem(icon = Icons.Default.FileOpen, title = if (importing) com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_20d49aca4989) else com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_eff24c79566c), subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_d5247a5f3dca), onClick = { if (!importing) launcher.launch(arrayOf("*/*")) })
                     }
+                    key(profileId, group.id) {
+                        PromptOptimizationSettings(profile, viewModel)
+                    }
                     PromptInjectionSettings(
                         group = group,
                         enabled = profile.promptsEnabled,

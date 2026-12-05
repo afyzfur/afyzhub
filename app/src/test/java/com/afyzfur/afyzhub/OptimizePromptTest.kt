@@ -1,0 +1,89 @@
+package com.afyzfur.afyzhub
+
+import com.afyzfur.afyzhub.data.remote.provider.*
+import com.afyzfur.afyzhub.data.settings.AppSettings
+import com.afyzfur.afyzhub.domain.model.*
+import com.afyzfur.afyzhub.domain.usecase.OptimizePromptUseCase
+import com.afyzfur.afyzhub.domain.usecase.hasSamePromptText
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import org.junit.Assert.*
+import org.junit.Test
+
+class OptimizePromptTest {
+    private val source = PromptGroup("g", "自定义", role = "原角色", opening = "你好", chat = "原规则",
+        injectionMode = PromptInjectionMode.CURRENT_MESSAGE, naturalStyle = false, importedCardJson = "card")
+    private val response = """{"role":"自然角色","opening":"今天聊什么？","chat":"自然规则"}"""
+    private class FakeClient : ChatClient {
+        var answer = ""
+        var turns = emptyList<ChatTurn>()
+        var settings: AppSettings? = null
+        var failure: Exception? = null
+        var wait = false
+        override suspend fun complete(turns: List<ChatTurn>, settings: AppSettings): CompletionResult {
+            this.turns = turns; this.settings = settings
+            failure?.let { throw it }
+            if (wait) awaitCancellation()
+            return CompletionResult(answer)
+        }
+        override fun stream(turns: List<ChatTurn>, settings: AppSettings): Flow<StreamEvent> = emptyFlow()
+        override suspend fun listModels(settings: AppSettings) = emptyList<String>()
+    }
+    private fun useCase(client: FakeClient) = OptimizePromptUseCase(ChatClientRegistry(mapOf(AiProvider.DEFAULT to client)))
+
+    @Test fun parsesTextAndPreservesIdentityAndInjectionSettings() {
+        val result = OptimizePromptUseCase.parseOptimizedPrompt("```json\n$response\n```", source)
+        assertEquals(source.copy(role = "自然角色", opening = "今天聊什么？", chat = "自然规则"), result)
+        assertEquals("原角色", source.role)
+    }
+    @Test fun blankFieldsStayBlankEvenWhenModelInventsContent() {
+        val result = OptimizePromptUseCase.parseOptimizedPrompt(response, source.copy(opening = "", chat = ""))
+        assertEquals("", result.opening); assertEquals("", result.chat)
+    }
+    @Test fun malformedMissingEmptyAndOversizeResultsAreRejected() {
+        listOf("", "不是 JSON", "{}", """{"role":"","opening":"hi","chat":"rule"}""", "x".repeat(48001)).forEach {
+            assertThrows(IllegalArgumentException::class.java) { OptimizePromptUseCase.parseOptimizedPrompt(it, source) }
+        }
+    }
+    @Test fun requestUsesSelectedModelAndNoChatContextOrSearch() = runBlocking {
+        val client = FakeClient().apply { answer = response }
+        val settings = AppSettings(apiKey = "test", model = "selected-model", baseUrl = "https://example.test/",
+            systemPrompt = "unrelated", openingPrompt = "unrelated opening", webSearchEnabled = true, geminiSearchEnabled = true)
+        val result = useCase(client)(source, settings, "保留个性")
+        assertEquals("自然角色", result.role)
+        assertEquals(2, client.turns.size)
+        assertTrue(client.turns.last().content.contains("保留个性"))
+        assertFalse(client.turns.joinToString().contains("unrelated"))
+        assertEquals("selected-model", client.settings!!.model)
+        assertFalse(client.settings!!.webSearchEnabled); assertFalse(client.settings!!.geminiSearchEnabled)
+        assertEquals("", client.settings!!.systemPrompt)
+    }
+    @Test fun rejectsMissingKeyBlankPromptAndOversizeInputBeforeNetwork() = runBlocking {
+        val client = FakeClient()
+        suspend fun rejected(group: PromptGroup, settings: AppSettings, direction: String = "") {
+            try { useCase(client)(group, settings, direction); fail("must reject invalid input") }
+            catch (_: IllegalArgumentException) { }
+        }
+        rejected(source, AppSettings())
+        rejected(PromptGroup("g", "empty"), AppSettings(apiKey = "test"))
+        rejected(source.copy(role = "x".repeat(24001)), AppSettings(apiKey = "test"))
+        rejected(source, AppSettings(apiKey = "test"), "x".repeat(1001))
+        assertTrue(client.turns.isEmpty())
+    }
+    @Test fun cancellationAndNetworkFailureNeverProduceAnOptimizedValue() = runBlocking {
+        val client = FakeClient().apply { wait = true }
+        var produced = false
+        val task = launch { useCase(client)(source, AppSettings(apiKey = "test"), ""); produced = true }
+        yield(); task.cancelAndJoin(); assertFalse(produced)
+        client.wait = false; client.failure = java.io.IOException("offline")
+        try { useCase(client)(source, AppSettings(apiKey = "test"), ""); fail("must propagate") }
+        catch (_: java.io.IOException) { }
+        assertEquals("原角色", source.role)
+    }
+    @Test fun conflictComparisonIgnoresNonTextSettingsButNotTextOrIdentity() {
+        assertTrue(source.hasSamePromptText(source.copy(name = "renamed", injectionMode = PromptInjectionMode.SYSTEM)))
+        assertFalse(source.hasSamePromptText(source.copy(role = "new")))
+        assertFalse(source.hasSamePromptText(source.copy(id = "another")))
+    }
+}
