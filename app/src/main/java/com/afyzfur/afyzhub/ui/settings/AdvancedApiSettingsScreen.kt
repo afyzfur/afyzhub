@@ -30,7 +30,7 @@ fun AdvancedApiSettingsScreen(profileId:String,onNavigateBack:()->Unit,viewModel
     val category by viewModel.category.collectAsState()
     val params by viewModel.parameters.collectAsState()
     val errors by viewModel.errors.collectAsState()
-        LaunchedEffect(profile?.id){ profile?.let{viewModel.selectApi(it.id)} }
+    LaunchedEffect(profile?.id){ profile?.let{viewModel.selectApi(it.id)} }
     Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.surfaceContainerLow){
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()){
             SettingsPageHeader("高级设置",onNavigateBack)
