@@ -135,6 +135,21 @@ class ChatRepositoryImplTest {
         com.afyzfur.afyzhub.data.remote.provider.WebSearchService(NoopTransport)
     )
 
+    @Test fun exposedReasoningSurvivesPersistenceForNewMessagesInEveryDeliveryMode() = runTest {
+        for (streaming in listOf(false, true)) for (search in listOf(false, true)) {
+            val client = RecordingClient(reply = "<think>visible reasoning</think>answer",
+                chunks = listOf("<think>", "visible reasoning", "</think>", "answer"))
+            val repo = repository(client, AppSettings(apiKey = "test", streamEnabled = streaming, webSearchEnabled = search))
+            val id = newConversation()
+            val result = repo.sendMessage(id, "new message").getOrThrow()
+            val saved = repo.getMessagesByConversationId(id).first().last { !it.isFromUser }
+            assertEquals("<think>visible reasoning</think>answer", saved.content)
+            assertEquals(result.content, saved.content)
+            assertEquals("visible reasoning", com.afyzfur.afyzhub.domain.model.parseThinking(saved.content).reasoning)
+            assertTrue(com.afyzfur.afyzhub.domain.model.parseContentBlocks(saved.content).any { it is com.afyzfur.afyzhub.domain.model.ContentBlock.Think })
+        }
+    }
+
     @Test
     fun `请求携带完整历史上下文`() = runTest {
         val client = RecordingClient()

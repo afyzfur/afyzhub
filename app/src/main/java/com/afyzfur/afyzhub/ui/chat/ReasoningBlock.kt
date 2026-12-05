@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 import com.afyzfur.afyzhub.data.settings.BubbleStyle
@@ -69,7 +70,7 @@ fun ReasoningBlock(
         } else {
             AppShapeTokens.SettingsGroup
         },
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth().testTag("message-reasoning")
     ) {
         Column {
             Row(
@@ -79,6 +80,7 @@ fun ReasoningBlock(
                     // clip 必须在 clickable 之前：否则涟漪按矩形绘制，
                     // 会溢出容器的上方圆角
                     .clip(AppShapeTokens.SettingsGroup)
+                    .testTag("reasoning-toggle")
                     .clickable { manualExpanded = !expanded }
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {

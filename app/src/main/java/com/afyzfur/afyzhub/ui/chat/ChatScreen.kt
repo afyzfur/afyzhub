@@ -94,6 +94,9 @@ fun ChatScreen(
     hostViewModel: ChatHostViewModel = koinViewModel(),
     viewModel: ChatViewModel = koinViewModel()
 ) {
+    var floatingPress by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalFloatingPress provides floatingPress) {
+
     val conversations by hostViewModel.conversations.collectAsState()
     val currentConversationId by hostViewModel.currentConversationId.collectAsState()
     val groups by hostViewModel.groups.collectAsState()
@@ -280,6 +283,7 @@ fun ChatScreen(
                 val slop = viewConfiguration.touchSlop
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    floatingPress = down.position + rootScreenOrigin.value
                     val openAtDown = drawerOpenState.value
                     if (!drawerTargetState.value && !openAtDown) {
                         drawerAnimation?.cancel()
@@ -544,6 +548,7 @@ onSettingsClick = { animateDrawer(false) { onNavigateToSettings() } },
             }
         )
     }
+    }
 }
 
 
@@ -564,15 +569,7 @@ private fun ModelPickerSheet(
     val store by viewModel.store.collectAsState()
     val activeId = store.active?.id
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    LaunchedEffect(Unit) {
-        // 键盘仍在显示时也强制打开到完整展开状态，避免只露出顶部一小段
-        sheetState.expand()
-    }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
-    ) {
+    FloatingPanel(onDismiss = onDismiss, bottom = true, wide = true, tag = "model-picker-popup") {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier

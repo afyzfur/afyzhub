@@ -1,5 +1,6 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Column
@@ -52,18 +53,14 @@ fun ThinkingEffortSheet(
 ) {
     var showEffortInfo by remember { mutableStateOf(false) }
     val sheetShape = thinkingEffortSheetShape
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        shape = sheetShape,
-        // Clip via Surface.shape, after the sheet translation, not around the outer layout.
-        modifier = Modifier.testTag("thinking-sheet"),
-        tonalElevation = 0.dp,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ) {
+    FloatingPanel(onDismiss = onDismiss, bottom = true, wide = true, tag = "thinking-sheet") {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("close-thinking-panel")) { Text("关闭") }
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
+                .verticalScroll(androidx.compose.foundation.rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 4.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

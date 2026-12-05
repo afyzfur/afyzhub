@@ -1,5 +1,6 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,16 +55,11 @@ fun MessageActionSheet(
     /** 仅用户消息：删除这条及其之后的全部消息 */
     onRollback: () -> Unit = {}
 ) {
-    val sheetState = rememberModalBottomSheetState()
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
-    ) {
+    FloatingPanel(onDismiss = onDismiss, tag = "message-action-popup") {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
+                .verticalScroll(androidx.compose.foundation.rememberScrollState())
                 .padding(bottom = 8.dp)
         ) {
             ActionRow(
@@ -125,7 +121,7 @@ private fun ActionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 14.dp)
+            .padding(horizontal = 20.dp, vertical = 11.dp)
     ) {
         Icon(
             imageVector = icon,

@@ -16,7 +16,7 @@ package com.afyzfur.afyzhub.data.remote.provider
 class ThinkingStreamWrapper {
 
     private var inThinking = false
-    private var closed = false
+    // Each reasoning segment is closed independently.
 
     /**
      * 处理一块思考内容，返回应当发给上层的文本。
@@ -24,7 +24,7 @@ class ThinkingStreamWrapper {
      * 第一次调用会带上开标签。
      */
     fun onThinking(delta: String): String {
-        if (delta.isEmpty() || closed) return ""
+        if (delta.isEmpty()) return ""
         return if (inThinking) {
             delta
         } else {
@@ -42,8 +42,8 @@ class ThinkingStreamWrapper {
      */
     fun onText(delta: String): String {
         if (delta.isEmpty()) return ""
-        return if (inThinking && !closed) {
-            closed = true
+        return if (inThinking) {
+            inThinking = false
             "$CLOSE$delta"
         } else {
             delta
@@ -57,8 +57,8 @@ class ThinkingStreamWrapper {
      * token 上限截断时就是这样。此时留下的半个标签会原样
      * 显示在气泡里，所以要在这里补上。
      */
-    fun finish(): String = if (inThinking && !closed) {
-        closed = true
+    fun finish(): String = if (inThinking) {
+        inThinking = false
         CLOSE
     } else {
         ""

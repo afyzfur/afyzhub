@@ -77,15 +77,15 @@ fun parseThinking(content: String): ThinkingContent {
  * 与 TitleCleanup 的 STRAY_TAG 保持同一组命名：一边能解析、另一边
  * 才清得掉，两处不一致会让标题重新出现残留字符。
  */
-private const val TAG_NAMES = "think|thinking|reasoning"
+private const val TAG_NAMES = "think|thinking|reasoning|analysis"
 
 /** DOT_MATCHES_ALL 使 . 能跨行匹配，思考内容通常是多行 */
 private val CLOSED_THINK = Regex(
-    "<($TAG_NAMES)>(.*?)</\\1>",
+    "<($TAG_NAMES)(?:\\s+[^>]*)?>(.*?)</\\1\\s*>",
     setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
 )
 private val OPEN_THINK = Regex(
-    "<(?:$TAG_NAMES)>(.*)",
+    "<(?:$TAG_NAMES)(?:\\s+[^>]*)?>(.*)",
     setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
 )
 
@@ -283,7 +283,7 @@ fun parseContentBlocks(content: String): List<ContentBlock> {
             val firstInside = inside.minByOrNull { it.start }
             if (firstInside != null) {
                 adjusted.add(Marker(mk.start, firstInside.start, ContentBlock.Think(
-                    content.substring(mk.start + 7, firstInside.start).trim(), true)))
+                    content.substring((content.indexOf('>', mk.start) + 1).coerceAtMost(firstInside.start), firstInside.start).trim(), true)))
                 val lastInside = inside.maxByOrNull { it.end }
                 if (lastInside != null && lastInside.end < mk.end) {
                     adjusted.add(Marker(lastInside.end, mk.end, ContentBlock.Think(

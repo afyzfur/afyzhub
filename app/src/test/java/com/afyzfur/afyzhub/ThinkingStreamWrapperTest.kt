@@ -56,7 +56,7 @@ class ThinkingStreamWrapperTest {
         // 闭标签只补一次，后续思考并入正文而非再开一段
         val out = run(true to "想", false to "答", true to "又想", false to "续")
         val parsed = parseThinking(out)
-        assertEquals("想", parsed.reasoning)
+        assertEquals("想\n\n又想", parsed.reasoning)
         assertTrue(parsed.answer.startsWith("答"))
     }
 

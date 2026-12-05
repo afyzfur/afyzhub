@@ -227,10 +227,7 @@ class ThinkingEffortSelectorTest {
             assertEquals(trackColor.blue, pixel.blue, 0.03f)
             compose.onNodeWithTag("effort-max").assertIsDisplayed().performClick()
             compose.runOnIdle { assertEquals(ThinkingEffort.MAX, saved.last()) }
-            // Swipe the real modal down so the next iteration exercises its entry animation again.
-            compose.onNodeWithTag("thinking-sheet").performTouchInput {
-                swipe(Offset(width / 2f, height * 0.04f), Offset(width / 2f, height * 0.96f), 200)
-            }
+            compose.onNodeWithTag("close-thinking-panel").performClick()
             compose.waitForIdle()
             compose.onNodeWithTag("thinking-sheet").assertDoesNotExist()
         }

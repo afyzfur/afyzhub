@@ -113,4 +113,11 @@ class ThinkingContentTest {
         val result = parseThinking(raw)
         assertTrue(result.thinking)
     }
+
+    @Test fun analysisAndAttributedThinkingAreRenderedAsReasoningNotBody() {
+        val raw = "<analysis>public summary</analysis><thinking kind=\"summary\">more</thinking>answer"
+        val parts = com.afyzfur.afyzhub.domain.model.parseContentBlocks(raw)
+        org.junit.Assert.assertEquals(2, parts.filterIsInstance<com.afyzfur.afyzhub.domain.model.ContentBlock.Think>().size)
+        org.junit.Assert.assertEquals("answer", com.afyzfur.afyzhub.domain.model.joinAnswerBlocks(parts))
+    }
 }

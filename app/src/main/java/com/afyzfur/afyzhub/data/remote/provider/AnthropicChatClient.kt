@@ -69,6 +69,11 @@ class AnthropicChatClient(
             usage = mergeTokenUsage(usage, parseTokenUsage(payload, json, anthropic = true))
             val event = parseEvent(payload) ?: return@collect
             when (event.type) {
+                "content_block_start" -> {
+                    val block = event.contentBlock
+                    block?.thinking?.takeIf { it.isNotBlank() }?.let { emit(StreamEvent.TextDelta(wrapper.onThinking(it))) }
+                    block?.text?.takeIf { it.isNotBlank() }?.let { emit(StreamEvent.TextDelta(wrapper.onText(it))) }
+                }
                 "content_block_delta" -> {
                     // thinking 模型的 delta 分两种：thinking_delta 把思考放在
                     // thinking 字段，text_delta 把正文放在 text 字段。此前只取
@@ -273,6 +278,7 @@ class AnthropicChatClient(
     private data class AnthropicEvent(
         val type: String = "",
         val delta: Delta? = null,
+        @SerialName("content_block") val contentBlock: ContentBlock? = null,
         val message: EventMessage? = null,
         val usage: AnthropicUsage? = null,
 

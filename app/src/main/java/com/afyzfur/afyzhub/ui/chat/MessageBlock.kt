@@ -283,6 +283,9 @@ private fun MessageBody(
     // 思考/搜索块按出现顺序独立成栏, 与正式回答是并列关系。
     // 两次思考+一次搜索 = 三个条, 段落先后与模型实际行为一致
     if (!fromUser && renderSegments) {
+        if (contentBlocks.none { it is ContentBlock.Think } && !message.isSending && message.content.isNotBlank()) {
+            ReasoningAvailability(modifier = Modifier.padding(bottom = 6.dp))
+        }
         contentBlocks.forEachIndexed { index, block ->
             if (index > 0) Spacer(Modifier.size(8.dp))
             when (block) {

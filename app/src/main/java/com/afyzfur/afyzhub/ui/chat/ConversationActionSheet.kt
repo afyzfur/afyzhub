@@ -73,18 +73,13 @@ fun ConversationActionSheet(
 ) {
     var dialog by remember { mutableStateOf<ActionDialog?>(null) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        // 跳过半展开档位：默认起始高度只有屏幕一半，六项操作装不下，
-        // 最后的删除会被切掉、必须手动上滑才看得到
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ) {
+    if (dialog == null) FloatingPanel(onDismiss = onDismiss, tag = "conversation-action-popup") {
         Column(
             modifier = Modifier
                 // 内容仍可能超出可用高度（小屏、大字体），留一条滚动通道
                 .verticalScroll(rememberScrollState())
                 // 导航栏区域的额外留白，否则最后一项会贴在手势条上
-                .navigationBarsPadding()
+                
                 .padding(bottom = 16.dp)
         ) {
             // 标题行显示会话名，确认操作对象——长按容易按错行
@@ -258,7 +253,7 @@ private fun ActionRow(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp)
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
         ) {
             Icon(
                 imageVector = icon,
