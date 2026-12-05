@@ -227,7 +227,7 @@ class ThinkingEffortSelectorTest {
             assertEquals(trackColor.blue, pixel.blue, 0.03f)
             compose.onNodeWithTag("effort-max").assertIsDisplayed().performClick()
             compose.runOnIdle { assertEquals(ThinkingEffort.MAX, saved.last()) }
-            compose.onNodeWithTag("close-thinking-panel").performClick()
+            androidx.test.espresso.Espresso.pressBack()
             compose.waitForIdle()
             compose.onNodeWithTag("thinking-sheet").assertDoesNotExist()
         }

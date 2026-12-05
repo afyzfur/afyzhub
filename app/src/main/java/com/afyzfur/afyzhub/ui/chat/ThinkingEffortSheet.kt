@@ -53,14 +53,11 @@ fun ThinkingEffortSheet(
 ) {
     var showEffortInfo by remember { mutableStateOf(false) }
     FloatingPanel(onDismiss = onDismiss, bottom = true, wide = true, tag = "thinking-sheet") {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
-            TextButton(onClick = LocalDismissFloatingPanel.current, modifier = Modifier.testTag("close-thinking-panel")) { Text("关闭") }
-        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 4.dp)
+                .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Icon(IconThinking, contentDescription = null, modifier = Modifier.size(24.dp))
@@ -90,11 +87,13 @@ fun ThinkingEffortSheet(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(stringResource(R.string.thinking_guidance), style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(R.string.thinking_guidance_hint), modifier = Modifier.padding(top = 4.dp),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = thinkingGuidanceEnabled, onCheckedChange = onGuidanceEnabledChange)
             }
+            Text("用提示词引导非原生思考模型",
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("thinking-guidance-summary"),
+                maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("思考开关按当前 API 配置保存。只有模型或中转实际返回可见思考时才显示思考块；部分模型仅内部推理，不公开过程。",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))

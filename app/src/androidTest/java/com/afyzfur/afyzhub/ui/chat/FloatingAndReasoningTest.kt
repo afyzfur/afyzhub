@@ -153,13 +153,43 @@ class FloatingAndReasoningTest {
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         compose.onNodeWithText("测试关闭").performClick()
-        compose.mainClock.advanceTimeBy(32)
+        compose.mainClock.advanceTimeBy(48)
         compose.onNodeWithTag("animated-panel").assertExists()
         assertEquals(0, dismisses)
-        compose.mainClock.advanceTimeBy(200)
+        val fading = compose.onNodeWithTag("animated-panel").fetchSemanticsNode().config[PanelOpacity]
+        assertTrue("Exit must render an intermediate opacity, not jump", fading > 0f && fading < 1f)
+        compose.mainClock.advanceTimeBy(240)
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         compose.onNodeWithTag("animated-panel").assertDoesNotExist()
         assertEquals(1, dismisses)
+    }
+
+    @Test fun inputPopoversRenderIntermediateOpacityBeforeFullyVisible() {
+        var shown by mutableStateOf(false)
+        compose.setContent { MaterialTheme {
+            Box(Modifier.fillMaxSize())
+            if (shown) ThinkingEffortSheet(true, ThinkingEffort.HIGH, false, {}, {}, {}, {})
+        } }
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { shown = true }
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(64)
+        val mid = compose.onNodeWithTag("thinking-sheet").fetchSemanticsNode().config[PanelOpacity]
+        assertTrue("Enter must fade within the popup window", mid > 0f && mid < 1f)
+        compose.mainClock.advanceTimeBy(240)
+        assertEquals(1f, compose.onNodeWithTag("thinking-sheet").fetchSemanticsNode().config[PanelOpacity], 0.001f)
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithTag("close-thinking-panel").assertDoesNotExist()
+        compose.onNodeWithTag("thinking-guidance-summary").assertTextEquals("用提示词引导非原生思考模型")
+    }
+
+    @Test fun compactPanelHasSymmetricSafeMarginsOnNarrowWindow() {
+        val position = FloatingPanelPosition(Offset(350f, 450f), 24, 12, false, 24)
+            .calculatePosition(IntRect.Zero, IntSize(360, 800), LayoutDirection.Ltr, IntSize(268, 420))
+        assertTrue(position.x >= 24)
+        assertTrue(position.x + 268 <= 336)
+        assertTrue(position.y + 420 <= 752)
     }
 }

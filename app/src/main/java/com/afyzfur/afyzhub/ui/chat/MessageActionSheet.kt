@@ -125,7 +125,7 @@ private fun ActionRow(
             .testTag("message-action-" + text)
             .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp)
+            .padding(horizontal = 18.dp, vertical = 12.dp)
     ) {
         Icon(
             imageVector = icon,

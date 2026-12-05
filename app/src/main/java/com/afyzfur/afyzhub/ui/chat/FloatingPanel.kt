@@ -1,24 +1,27 @@
 package com.afyzfur.afyzhub.ui.chat
 
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 
-/** Window-local press coordinates. Updated by the host's non-consuming Initial-pass observer. */
 val LocalFloatingPress = staticCompositionLocalOf { Offset.Unspecified }
 val LocalDismissFloatingPanel = staticCompositionLocalOf<() -> Unit> { {} }
+internal val PanelOpacity = SemanticsPropertyKey<Float>("PanelOpacity")
 
 internal class FloatingPanelPosition(private val touch: Offset, private val margin: Int, private val gap: Int,
     private val bottom: Boolean, private val bottomInset: Int = 0) : PopupPositionProvider {
@@ -35,40 +38,56 @@ internal class FloatingPanelPosition(private val touch: Offset, private val marg
     }
 }
 
-/** A detached rounded panel: the underlying page stays visible around all four edges. */
+/** Start the fade in the popup's own composition, after its window is placed.
+ * A frame-based short fade also remains visible when system animator scale is zero.
+ */
 @Composable
 fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean = false,
     tag: String = "floating-panel", contentPadding: Dp = 8.dp, content: @Composable ColumnScope.() -> Unit) {
-    var visible by remember { mutableStateOf(false) }
-    var closing by remember { mutableStateOf(false) }
-    val latestDismiss by rememberUpdatedState(onDismiss)
-    LaunchedEffect(Unit) { visible = true }
-    val alpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(if (closing) 120 else 150), label = "floating-panel-alpha",
-        finishedListener = { if (closing && it == 0f) latestDismiss() }
-    )
-    val dismiss: () -> Unit = {
-        if (!closing) { closing = true; visible = false }
-    }
-    val currentTouch = LocalFloatingPress.current
-    val touch = remember { currentTouch }
+    val touch = LocalFloatingPress.current.let { current -> remember { current } }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val config = androidx.compose.ui.platform.LocalConfiguration.current
-    val margin = with(density) { 16.dp.roundToPx() }
-    val gap = with(density) { 10.dp.roundToPx() }
+    val margin = with(density) { 24.dp.roundToPx() }
+    val gap = with(density) { 12.dp.roundToPx() }
     val safeBottom = WindowInsets.navigationBars.getBottom(density)
-    val provider = remember(touch, margin, gap, bottom, safeBottom) { FloatingPanelPosition(touch, margin, gap, bottom, if (bottom) safeBottom else 0) }
+    val provider = remember(touch, margin, gap, bottom, safeBottom) {
+        FloatingPanelPosition(touch, margin, gap, bottom, safeBottom)
+    }
+    var closing by remember { mutableStateOf(false) }
+    val dismiss: () -> Unit = { closing = true }
+    val latestDismiss by rememberUpdatedState(onDismiss)
     Popup(popupPositionProvider = provider, onDismissRequest = dismiss,
         properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)) {
-        Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f),
-            shadowElevation = 10.dp,
-            modifier = Modifier.width(if (wide) (config.screenWidthDp.dp - 32.dp).coerceAtMost(440.dp) else 280.dp)
-                .heightIn(max = (config.screenHeightDp.dp - 128.dp).coerceAtLeast(180.dp))
-                .testTag(tag).graphicsLayer { this.alpha = alpha }) {
-            CompositionLocalProvider(LocalDismissFloatingPanel provides dismiss) {
-                Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
+        var placed by remember { mutableStateOf(false) }
+        var opacity by remember { mutableFloatStateOf(0f) }
+        LaunchedEffect(placed, closing) {
+            if (!placed) return@LaunchedEffect
+            val from = opacity
+            val target = if (closing) 0f else 1f
+            // Leave one placed, transparent frame before the first visible change.
+            val started = withFrameNanos { it }
+            val duration = (if (closing) 140L else 180L) * 1_000_000L
+            do {
+                val fraction = withFrameNanos { ((it - started).toFloat() / duration).coerceIn(0f, 1f) }
+                val eased = fraction * fraction * (3f - 2f * fraction)
+                opacity = from + (target - from) * eased
+            } while (fraction < 1f)
+            if (closing) latestDismiss()
+        }
+        Box(Modifier
+            .width(if (wide) (config.screenWidthDp.dp - 48.dp).coerceAtMost(440.dp) else 268.dp.coerceAtMost(config.screenWidthDp.dp - 48.dp))
+            .heightIn(max = (config.screenHeightDp.dp - 128.dp).coerceAtLeast(180.dp))
+            .onGloballyPositioned { placed = true }
+            .testTag(tag)
+            .semantics { this[PanelOpacity] = opacity }
+            .graphicsLayer { alpha = opacity }) {
+            Surface(shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                shadowElevation = 8.dp) {
+                CompositionLocalProvider(LocalDismissFloatingPanel provides dismiss) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
+                }
             }
         }
     }

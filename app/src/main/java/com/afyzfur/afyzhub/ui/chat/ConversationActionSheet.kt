@@ -87,7 +87,7 @@ fun ConversationActionSheet(
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).horizontalScroll(rememberScrollState())
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp).horizontalScroll(rememberScrollState())
             )
             if (conversation.group.isNotEmpty()) {
                 Text(
@@ -254,7 +254,7 @@ private fun ActionRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .padding(horizontal = 18.dp, vertical = 12.dp)
         ) {
             Icon(
                 imageVector = icon,
