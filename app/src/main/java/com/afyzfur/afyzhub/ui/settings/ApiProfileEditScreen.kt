@@ -15,6 +15,11 @@ import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.LaunchedEffect
@@ -232,7 +237,7 @@ fun ApiProfileEditScreen(
                     )
                     SettingsItemDivider()
                     SettingsNavItem(
-                        icon = Icons.Default.PlayArrow,
+                        icon = Icons.Default.Forum,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_dd07e641ca66),
                         subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_f7228a388abd),
                         onClick = onNavigateToAdvancedPrompt
@@ -250,7 +255,7 @@ fun ApiProfileEditScreen(
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_3f09fccffabd))
                 SettingsGroup {
                     SettingsActionItem(
-                        icon = Icons.Default.PlayArrow,
+                        icon = Icons.Default.NetworkCheck,
                         title = if (testing) com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.profile_test_running, testSeconds) else com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_27fc3c44360f),
                         subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_6e995a7133c9),
                         onClick = { modelsViewModel.testConnection(profile) }
@@ -268,7 +273,7 @@ fun ApiProfileEditScreen(
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_98fd0cbd9c31))
                 SettingsGroup {
                     SettingsNavItem(
-                        icon = Icons.Default.PlayArrow,
+                        icon = Icons.Default.SmartToy,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_183414408d44),
                         subtitle = profile.effectiveModel,
                         onClick = onNavigateToModels
@@ -287,9 +292,9 @@ fun ApiProfileEditScreen(
                 }
                 SettingsCategoryTitle("思考配置")
                 SettingsGroup {
-                    SettingsSwitchItem(Icons.Default.Tune, "启用思考", "未指定强度时使用模型默认值", thinkingEnabled, parametersViewModel::setThinkingEnabled)
+                    SettingsSwitchItem(Icons.Default.Psychology, "启用思考", "未指定强度时使用模型默认值", thinkingEnabled, parametersViewModel::setThinkingEnabled)
                     SettingsItemDivider()
-                    SettingsDropdownItem(Icons.Default.Tune, "思考强度", thinkingEffort.label, com.afyzfur.afyzhub.domain.model.ThinkingEffort.entries, thinkingEffort, { it.label }, parametersViewModel::setThinkingEffort)
+                    SettingsDropdownItem(Icons.Default.Speed, "思考强度", thinkingEffort.label, com.afyzfur.afyzhub.domain.model.ThinkingEffort.entries, thinkingEffort, { it.label }, parametersViewModel::setThinkingEffort)
                 }
                 SettingsCategoryTitle("生成与自定义参数")
                 SettingsGroup { SettingsNavItem(Icons.Default.Tune,"生成与自定义参数","采样、长度与自定义请求配置（仅当前 API 配置）",onClick=onNavigateToAdvancedSettings) }
