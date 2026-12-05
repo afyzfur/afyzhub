@@ -131,7 +131,7 @@ fun BrowserSettingsScreen(
                 SettingsGroup {
                     SettingsSwitchItem(
                         icon = Icons.Default.ManageSearch,
-                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzfur.afyzhub.chat.R.string.ui_8afa289e32a2),
+                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_8afa289e32a2),
                         subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_c679c1387b44),
                         checked = aiWebSearch,
                         onCheckedChange = viewModel::setAiWebSearch
@@ -139,7 +139,7 @@ fun BrowserSettingsScreen(
                     SettingsItemDivider()
                     SettingsDropdownItem(
                         icon = Icons.Default.TravelExplore,
-                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzfur.afyzhub.chat.R.string.ui_e58371cb291e),
+                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_e58371cb291e),
                         subtitle = engine.label,
                         options = SearchEngine.entries,
                         selected = engine,
