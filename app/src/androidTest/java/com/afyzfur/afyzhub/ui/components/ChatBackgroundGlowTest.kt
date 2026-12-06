@@ -12,16 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.assertDoesNotExist
-import androidx.compose.ui.test.assertExists
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.*
 import com.afyzfur.afyzhub.data.settings.ChatAppearance
 import com.afyzfur.afyzhub.data.settings.ChatBackgroundEffect
 import com.afyzfur.afyzhub.data.settings.ChatBackgroundMode
@@ -41,10 +38,10 @@ class ChatBackgroundGlowTest {
                 }
             }
         }
-        compose.onNodeWithTag("glow-veil").assertDoesNotExist()
+        compose.onAllNodesWithTag("glow-veil").assertCountEquals(0)
         compose.runOnIdle { effect = ChatBackgroundEffect.GLOW }
         compose.waitForIdle()
-        compose.onNodeWithTag("glow-veil").assertExists().assertIsDisplayed()
+        compose.onNodeWithTag("glow-veil").assertIsDisplayed()
         val pixels = compose.onNodeWithTag("glow-veil").captureToImage().toPixelMap()
         var colored = 0
         for (y in 0 until pixels.height step 5) for (x in 0 until pixels.width step 5) {
@@ -54,7 +51,7 @@ class ChatBackgroundGlowTest {
         assertTrue("Glow veil should paint colored pixels", colored > 5)
         compose.runOnIdle { effect = ChatBackgroundEffect.DEFAULT }
         compose.waitForIdle()
-        compose.onNodeWithTag("glow-veil").assertDoesNotExist()
+        compose.onAllNodesWithTag("glow-veil").assertCountEquals(0)
     }
 
     @Test fun lightFieldMovesOverTimeAndLegacyEffectFlagsRemainCompatible() {
