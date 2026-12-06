@@ -351,13 +351,13 @@ fun AppearanceSectionSettingsScreen(
                         if (appearance.backgroundEffect.usesDim) {
                             SettingsItemDivider()
                             AppearancePercentSlider(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_4e83125c4a66),
-                                appearance.backgroundDim, com.afyzfur.afyzhub.util.AppText.get(com.afyzfur.afyzhub.R.string.ui_ab34a29e9ea6),
+                                appearance.backgroundDim, com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ab34a29e9ea6),
                                 viewModel::setBackgroundDim, onPreview = { dimOverride = it })
                         }
                         if (appearance.backgroundEffect.usesBlur) {
                             SettingsItemDivider()
-                            AppearancePercentSlider(com.afyzfur.afyzhub.util.AppText.get(com.afyzfur.afyzhub.R.string.ui_47d168d38775),
-                                appearance.backgroundBlur, com.afyzfur.afyzhub.util.AppText.get(com.afyzfur.afyzhub.R.string.ui_ea744bc3ff90),
+                            AppearancePercentSlider(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_47d168d38775),
+                                appearance.backgroundBlur, com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ea744bc3ff90),
                                 viewModel::setBackgroundBlur, onPreview = { blurOverride = it })
                         }
                     }
