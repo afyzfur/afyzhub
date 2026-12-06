@@ -20,25 +20,25 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.afyzfur.afyzhub.data.settings.ChatAppearance
+import com.afyzfur.afyzhub.data.settings.ChatBackgroundEffect
 import com.afyzfur.afyzhub.data.settings.MessageDisplayOptions
 import com.afyzfur.afyzhub.domain.model.Message
 import com.afyzfur.afyzhub.ui.chat.ChatInputBar
 import com.afyzfur.afyzhub.ui.chat.MessageBlock
 import com.afyzfur.afyzhub.ui.components.ChatBackgroundLayer
-import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 import com.afyzfur.afyzhub.util.Constants
 import com.afyzhub.chat.R
 
@@ -56,6 +56,7 @@ internal fun AppearanceLivePreview(section: AppearanceSection, appearance: ChatA
             when (section) {
                 AppearanceSection.AVATARS -> AvatarPreview(appearance, fallback)
                 AppearanceSection.INPUT -> InputPreview(appearance, fallback)
+                AppearanceSection.BACKGROUND -> BackgroundGlowPreview(appearance)
                 else -> Unit
             }
             Text(stringResource(R.string.appearance_preview_live_hint), style = MaterialTheme.typography.bodySmall,
@@ -72,6 +73,26 @@ private fun PreviewCanvas(appearance: ChatAppearance, fallback: Brush, content: 
         content()
     }
 }
+
+@Composable
+private fun BackgroundGlowPreview(appearance: ChatAppearance) {
+    val fallback = Brush.linearGradient(listOf(
+        Color(0xFF17213A), Color(0xFF303050), Color(0xFFB65B47), Color(0xFF13121D)
+    ))
+    Box(Modifier.fillMaxWidth().height(190.dp).padding(horizontal = 12.dp).clip(AppShapeTokens.SettingsGroup).testTag("background-glow-preview")) {
+        Box(Modifier.fillMaxSize().background(fallback))
+        ChatBackgroundLayer(appearance.copy(
+            backgroundMode = com.afyzfur.afyzhub.data.settings.ChatBackgroundMode.NONE,
+            backgroundPath = null,
+            backgroundEffect = ChatBackgroundEffect.GLOW
+        ), Modifier.fillMaxSize())
+        Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
+            Text(stringResource(R.string.glow_preview_title), style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text(stringResource(R.string.glow_preview_subtitle), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.82f))
+        }
+    }
+}
+
 
 @Composable
 internal fun AvatarPreview(appearance: ChatAppearance, brush: Brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer))) {

@@ -170,7 +170,7 @@ fun AppearanceSectionSettingsScreen(
         ) {
             SettingsPageHeader(title = com.afyzfur.afyzhub.util.AppText.get(section.titleRes), onNavigateBack = onNavigateBack)
 
-            if (section == AppearanceSection.AVATARS || section == AppearanceSection.INPUT) {
+            if (section == AppearanceSection.AVATARS || section == AppearanceSection.INPUT || section == AppearanceSection.BACKGROUND) {
                 AppearanceLivePreview(section = section, appearance = appearance, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
 
@@ -331,66 +331,49 @@ fun AppearanceSectionSettingsScreen(
                             title = mode.label,
                             selected = appearance.backgroundMode == mode,
                             onClick = {
-                                // 选择图片模式但还没有图时直接拉起选择器，
-                                // 否则界面看不出任何变化
-                                if (
-                                    mode == ChatBackgroundMode.IMAGE &&
-                                    appearance.backgroundPath.isNullOrBlank()
-                                ) {
+                                if (mode == ChatBackgroundMode.IMAGE && appearance.backgroundPath.isNullOrBlank()) {
                                     backgroundPicker.launch("image/*")
-                                } else {
-                                    viewModel.setBackgroundMode(mode)
-                                }
+                                } else viewModel.setBackgroundMode(mode)
                             }
                         )
                     }
                 }
-
                 if (appearance.hasBackgroundImage) {
                     Spacer(Modifier.height(12.dp))
                     SettingsGroup {
-                        BackgroundPreview(
-                            appearance = appearance,
-                            onReplace = { backgroundPicker.launch("image/*") },
-                            onEdit = { cropTarget = ImageStore.Purpose.CHAT_BACKGROUND },
-                            onClear = viewModel::clearBackground
-                        )
+                        BackgroundPreview(appearance, { backgroundPicker.launch("image/*") },
+                            { cropTarget = ImageStore.Purpose.CHAT_BACKGROUND }, viewModel::clearBackground)
                         SettingsItemDivider()
-                        // 效果选择放在滑块之前：先决定用哪种处理，
-                        // 再调它的强度，顺序与思考过程一致
-                        ChatBackgroundEffect.entries.forEach { effect ->
-                            SettingsRadioItem(
-                                title = effect.label,
-                                selected = appearance.backgroundEffect == effect,
-                                onClick = { viewModel.setBackgroundEffect(effect) }
-                            )
+                        ChatBackgroundEffect.entries.filter { it != ChatBackgroundEffect.GLOW }.forEach { effect ->
+                            SettingsRadioItem(title = effect.label, selected = appearance.backgroundEffect == effect,
+                                onClick = { viewModel.setBackgroundEffect(effect) })
                         }
-                        // 只显示当前效果实际用到的滑块。全都显示会让人
-                        // 以为调了有用，而那个值此刻并不参与渲染
                         if (appearance.backgroundEffect.usesDim) {
                             SettingsItemDivider()
-                            AppearancePercentSlider(
-                                title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_4e83125c4a66),
-                                value = appearance.backgroundDim,
-                                hint = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ab34a29e9ea6),
-                                onChange = viewModel::setBackgroundDim,
-                                onPreview = { dimOverride = it }
-                            )
+                            AppearancePercentSlider(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_4e83125c4a66),
+                                appearance.backgroundDim, com.afyzfur.afyzhub.util.AppText.get(com.afyzfur.afyzhub.chat.R.string.ui_ab34a29e9ea6),
+                                viewModel::setBackgroundDim, onPreview = { dimOverride = it })
                         }
                         if (appearance.backgroundEffect.usesBlur) {
                             SettingsItemDivider()
-                            AppearancePercentSlider(
-                                title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_47d168d38775),
-                                value = appearance.backgroundBlur,
-                                hint = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ea744bc3ff90),
-                                onChange = viewModel::setBackgroundBlur,
-                                onPreview = { blurOverride = it }
-                            )
+                            AppearancePercentSlider(com.afyzfur.afyzhub.util.AppText.get(com.afyzfur.afyzhub.chat.R.string.ui_47d168d38775),
+                                appearance.backgroundBlur, com.afyzfur.afyzhub.util.AppText.get(com.afyzfur.afyzhub.chat.R.string.ui_ea744bc3ff90),
+                                viewModel::setBackgroundBlur, onPreview = { blurOverride = it })
                         }
                     }
                 }
-
+                Spacer(Modifier.height(10.dp))
+                SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.glow_visual_effect))
+                SettingsGroup {
+                    SettingsRadioItem(title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.glow_visual_effect_off), selected = appearance.backgroundEffect != ChatBackgroundEffect.GLOW,
+                        onClick = { viewModel.setBackgroundEffect(ChatBackgroundEffect.DEFAULT) })
+                    SettingsRadioItem(title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.glow_visual_effect_on), selected = appearance.backgroundEffect == ChatBackgroundEffect.GLOW,
+                        onClick = { viewModel.setBackgroundEffect(ChatBackgroundEffect.GLOW) })
+                    Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.glow_visual_effect_hint),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                 }
+            }
 
                 if (section == AppearanceSection.INPUT) {
                 // 透明度开关独立成组：即使没有背景图也可能想让顶栏
