@@ -1,0 +1,109 @@
+package com.afyzfur.afyzhub.ui.components
+
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
+import com.afyzfur.afyzhub.ui.chat.ThinkingEffortSheet
+import com.afyzfur.afyzhub.domain.model.ThinkingEffort
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+class CondensedGlassTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun backdropUpdatesWithoutBlurringOrBlockingForegroundAndSwitchRestoresOldStyle() {
+        var enabled by mutableStateOf(true)
+        var sourceColor by mutableStateOf(Color.Red)
+        var clicks = 0
+        compose.setContent { MaterialTheme {
+            val state = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides enabled) {
+                Box(Modifier.size(240.dp)) {
+                    Box(Modifier.fillMaxSize().glassSource(0f).background(sourceColor))
+                    Box(Modifier.fillMaxSize().testTag("sample")
+                        .condensedGlass(RoundedCornerShape(24.dp)).clickable { clicks++ }) {
+                        Text("前景保持清晰", Modifier.padding(40.dp))
+                    }
+                }
+            }
+        } }
+        compose.onNodeWithTag("sample").assert(SemanticsMatcher.expectValue(GlassBlurSupported, Build.VERSION.SDK_INT >= 32))
+        val first = compose.onNodeWithTag("sample").captureToImage().toPixelMap()
+        compose.runOnIdle { sourceColor = Color.Blue }
+        compose.waitForIdle()
+        val second = compose.onNodeWithTag("sample").captureToImage().toPixelMap()
+        if (Build.VERSION.SDK_INT >= 32) {
+            val a = first[first.width/2, first.height*3/4]
+            val b = second[second.width/2, second.height*3/4]
+            assertTrue("The glass must sample the actual changing background", a.red > b.red + 0.08f && b.blue > a.blue + 0.08f)
+        }
+        compose.onNodeWithText("前景保持清晰").assertIsDisplayed()
+        compose.onNodeWithTag("sample").performTouchInput { down(center); moveTo(center + androidx.compose.ui.geometry.Offset(20f, 0f)) }
+        compose.onNodeWithTag("sample").assert(SemanticsMatcher.expectValue(GlassPressed, true))
+        compose.onNodeWithTag("sample").performTouchInput { up() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("sample").assert(SemanticsMatcher.expectValue(GlassPressed, false))
+        compose.onNodeWithTag("sample").performClick()
+        compose.runOnIdle { assertTrue(clicks > 0); enabled = false }
+        compose.onNodeWithTag("sample").assert(SemanticsMatcher("disabled has no material semantics") { !it.config.contains(GlassPressed) })
+    }
+
+    @Test fun materialStaysIdleWithoutTimerAnimation() {
+        compose.setContent { MaterialTheme {
+            val state = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                Box(Modifier.size(200.dp)) {
+                    Box(Modifier.fillMaxSize().glassSource(0f).background(Color.Green))
+                    Box(Modifier.fillMaxSize().testTag("idle").condensedGlass(RoundedCornerShape(24.dp)))
+                }
+            }
+        } }
+        val a = compose.onNodeWithTag("idle").captureToImage().toPixelMap()
+        compose.mainClock.advanceTimeBy(4000)
+        val b = compose.onNodeWithTag("idle").captureToImage().toPixelMap()
+        for (y in 5 until a.height-5 step 15) for (x in 5 until a.width-5 step 15) assertEquals(a[x,y],b[x,y])
+    }
+
+    @Test fun actualThinkingPopupSamplesOtherWindowAndKeepsControlsWorking() {
+        var color by mutableStateOf(Color.Red)
+        var effort by mutableStateOf(ThinkingEffort.LOW)
+        var opened by mutableStateOf(true)
+        compose.setContent { MaterialTheme {
+            val state = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                Box(Modifier.fillMaxSize().glassSource(0f).background(color))
+                if (opened) ThinkingEffortSheet(true, effort, false, {}, { effort = it }, {}, { opened = false })
+            }
+        } }
+        compose.waitForIdle()
+        val a = compose.onNodeWithTag("thinking-sheet").captureToImage().toPixelMap()
+        compose.runOnIdle { color = Color.Blue }
+        compose.waitForIdle()
+        val b = compose.onNodeWithTag("thinking-sheet").captureToImage().toPixelMap()
+        if (Build.VERSION.SDK_INT >= 32) {
+            var changed = 0
+            for (y in 8 until a.height-8 step 8) for (x in 8 until a.width-8 step 8) if (a[x,y] != b[x,y]) changed++
+            assertTrue("Popup must sample the host window, not use a fake backdrop", changed > 100)
+        }
+        compose.onNodeWithTag("effort-max").performClick()
+        compose.runOnIdle { assertEquals(ThinkingEffort.MAX, effort) }
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand("input keyevent 4").close()
+        compose.waitForIdle()
+        compose.onNodeWithTag("thinking-sheet").assertDoesNotExist()
+    }
+}

@@ -1,0 +1,91 @@
+package com.afyzfur.afyzhub.ui.components
+
+import android.os.Build
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+
+/** Only the chat's background/list/input are sources. A material never samples itself. */
+val LocalGlassState = staticCompositionLocalOf<HazeState?> { null }
+val LocalGlassEnabled = staticCompositionLocalOf { false }
+internal val GlassPressed = SemanticsPropertyKey<Boolean>("GlassPressed")
+internal val GlassBlurSupported = SemanticsPropertyKey<Boolean>("GlassBlurSupported")
+
+@Composable
+fun Modifier.glassSource(z: Float): Modifier {
+    val state = LocalGlassState.current
+    return if (LocalGlassEnabled.current && state != null) hazeSource(state, zIndex = z) else this
+}
+
+/** Backdrop blur is rendered BEFORE the children; text, caret and icons are never blurred. */
+@Composable
+fun Modifier.condensedGlass(shape: Shape): Modifier {
+    val state = LocalGlassState.current
+    if (!LocalGlassEnabled.current || state == null) return this
+    val plate = MaterialTheme.colorScheme.surfaceContainerHigh
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.45f
+    val accent = MaterialTheme.colorScheme.primary
+    var pressed by remember { mutableStateOf(false) }
+    val lightPosition = remember { mutableStateOf(Offset.Unspecified) }
+    val response = animateFloatAsState(if (pressed) 1f else 0f,
+        spring(dampingRatio = 0.85f, stiffness = 480f), label = "glass-contact")
+    val supported = Build.VERSION.SDK_INT >= 32
+    val style = remember(plate, dark) { HazeStyle(
+        backgroundColor = plate,
+        tint = HazeTint(plate.copy(alpha = if (dark) 0.62f else 0.54f)),
+        blurRadius = 24.dp, noiseFactor = 0f,
+        fallbackTint = HazeTint(plate.copy(alpha = 0.96f))
+    ) }
+    return clip(shape)
+        .hazeEffect(state, style = style) { blurEnabled = supported }
+        .semantics { this[GlassPressed] = pressed; this[GlassBlurSupported] = supported }
+        .pointerInput(state) {
+            // Observe without consuming: editor selection, sliders, scroll and clicks keep ownership.
+            awaitPointerEventScope {
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val contact = event.changes.firstOrNull { it.pressed }
+                        pressed = contact != null
+                        if (contact != null) lightPosition.value = contact.position
+                    }
+                } finally { pressed = false }
+            }
+        }
+        .drawWithContent {
+            drawContent()
+            val amount = response.value
+            val outline = shape.createOutline(size, layoutDirection, this)
+            val stroke = 1.dp.toPx()
+            // Directional rim, not a uniform neon border. No autonomous color animation.
+            drawOutline(outline, Brush.linearGradient(listOf(
+                Color.White.copy(alpha = if (dark) 0.30f else 0.76f),
+                Color.White.copy(alpha = 0.06f),
+                Color.Black.copy(alpha = if (dark) 0.32f else 0.12f)
+            ), start = Offset.Zero, end = Offset(size.width, size.height)), style = Stroke(stroke))
+            val point = lightPosition.value.takeIf { it != Offset.Unspecified }
+                ?: Offset(size.width * 0.25f, 0f)
+            drawOutline(outline, Brush.radialGradient(
+                listOf(Color.White.copy(alpha = 0.22f + amount * 0.46f),
+                    accent.copy(alpha = 0.08f * amount), Color.Transparent),
+                center = point, radius = size.maxDimension.coerceAtLeast(1f) * 0.85f
+            ), style = Stroke((1.2f + amount * 0.6f).dp.toPx()))
+        }
+}

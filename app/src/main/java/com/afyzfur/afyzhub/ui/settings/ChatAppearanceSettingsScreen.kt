@@ -393,6 +393,13 @@ fun AppearanceSectionSettingsScreen(
                 }
 
                 if (section == AppearanceSection.INPUT) {
+                SettingsGroup {
+                    SettingsSwitchItem(icon = IconContrast,
+                        title = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.glass_title),
+                        subtitle = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.glass_description),
+                        checked = appearance.condensedGlass, onCheckedChange = viewModel::setCondensedGlass)
+                }
+                Spacer(Modifier.height(12.dp))
                 // 透明度开关独立成组：即使没有背景图也可能想让顶栏
                 // 与页面背景融为一体，因此不限定在有图时才显示
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_e9944630f3e4))

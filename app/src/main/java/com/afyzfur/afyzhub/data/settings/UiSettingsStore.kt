@@ -100,6 +100,7 @@ internal class UiSettingsStore(private val dataStore: DataStore<Preferences>, sc
             shufflePrompts = prefs[shufflePromptsKey] ?: true,
             palette = ThemePalette.fromId(prefs[paletteKey]),
             chatAppearance = ChatAppearance(
+                condensedGlass = prefs[booleanPreferencesKey("condensed_glass")] ?: true,
                  animation = ChatAnimation.fromId(prefs[chatAnimationKey]),
                 // 默认值写在这里而非只改 ChatAppearance 的构造默认：
                 // 未设置过该键时用的是这个 fallback，data class 的默认值
@@ -196,6 +197,10 @@ internal class UiSettingsStore(private val dataStore: DataStore<Preferences>, sc
 
     override suspend fun setAvatarMode(mode: AvatarMode) {
         dataStore.edit { it[avatarModeKey] = mode.id }
+    }
+
+    override suspend fun setCondensedGlass(enabled: Boolean) {
+        dataStore.edit { it[booleanPreferencesKey("condensed_glass")] = enabled }
     }
 
     override suspend fun setBackgroundMode(mode: ChatBackgroundMode) {

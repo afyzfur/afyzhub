@@ -57,6 +57,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.offset
+import com.afyzfur.afyzhub.ui.components.glassSource
+import com.afyzfur.afyzhub.ui.components.condensedGlass
+import com.afyzfur.afyzhub.ui.components.LocalGlassEnabled
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -145,7 +148,7 @@ internal fun ChatContent(
         // 因此预览所见即此处所得
         ChatBackgroundLayer(
             appearance = appearance,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().glassSource(0f)
         )
 
         Scaffold(
@@ -209,8 +212,8 @@ internal fun ChatContent(
             val density = LocalDensity.current
             var inputSurfaceBounds by remember { mutableStateOf<Rect?>(null) }
             var messageViewportOrigin by remember { mutableStateOf(Offset.Zero) }
-            val overlayInput = appearance.inputBarFloating || appearance.inputBarDeepSeeThrough
-            val clipAtInputSurface = appearance.inputBarFloating && !appearance.inputBarDeepSeeThrough
+            val overlayInput = appearance.inputBarFloating || appearance.inputBarDeepSeeThrough || appearance.condensedGlass
+            val clipAtInputSurface = appearance.inputBarFloating && !appearance.inputBarDeepSeeThrough && !appearance.condensedGlass
 
             Box(
                 modifier = Modifier
@@ -243,6 +246,7 @@ internal fun ChatContent(
                             .weight(1f)
                             .fillMaxWidth()
                             .testTag("chat-message-viewport")
+                            .glassSource(1f)
                             .then(
                                 if (clipAtInputSurface) {
                                     Modifier

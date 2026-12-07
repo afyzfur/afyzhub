@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import com.afyzfur.afyzhub.ui.components.glassSource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -66,10 +67,16 @@ internal fun AppearanceLivePreview(section: AppearanceSection, appearance: ChatA
 
 @Composable
 private fun PreviewCanvas(appearance: ChatAppearance, fallback: Brush, content: @Composable () -> Unit) {
+    val state = androidx.compose.runtime.remember { dev.chrisbanes.haze.HazeState() }
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.afyzfur.afyzhub.ui.components.LocalGlassState provides state,
+        com.afyzfur.afyzhub.ui.components.LocalGlassEnabled provides appearance.condensedGlass
+    ) {
     Box(Modifier.fillMaxWidth().height(230.dp).padding(horizontal = 12.dp).clip(AppShapeTokens.SettingsGroup)) {
-        Box(Modifier.fillMaxSize().background(fallback))
+        Box(Modifier.fillMaxSize().background(fallback).glassSource(0f))
         ChatBackgroundLayer(appearance, Modifier.fillMaxSize())
         content()
+    }
     }
 }
 

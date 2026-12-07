@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="glass_title">凝光材质（试验）</string>
+    <string name="glass_description">输入栏与模型/思考面板使用背景柔化、圆角凝光与跟手高光。Android 12L及以上支持背景模糊，较低版本使用实色保护底。关闭恢复原样式；不修改背景图片。</string>
+</resources>

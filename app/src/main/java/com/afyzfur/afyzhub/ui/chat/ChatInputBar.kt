@@ -37,6 +37,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import com.afyzfur.afyzhub.ui.components.glassSource
+import com.afyzfur.afyzhub.ui.components.condensedGlass
+import com.afyzfur.afyzhub.ui.components.LocalGlassEnabled
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.SolidColor
@@ -147,7 +150,8 @@ fun ChatInputBar(
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.let {
         it.copy(alpha = alpha)
     }
-    val layerAlpha = if (deepSeeThrough) alpha else 1f
+    val glass = LocalGlassEnabled.current
+    val layerAlpha = if (deepSeeThrough && !glass) alpha else 1f
 
     val containerShape = if (floating) {
         AppShapeTokens.FloatingInputContainer
@@ -173,7 +177,9 @@ fun ChatInputBar(
                     shape = containerShape
                     clip = true
                 }
-                .background(surfaceColor, containerShape)
+                .glassSource(2f)
+                .condensedGlass(containerShape)
+                .background(if (glass) Color.Transparent else surfaceColor, containerShape)
         ) {
         // 导航栏内边距加在容器内部，使容器背景延伸到屏幕底边，
         // 而内容不被系统手势区域压住

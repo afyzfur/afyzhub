@@ -6,6 +6,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import com.afyzfur.afyzhub.ui.components.glassSource
+import com.afyzfur.afyzhub.ui.components.condensedGlass
+import com.afyzfur.afyzhub.ui.components.LocalGlassEnabled
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
@@ -74,16 +77,21 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
             } while (fraction < 1f)
             if (closing) latestDismiss()
         }
+        val glass = bottom && LocalGlassEnabled.current
         Box(Modifier
             .width(if (wide) (config.screenWidthDp.dp - 48.dp).coerceAtMost(440.dp) else 268.dp.coerceAtMost(config.screenWidthDp.dp - 48.dp))
             .heightIn(max = (config.screenHeightDp.dp - 128.dp).coerceAtLeast(180.dp))
             .onGloballyPositioned { placed = true }
             .testTag(tag)
             .semantics { this[PanelOpacity] = opacity }
-            .graphicsLayer { alpha = opacity }) {
+            .graphicsLayer {
+                alpha = opacity
+                if (glass) { scaleX = 0.97f + 0.03f * opacity; scaleY = scaleX }
+            }) {
             Surface(shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                color = if (glass) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+                modifier = if (glass) Modifier.condensedGlass(RoundedCornerShape(24.dp)) else Modifier,
+                border = if (glass) null else BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 shadowElevation = 8.dp) {
                 CompositionLocalProvider(LocalDismissFloatingPanel provides dismiss) {
                     Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)

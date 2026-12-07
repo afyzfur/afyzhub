@@ -18,6 +18,7 @@ interface UiSettingsAccess {
     suspend fun setUserBubble(style: BubbleStyle)
     suspend fun setAssistantBubble(style: BubbleStyle)
     suspend fun setAvatarMode(mode: AvatarMode)
+    suspend fun setCondensedGlass(enabled: Boolean)
     suspend fun setBackgroundMode(mode: ChatBackgroundMode)
     suspend fun setBackgroundDim(value: Float)
     suspend fun setBackgroundEffect(effect: ChatBackgroundEffect)

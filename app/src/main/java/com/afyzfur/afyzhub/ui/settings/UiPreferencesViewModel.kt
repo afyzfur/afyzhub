@@ -76,6 +76,10 @@ class UiPreferencesViewModel(
         viewModelScope.launch { repository.setAvatarMode(mode) }
     }
 
+    fun setCondensedGlass(enabled: Boolean) {
+        viewModelScope.launch { repository.setCondensedGlass(enabled) }
+    }
+
     fun setBackgroundMode(mode: ChatBackgroundMode) {
         viewModelScope.launch { repository.setBackgroundMode(mode) }
     }

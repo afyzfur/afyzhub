@@ -51,4 +51,20 @@ class UiSettingsStoreTest {
         )
         assertEquals(DefaultQuickPrompts, repository.uiPreferencesFlow.first().quickPrompts)
     }
+    @Test fun glassSwitchPersistsAndNeverChangesWallpaperOrTransparencyPreferences() = runTest {
+        val raw = MemoryStore()
+        val store = UiSettingsStore(raw, backgroundScope)
+        store.setBackgroundMode(ChatBackgroundMode.IMAGE)
+        store.setBackgroundPath("/wallpaper.webp")
+        store.setBackgroundEffect(ChatBackgroundEffect.BOTH)
+        store.setInputBarSeeThrough(0.63f)
+        store.setCondensedGlass(false)
+        val restored = UiSettingsStore(raw, backgroundScope).uiPreferencesFlow.first().chatAppearance
+        assertFalse(restored.condensedGlass)
+        assertEquals("/wallpaper.webp", restored.backgroundPath)
+        assertEquals(ChatBackgroundEffect.BOTH, restored.backgroundEffect)
+        assertEquals(0.63f, restored.inputBarSeeThrough)
+        store.setCondensedGlass(true)
+        assertTrue(store.uiPreferencesFlow.first().chatAppearance.condensedGlass)
+    }
 }

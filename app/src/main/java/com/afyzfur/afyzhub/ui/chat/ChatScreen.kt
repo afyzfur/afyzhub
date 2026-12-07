@@ -94,8 +94,13 @@ fun ChatScreen(
     hostViewModel: ChatHostViewModel = koinViewModel(),
     viewModel: ChatViewModel = koinViewModel()
 ) {
+    val uiPreferences by hostViewModel.uiPreferences.collectAsState()
+    val glassState = remember { dev.chrisbanes.haze.HazeState() }
     var floatingPress by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalFloatingPress provides floatingPress) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.afyzfur.afyzhub.ui.components.LocalGlassState provides glassState,
+        com.afyzfur.afyzhub.ui.components.LocalGlassEnabled provides uiPreferences.chatAppearance.condensedGlass,
+        LocalFloatingPress provides floatingPress) {
 
     val conversations by hostViewModel.conversations.collectAsState()
     val currentConversationId by hostViewModel.currentConversationId.collectAsState()
@@ -198,7 +203,7 @@ fun ChatScreen(
         }
     }
     val settings by hostViewModel.settings.collectAsState()
-    val uiPreferences by hostViewModel.uiPreferences.collectAsState()
+
     val memorySnapshot by hostViewModel.memorySnapshot.collectAsState()
     // Input and streamed tokens must not rescan history or allocate a memory list.
     val currentTitle = remember(conversations, currentConversationId) {
