@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
+import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -35,8 +36,10 @@ fun Modifier.glassSource(z: Float): Modifier {
 }
 
 /** Backdrop blur is rendered BEFORE the children; text, caret and icons are never blurred. */
+@OptIn(ExperimentalHazeApi::class)
 @Composable
-fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f): Modifier {
+fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
+    enhanced: Boolean = false, sourceLimit: Float? = null): Modifier {
     val state = LocalGlassState.current
     if (!LocalGlassEnabled.current || state == null) return this
     val plate = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -47,14 +50,22 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f): Modifier
     val response = animateFloatAsState(if (pressed) 1f else 0f,
         spring(dampingRatio = 0.85f, stiffness = 480f), label = "glass-contact")
     val supported = Build.VERSION.SDK_INT >= 32
-    val style = remember(plate, dark, transparency) { HazeStyle(
+    val strength = transparency.coerceIn(0f, 1f)
+    val style = remember(plate, dark, strength, enhanced) { HazeStyle(
         backgroundColor = plate,
-        tint = HazeTint(plate.copy(alpha = (if (dark) 0.88f else 0.82f) - 0.55f * transparency.coerceIn(0f, 1f))),
-        blurRadius = 24.dp, noiseFactor = 0f,
-        fallbackTint = HazeTint(plate.copy(alpha = 0.96f - 0.38f * transparency.coerceIn(0f, 1f)))
+        tint = HazeTint(plate.copy(alpha = if (enhanced) (1f - strength) * 0.72f
+            else (if (dark) 0.88f else 0.82f) - 0.55f * strength)),
+        blurRadius = if (enhanced) (24f - 20f * strength).dp else 24.dp,
+        noiseFactor = 0f,
+        fallbackTint = HazeTint(plate.copy(alpha = if (enhanced) 1f - strength else 0.96f - 0.38f * strength))
     ) }
     return clip(shape)
-        .hazeEffect(state, style = style) { blurEnabled = supported }
+        .hazeEffect(state, style = style) {
+            blurEnabled = supported
+            // Null retains Haze's ancestor-z rule for popovers. Input explicitly separates
+            // wallpaper-only (z0) from enhanced message sampling (z0/z1); never samples z2 self.
+            canDrawArea = sourceLimit?.let { limit -> { area -> area.zIndex < limit } }
+        }
         .semantics { this[GlassPressed] = pressed; this[GlassBlurSupported] = supported }
         .pointerInput(state) {
             // Observe without consuming: editor selection, sliders, scroll and clicks keep ownership.

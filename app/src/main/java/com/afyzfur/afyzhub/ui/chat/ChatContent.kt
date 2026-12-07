@@ -213,7 +213,7 @@ internal fun ChatContent(
             var inputSurfaceBounds by remember { mutableStateOf<Rect?>(null) }
             var messageViewportOrigin by remember { mutableStateOf(Offset.Zero) }
             val overlayInput = appearance.inputBarFloating || appearance.inputBarDeepSeeThrough || appearance.condensedGlass
-            val clipAtInputSurface = appearance.inputBarFloating && !appearance.inputBarDeepSeeThrough && !appearance.condensedGlass
+            val clipAtInputSurface = appearance.inputBarFloating && !appearance.inputBarDeepSeeThrough
 
             Box(
                 modifier = Modifier

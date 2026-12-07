@@ -73,8 +73,9 @@ private fun PreviewCanvas(appearance: ChatAppearance, fallback: Brush, content: 
         com.afyzfur.afyzhub.ui.components.LocalGlassEnabled provides appearance.condensedGlass
     ) {
     Box(Modifier.fillMaxWidth().height(230.dp).padding(horizontal = 12.dp).clip(AppShapeTokens.SettingsGroup)) {
-        Box(Modifier.fillMaxSize().background(fallback).glassSource(0f))
-        ChatBackgroundLayer(appearance, Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().glassSource(0f).background(fallback)) {
+            ChatBackgroundLayer(appearance, Modifier.fillMaxSize())
+        }
         content()
     }
     }
@@ -106,6 +107,16 @@ internal fun AvatarPreview(appearance: ChatAppearance, brush: Brush = Brush.line
 @Composable
 internal fun InputPreview(appearance: ChatAppearance, brush: Brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer))) {
     PreviewCanvas(appearance, brush) {
+        if (appearance.inputBarDeepSeeThrough) {
+            Column(Modifier.fillMaxSize().glassSource(1f).padding(horizontal = 28.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.Bottom) {
+                repeat(4) {
+                    Text(stringResource(R.string.appearance_preview_answer),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+            }
+        }
         Column(Modifier.fillMaxSize()) {
             // Match the real chat TopAppBar (no system-bar inset inside a preview card).
             TopAppBar(

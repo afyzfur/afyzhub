@@ -365,7 +365,9 @@ fun AppearanceSettingsScreen(
                         PercentSlider(
                             title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_c5e26944beba),
                             value = appearance.inputBarSeeThrough,
-                            hint = if (appearance.inputBarDeepSeeThrough) {
+                            hint = if (appearance.condensedGlass && appearance.inputBarDeepSeeThrough) {
+                                androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.glass_deep_strength)
+                            } else if (appearance.inputBarDeepSeeThrough) {
                                 com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_284480e6290c)
                             } else {
                                 com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_d571d9c547f4)
@@ -377,7 +379,9 @@ fun AppearanceSettingsScreen(
                         SettingsSwitchItem(
                             icon = IconContrast,
                             title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_4d2ad3dcb578),
-                            subtitle = if (appearance.inputBarDeepSeeThrough) {
+                            subtitle = if (appearance.condensedGlass) {
+                            androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.glass_deep_description)
+                        } else if (appearance.inputBarDeepSeeThrough) {
                                 com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_3cd58a38bcf7)
                             } else {
                                 com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_bdba71f57166)

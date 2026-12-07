@@ -147,11 +147,12 @@ fun ChatInputBar(
     val alpha = if (transparent || deepSeeThrough) (1f - seeThrough).coerceIn(0f, 1f) else 1f
 
     // Only the plate and (in enhanced mode) editor fade; controls retain consistent accent colors.
+    // Enhanced mode also admits message sources and reduces blur, without fading rim or controls.
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.let {
         it.copy(alpha = alpha)
     }
     val glass = LocalGlassEnabled.current
-    val layerAlpha = if (deepSeeThrough && !glass) alpha else 1f
+    val layerAlpha = if (deepSeeThrough) alpha else 1f
 
     val containerShape = if (floating) {
         AppShapeTokens.FloatingInputContainer
@@ -178,7 +179,8 @@ fun ChatInputBar(
                     clip = true
                 }
                 .glassSource(2f)
-                .condensedGlass(containerShape, if (transparent || deepSeeThrough) seeThrough else 0.35f)
+                .condensedGlass(containerShape, if (transparent || deepSeeThrough) seeThrough else 0.35f,
+                    enhanced = deepSeeThrough, sourceLimit = if (deepSeeThrough) 2f else 1f)
                 .background(if (glass) Color.Transparent else surfaceColor, containerShape)
         ) {
         // 导航栏内边距加在容器内部，使容器背景延伸到屏幕底边，

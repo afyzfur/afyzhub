@@ -108,4 +108,56 @@ class CondensedGlassTest {
         compose.waitForIdle()
         compose.onNodeWithTag("thinking-sheet").assertDoesNotExist()
     }
+
+    @Test fun enhancedInputAdmitsMessagesButNormalGlassOnlySamplesWallpaperAndControlsStayOpaque() {
+        var enhanced by mutableStateOf(false)
+        var messageColor by mutableStateOf(Color.Blue)
+        var value by mutableStateOf("Editable input")
+        var strength by mutableStateOf(0.85f)
+        var sends = 0
+        compose.setContent { MaterialTheme {
+            val state = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                Box(Modifier.fillMaxWidth().testTag("merged-input")) {
+                    Box(Modifier.matchParentSize().glassSource(0f).background(Color.Red))
+                    Box(Modifier.matchParentSize().glassSource(1f).background(messageColor))
+                    com.afyzfur.afyzhub.ui.chat.ChatInputBar(value = value, onValueChange = { value = it },
+                        onSend = { sends++ }, onStop = {}, providerLabel = "test", modelName = "test",
+                        isLoading = false, thinkingEnabled = true, transparent = true,
+                        seeThrough = strength, floating = true, deepSeeThrough = enhanced,
+                        applyWindowInsets = false)
+                }
+            }
+        } }
+        fun pixels() = compose.onNodeWithTag("chat-input-surface").captureToImage().toPixelMap()
+        fun differences(a: androidx.compose.ui.graphics.PixelMap, b: androidx.compose.ui.graphics.PixelMap): Int {
+            var result = 0
+            for (y in 8 until a.height-8 step 4) for (x in 8 until a.width-8 step 4)
+                if (a[x,y] != b[x,y]) result++
+            return result
+        }
+        val normal = pixels()
+        val controls = compose.onNodeWithTag("thinking-effort-button").captureToImage().toPixelMap()
+        compose.runOnIdle { messageColor = Color.Green }
+        val normalChangedMessage = pixels()
+        if (Build.VERSION.SDK_INT >= 32)
+            assertEquals("Normal material must not include z1 messages", 0, differences(normal, normalChangedMessage))
+        compose.runOnIdle { enhanced = true }
+        val deep = pixels()
+        val deepControls = compose.onNodeWithTag("thinking-effort-button").captureToImage().toPixelMap()
+        assertEquals("Thinking control center keeps identical accent", controls[controls.width/2, controls.height/2],
+            deepControls[deepControls.width/2, deepControls.height/2])
+        compose.runOnIdle { messageColor = Color.Blue }
+        val deepChangedMessage = pixels()
+        if (Build.VERSION.SDK_INT >= 32)
+            assertTrue("Enhanced material must include actual z1 message changes", differences(deep, deepChangedMessage) > 100)
+        compose.runOnIdle { strength = 0.2f }
+        assertTrue("Strength must continue affecting enhanced glass", differences(deepChangedMessage, pixels()) > 100)
+        compose.onNodeWithText("Editable input").performTextInput(" edited")
+        compose.runOnIdle { assertTrue(value.contains("edited")) }
+        compose.onNodeWithTag("send-button").performClick()
+        compose.runOnIdle { assertEquals(1, sends) }
+        compose.runOnIdle { enhanced = false }
+        compose.onNodeWithTag("chat-input-surface").assertIsDisplayed()
+    }
 }

@@ -2,4 +2,6 @@
 <resources>
     <string name="glass_title">凝光材质（试验）</string>
     <string name="glass_description">输入栏与模型/思考面板使用背景柔化、圆角凝光与跟手高光。Android 12L及以上支持背景模糊，较低版本使用实色保护底。关闭恢复原样式；不修改背景图片。</string>
+    <string name="glass_deep_description">与凝光叠加：开启后可透出输入栏背后的消息，强度越高，底色和输入文字越淡、背景柔化越弱；边缘凝光、模型、思考及发送控件保持清晰。关闭时只透出壁纸。</string>
+    <string name="glass_deep_strength">同时调节透视、背景柔化与输入文字透明度，不改变功能控件配色。</string>
 </resources>
