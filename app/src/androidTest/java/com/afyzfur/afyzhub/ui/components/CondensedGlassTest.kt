@@ -160,4 +160,67 @@ class CondensedGlassTest {
         compose.runOnIdle { enhanced = false }
         compose.onNodeWithTag("chat-input-surface").assertIsDisplayed()
     }
+
+    @Test fun fullTransparencyHasNoExtraFogAndEditorAndPlaceholderStayVisibleInAllModes() {
+        var glass by mutableStateOf(true)
+        var deep by mutableStateOf(false)
+        var showInput by mutableStateOf(false)
+        var value by mutableStateOf("VISIBLE")
+        var strength by mutableStateOf(1f)
+        compose.setContent { MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme()) {
+            val state = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides glass) {
+                Box(Modifier.fillMaxWidth().height(190.dp).testTag("clarity-backdrop")) {
+                    androidx.compose.foundation.Canvas(Modifier.matchParentSize().glassSource(0f)) {
+                        val tile = 10.dp.toPx()
+                        for (row in 0..(size.height / tile).toInt()) for (col in 0..(size.width / tile).toInt()) {
+                            drawRect(if ((row + col) % 2 == 0) Color(0xFF193F53) else Color(0xFF59281C),
+                                topLeft = androidx.compose.ui.geometry.Offset(col * tile, row * tile),
+                                size = androidx.compose.ui.geometry.Size(tile, tile))
+                        }
+                    }
+                    if (showInput) com.afyzfur.afyzhub.ui.chat.ChatInputBar(value = value, onValueChange = { value = it },
+                        onSend = {}, onStop = {}, providerLabel = "test", isLoading = false,
+                        floating = true, transparent = true, deepSeeThrough = deep, seeThrough = strength,
+                        previewOnly = true, applyWindowInsets = false)
+                }
+            }
+        } }
+        fun pixels() = compose.onNodeWithTag("clarity-backdrop").captureToImage().toPixelMap()
+        fun brightGlyphs(image: androidx.compose.ui.graphics.PixelMap): Int {
+            // Editor text line only; no edge, model icon, thinking or send control can satisfy this.
+            val d = compose.density.density
+            var count = 0
+            for (y in (22*d).toInt() until (49*d).toInt())
+                for (x in (31*d).toInt() until (195*d).toInt()) {
+                    val c = image[x,y]
+                    if (c.red > 0.65f && c.green > 0.65f && c.blue > 0.65f) count++
+                }
+            return count
+        }
+        for (material in listOf(false, true)) for (enhanced in listOf(false, true)) {
+            compose.runOnIdle { glass = material; deep = enhanced; showInput = false; value = "VISIBLE"; strength = 1f }
+            val backdrop = pixels()
+            compose.runOnIdle { showInput = true }
+            val clear = pixels()
+            val d = compose.density.density
+            var error = 0f
+            var samples = 0
+            for (y in (24*d).toInt() until (46*d).toInt() step 2)
+                for (x in (clear.width * 0.68f).toInt() until (clear.width * 0.85f).toInt() step 2) {
+                    val a = backdrop[x,y]; val b = clear[x,y]
+                    error += kotlin.math.abs(a.red-b.red) + kotlin.math.abs(a.green-b.green) + kotlin.math.abs(a.blue-b.blue)
+                    samples++
+                }
+            assertTrue("100% must preserve backdrop detail (glass=$material deep=$enhanced), error=" + error/samples,
+                error/samples < 0.04f)
+            assertTrue("Typed text must remain visible at 100% (glass=$material deep=$enhanced)", brightGlyphs(clear) > 30)
+            compose.runOnIdle { value = "" }
+            assertTrue("Placeholder must remain visible at 100%", brightGlyphs(pixels()) > 30)
+            compose.runOnIdle { strength = 0.2f }
+            val tinted = pixels()
+            assertNotEquals("Lower strength still changes the backing", clear[clear.width*3/4, (30*d).toInt()],
+                tinted[tinted.width*3/4, (30*d).toInt()])
+        }
+    }
 }

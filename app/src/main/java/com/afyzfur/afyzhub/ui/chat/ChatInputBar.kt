@@ -42,6 +42,7 @@ import com.afyzfur.afyzhub.ui.components.condensedGlass
 import com.afyzfur.afyzhub.ui.components.LocalGlassEnabled
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -100,7 +101,7 @@ fun ChatInputBar(
      * 是否增强透视。
      *
      * 关闭时只让底色半透，文字与图标保持不透明，透上来的是背景图；
-     * 开启时整层一起半透，能看见背后压着的消息。
+     * 开启时底层允许透出背后压着的消息；文字、光标与控件保持不透明。
      */
     deepSeeThrough: Boolean = false,
     /**
@@ -146,13 +147,19 @@ fun ChatInputBar(
     // 就该是全透
     val alpha = if (transparent || deepSeeThrough) (1f - seeThrough).coerceIn(0f, 1f) else 1f
 
-    // Only the plate and (in enhanced mode) editor fade; controls retain consistent accent colors.
-    // Enhanced mode also admits message sources and reduces blur, without fading rim or controls.
+    // Transparency belongs to the backing plate, never to the editor/caret/placeholder.
+    // Enhanced mode admits message sources while foreground and rim remain readable.
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.let {
         it.copy(alpha = alpha)
     }
     val glass = LocalGlassEnabled.current
-    val layerAlpha = if (deepSeeThrough) alpha else 1f
+    // A small glyph-local shadow protects text against busy wallpaper without fogging the plate.
+    val inputShadow = if (transparent || deepSeeThrough || glass) androidx.compose.ui.graphics.Shadow(
+        color = if (MaterialTheme.colorScheme.onSurface.luminance() > 0.5f)
+            Color.Black.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.8f),
+        offset = androidx.compose.ui.geometry.Offset.Zero,
+        blurRadius = with(density) { 1.5.dp.toPx() }
+    ) else androidx.compose.ui.graphics.Shadow.None
 
     val containerShape = if (floating) {
         AppShapeTokens.FloatingInputContainer
@@ -203,14 +210,13 @@ fun ChatInputBar(
                 enabled = !isLoading && !previewOnly,
                 textStyle = LocalTextStyle.current.merge(
                     MaterialTheme.typography.bodyLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface, shadow = inputShadow
                     )
                 ),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 maxLines = 6,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .graphicsLayer { this.alpha = layerAlpha }
                     .focusRequester(focusRequester)
                     .onFocusChanged { hasFocus = it.isFocused }
                     .heightIn(min = 44.dp)
@@ -219,7 +225,7 @@ fun ChatInputBar(
                     if (value.isEmpty()) {
                         Text(
                             text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a274f5f3a0f0),
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.bodyLarge.copy(shadow = inputShadow),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

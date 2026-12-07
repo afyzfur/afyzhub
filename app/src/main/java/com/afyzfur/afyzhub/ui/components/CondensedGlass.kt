@@ -51,13 +51,15 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
         spring(dampingRatio = 0.85f, stiffness = 480f), label = "glass-contact")
     val supported = Build.VERSION.SDK_INT >= 32
     val strength = transparency.coerceIn(0f, 1f)
-    val style = remember(plate, dark, strength, enhanced) { HazeStyle(
+    // Input transparency must have a real clear endpoint. Popovers keep their fixed material.
+    val inputMaterial = sourceLimit != null
+    val style = remember(plate, dark, strength, enhanced, inputMaterial) { HazeStyle(
         backgroundColor = plate,
-        tint = HazeTint(plate.copy(alpha = if (enhanced) (1f - strength) * 0.72f
+        tint = HazeTint(plate.copy(alpha = if (inputMaterial) (1f - strength) * (if (enhanced) 0.72f else 0.88f)
             else (if (dark) 0.88f else 0.82f) - 0.55f * strength)),
-        blurRadius = if (enhanced) (24f - 20f * strength).dp else 24.dp,
+        blurRadius = if (inputMaterial) (24f * (1f - strength)).dp else 24.dp,
         noiseFactor = 0f,
-        fallbackTint = HazeTint(plate.copy(alpha = if (enhanced) 1f - strength else 0.96f - 0.38f * strength))
+        fallbackTint = HazeTint(plate.copy(alpha = if (inputMaterial) 1f - strength else 0.96f - 0.38f * strength))
     ) }
     return clip(shape)
         .hazeEffect(state, style = style) {

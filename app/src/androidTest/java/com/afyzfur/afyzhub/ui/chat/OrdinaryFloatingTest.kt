@@ -73,7 +73,7 @@ class OrdinaryFloatingTest {
 
     private fun snapshot(): PixelMap = compose.onNodeWithTag("backdrop").captureToImage().toPixelMap()
 
-    @Test fun ordinaryFloatingUsesOneSurfaceAndEnhancedModeFadesTheWholeBar() {
+    @Test fun ordinaryFloatingUsesOneSurfaceAndEnhancedModeKeepsEditorReadable() {
         var transparent by mutableStateOf(false)
         var enhanced by mutableStateOf(false)
         compose.setContent {
@@ -119,14 +119,14 @@ class OrdinaryFloatingTest {
         val deep = snapshot()
         assertNotEquals("Enhanced mode retains a shared translucent surface behind the buttons",
             Color.Magenta, deep[centerX, panelY])
-        var fadedText = 0
+        var preservedText = 0
         for (y in (textBounds.top - root.top).toInt() until (textBounds.bottom - root.top).toInt()) {
             for (x in (textBounds.left - root.left).toInt() until (textBounds.right - root.left).toInt()) {
                 val c = clear[x, y]
-                if (c.red < 0.3f && c.green < 0.3f && c.blue < 0.3f && deep[x, y].red > 0.7f) fadedText++
+                if (c.red < 0.3f && c.green < 0.3f && c.blue < 0.3f && deep[x, y] == c) preservedText++
             }
         }
-        assertTrue("Enhanced mode also fades the text over the backdrop", fadedText > 10)
+        assertTrue("Enhanced mode must not fade editor glyphs", preservedText > 10)
     }
 
     @Test fun previewAlsoFloatsWithDeepModeOff() {
