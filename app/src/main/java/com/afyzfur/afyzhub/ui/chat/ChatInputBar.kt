@@ -178,7 +178,7 @@ fun ChatInputBar(
                     clip = true
                 }
                 .glassSource(2f)
-                .condensedGlass(containerShape)
+                .condensedGlass(containerShape, if (transparent || deepSeeThrough) seeThrough else 0.35f)
                 .background(if (glass) Color.Transparent else surfaceColor, containerShape)
         ) {
         // 导航栏内边距加在容器内部，使容器背景延伸到屏幕底边，

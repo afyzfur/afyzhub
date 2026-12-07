@@ -36,7 +36,7 @@ fun Modifier.glassSource(z: Float): Modifier {
 
 /** Backdrop blur is rendered BEFORE the children; text, caret and icons are never blurred. */
 @Composable
-fun Modifier.condensedGlass(shape: Shape): Modifier {
+fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f): Modifier {
     val state = LocalGlassState.current
     if (!LocalGlassEnabled.current || state == null) return this
     val plate = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -47,11 +47,11 @@ fun Modifier.condensedGlass(shape: Shape): Modifier {
     val response = animateFloatAsState(if (pressed) 1f else 0f,
         spring(dampingRatio = 0.85f, stiffness = 480f), label = "glass-contact")
     val supported = Build.VERSION.SDK_INT >= 32
-    val style = remember(plate, dark) { HazeStyle(
+    val style = remember(plate, dark, transparency) { HazeStyle(
         backgroundColor = plate,
-        tint = HazeTint(plate.copy(alpha = if (dark) 0.62f else 0.54f)),
+        tint = HazeTint(plate.copy(alpha = (if (dark) 0.88f else 0.82f) - 0.55f * transparency.coerceIn(0f, 1f))),
         blurRadius = 24.dp, noiseFactor = 0f,
-        fallbackTint = HazeTint(plate.copy(alpha = 0.96f))
+        fallbackTint = HazeTint(plate.copy(alpha = 0.96f - 0.38f * transparency.coerceIn(0f, 1f)))
     ) }
     return clip(shape)
         .hazeEffect(state, style = style) { blurEnabled = supported }

@@ -1,5 +1,6 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,8 +60,8 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
     var closing by remember { mutableStateOf(false) }
     val dismiss: () -> Unit = { closing = true }
     val latestDismiss by rememberUpdatedState(onDismiss)
-    Popup(popupPositionProvider = provider, onDismissRequest = dismiss,
-        properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)) {
+    val glass = bottom && LocalGlassEnabled.current
+    GlassPanelWindow(provider, dismiss, glass) {
         var placed by remember { mutableStateOf(false) }
         var opacity by remember { mutableFloatStateOf(0f) }
         LaunchedEffect(placed, closing) {
@@ -77,7 +78,6 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
             } while (fraction < 1f)
             if (closing) latestDismiss()
         }
-        val glass = bottom && LocalGlassEnabled.current
         Box(Modifier
             .width(if (wide) (config.screenWidthDp.dp - 48.dp).coerceAtMost(440.dp) else 268.dp.coerceAtMost(config.screenWidthDp.dp - 48.dp))
             .heightIn(max = (config.screenHeightDp.dp - 128.dp).coerceAtLeast(180.dp))
@@ -98,5 +98,28 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
                 }
             }
         }
+    }
+}
+
+/** HazeDialog ties source-window invalidation to the material window, unlike a raw Popup. */
+@Composable
+private fun GlassPanelWindow(provider: PopupPositionProvider, dismiss: () -> Unit,
+    glass: Boolean, content: @Composable () -> Unit) {
+    val state = com.afyzfur.afyzhub.ui.components.LocalGlassState.current
+    if (glass && state != null) {
+        dev.chrisbanes.haze.HazeDialog(state, onDismissRequest = dismiss,
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false)) {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.matchParentSize().clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null, onClick = dismiss))
+                Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+                    .navigationBarsPadding().imePadding().padding(bottom = 24.dp)) { content() }
+            }
+        }
+    } else {
+        Popup(popupPositionProvider = provider, onDismissRequest = dismiss,
+            properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)) { content() }
     }
 }

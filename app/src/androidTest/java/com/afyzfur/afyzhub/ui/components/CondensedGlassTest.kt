@@ -102,7 +102,9 @@ class CondensedGlassTest {
         compose.onNodeWithTag("effort-max").performClick()
         compose.runOnIdle { assertEquals(ThinkingEffort.MAX, effort) }
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation
-            .executeShellCommand("input keyevent 4").close()
+            .executeShellCommand("input keyevent 4").use { descriptor ->
+                java.io.FileInputStream(descriptor.fileDescriptor).use { it.readBytes() }
+            }
         compose.waitForIdle()
         compose.onNodeWithTag("thinking-sheet").assertDoesNotExist()
     }
