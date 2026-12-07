@@ -48,7 +48,7 @@
   <string name="ui_2445db35e509" formatted="false">"(qwen|qwq|qvq|通义)"</string>
   <string name="ui_2574cdf66c41" formatted="false">"关闭浏览器"</string>
   <string name="ui_27fc3c44360f" formatted="false">"测试这组配置"</string>
-  <string name="ui_284480e6290c" formatted="false">"越高越透。增强透视下输入的文字也会跟着变淡"</string>
+  <string name="ui_284480e6290c" formatted="false">"越高越透；只改变底层，输入文字、光标与控件始终清晰"</string>
   <string name="ui_28f3d050234f" formatted="false">"删除当前提示词分组"</string>
   <string name="ui_297318c2765c" formatted="false">"当前使用"</string>
   <string name="ui_2abdfd12448c" formatted="false">"删除这组配置及其中保存的 API Key"</string>
@@ -74,7 +74,7 @@
   <string name="ui_38fbe77e8438" formatted="false">"下午好"</string>
   <string name="ui_3ae10b7249db" formatted="false">"让画面复杂的头像不那么抢眼，0% 为不处理"</string>
   <string name="ui_3cd1d85095d0" formatted="false">"思考程度"</string>
-  <string name="ui_3cd58a38bcf7" formatted="false">"连文字一起透，能看见输入栏后面的消息"</string>
+  <string name="ui_3cd58a38bcf7" formatted="false">"可透出输入栏后面的消息，输入文字与控件保持清晰"</string>
   <string name="ui_3e44b2a93338" formatted="false">"全选"</string>
   <string name="ui_3f09fccffabd" formatted="false">"连接测试"</string>
   <string name="ui_3f188da9eead" formatted="false">"条]"</string>
@@ -280,7 +280,7 @@
   <string name="ui_d2ccbaa699f8" formatted="false">"角色卡文件不能超过 8 MB"</string>
   <string name="ui_d490709e1007" formatted="false">"身份、性格、背景和行为边界"</string>
   <string name="ui_d5247a5f3dca" formatted="false">"支持 JSON、PNG 角色卡；导入为新分组，不覆盖已有内容"</string>
-  <string name="ui_d571d9c547f4" formatted="false">"越高越透。悬浮样式下露出的背景更多，调低一些就够"</string>
+  <string name="ui_d571d9c547f4" formatted="false">"越高越透；凝光模式100%移除输入栏额外底色与模糊，文字保持清晰"</string>
   <string name="ui_d65e1a1ba803" formatted="false">"点击更换"</string>
   <string name="ui_d7d7ce790b9a" formatted="false">"配置"</string>
   <string name="ui_d7d97038a32a" formatted="false">"已置顶"</string>
