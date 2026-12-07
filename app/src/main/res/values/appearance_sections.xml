@@ -8,14 +8,7 @@
     <string name="appearance_avatars">头像</string>
     <string name="appearance_avatars_hint">显示开关、自定义图片与模糊</string>
     <string name="appearance_background">聊天背景</string>
-    <string name="appearance_background_hint">更换图片、裁剪、遮罩、模糊与凝光视效</string>
-    <string name="glow_visual_effect">凝光视效</string>
-    <string name="glow_visual_effect_off">关闭</string>
-    <string name="glow_visual_effect_on">开启 · 柔和彩光缓慢流动</string>
-    <string name="glow_visual_effect_hint">仅叠加低饱和渐变光晕，不替换壁纸；动画约20秒缓慢循环。</string>
-    <string name="glow_preview_title">凝光视效</string>
-    <string name="glow_preview_subtitle">柔和彩光缓慢流动</string>
-
+    <string name="appearance_background_hint">更换图片、裁剪、遮罩与模糊</string>
     <string name="appearance_input">顶栏与输入栏</string>
     <string name="appearance_input_hint">透明背景、悬浮样式与透视强度</string>
     <string name="appearance_opacity_hint">独立调节搜索、思考、正文和信息底色，实时预览</string>

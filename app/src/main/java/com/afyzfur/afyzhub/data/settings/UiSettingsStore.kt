@@ -207,10 +207,7 @@ internal class UiSettingsStore(private val dataStore: DataStore<Preferences>, sc
     }
 
     override suspend fun setBackgroundEffect(effect: ChatBackgroundEffect) {
-        dataStore.edit { prefs ->
-            prefs[backgroundEffectKey] = effect.id
-            if (effect == ChatBackgroundEffect.GLOW) prefs[backgroundModeKey] = ChatBackgroundMode.IMAGE.id
-        }
+        dataStore.edit { it[backgroundEffectKey] = effect.id }
     }
 
     override suspend fun setBackgroundBlur(value: Float) {

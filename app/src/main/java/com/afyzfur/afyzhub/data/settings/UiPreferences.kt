@@ -91,16 +91,13 @@ enum class ChatBackgroundEffect(val id: String, val label: String) {
     BLUR("blur", "模糊"),
 
     /** 先模糊再压暗 */
-    BOTH("both", "模糊 + 遮罩"),
-
-    /** OPPO 凝光灵感：背景图上覆盖缓慢流动的柔和彩色光晕 */
-    GLOW("glow", "凝光视效");
+    BOTH("both", "模糊 + 遮罩");
 
     /** 该效果是否用到遮罩强度 */
-    val usesDim: Boolean get() = this == DIM || this == BOTH
+    val usesDim: Boolean get() = this != BLUR
 
     /** 该效果是否用到模糊强度 */
-    val usesBlur: Boolean get() = this == BLUR || this == BOTH
+    val usesBlur: Boolean get() = this != DIM
 
     companion object {
         /**
