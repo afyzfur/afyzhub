@@ -79,6 +79,7 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
     }
     val panelShape = RoundedCornerShape(24.dp)
 
+    val closePanel = androidx.compose.runtime.rememberUpdatedState<() -> Unit>({ })
     @Composable fun Panel(alpha: Float) {
         SideEffect { onOpacityChanged(alpha) }
         Box(Modifier
@@ -106,7 +107,7 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
                     Box(Modifier.condensedGlass(panelShape, transparency, adjustable = true)) {
                         CompositionLocalProvider(
                             androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-                            LocalDismissFloatingPanel provides { }
+                            LocalDismissFloatingPanel provides closePanel.value
                         ) { Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content) }
                     }
                 }
@@ -115,7 +116,7 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
                     color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (bottom) 1f - transparency else 1f),
                     border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     shadowElevation = 8.dp) {
-                    CompositionLocalProvider(LocalDismissFloatingPanel provides { }) {
+                    CompositionLocalProvider(LocalDismissFloatingPanel provides closePanel.value) {
                         Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
                     }
                 }
@@ -124,7 +125,8 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
     }
 
     if (bottom) {
-        GlassPanelWindow(onDismiss = onDismiss, glass = glass, content = { alpha -> Panel(alpha) })
+        GlassPanelWindow(onDismiss = onDismiss, glass = glass, onDismissState = { closePanel.value = it },
+            content = { alpha -> Panel(alpha) })
     } else {
         var closing by remember { mutableStateOf(false) }
         var placed by remember { mutableStateOf(false) }
@@ -157,6 +159,7 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
 private fun GlassPanelWindow(
     onDismiss: () -> Unit,
     glass: Boolean,
+    onDismissState: ((() -> Unit) -> Unit),
     content: @Composable (Float) -> Unit
 ) {
     var closing by remember { mutableStateOf(false) }
@@ -176,6 +179,7 @@ private fun GlassPanelWindow(
         if (closing) latestDismiss()
     }
     val dismiss = { if (!closing) closing = true }
+    SideEffect { onDismissState(dismiss) }
     val state = com.afyzfur.afyzhub.ui.components.LocalGlassState.current
     val properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false,
         decorFitsSystemWindows = false)
