@@ -232,6 +232,8 @@ class ThinkingEffortSelectorTest {
                     java.io.FileInputStream(descriptor.fileDescriptor).use { it.readBytes() }
                 }
             compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(260)
+            compose.waitForIdle()
             compose.onNodeWithTag("thinking-sheet").assertDoesNotExist()
         }
     }

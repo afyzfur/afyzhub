@@ -106,6 +106,8 @@ class CondensedGlassTest {
                 java.io.FileInputStream(descriptor.fileDescriptor).use { it.readBytes() }
             }
         compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(260)
+        compose.waitForIdle()
         compose.onNodeWithTag("thinking-sheet").assertDoesNotExist()
     }
 
@@ -341,8 +343,7 @@ class CondensedGlassTest {
         compose.setContent { MaterialTheme {
             val state = remember { HazeState() }
             CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
-                Box(Modifier.fillMaxSize().glassSource(0f).background(Color.White))
-                if (open) com.afyzfur.afyzhub.ui.chat.FloatingPanel({ open = false; dismiss = true }, bottom = true,
+                    if (open) com.afyzfur.afyzhub.ui.chat.FloatingPanel({ open = false; dismiss = true }, bottom = true,
                     tag = "fade-panel") {
                     val close = com.afyzfur.afyzhub.ui.chat.LocalDismissFloatingPanel.current
                     val view = androidx.compose.ui.platform.LocalView.current
@@ -362,7 +363,7 @@ class CondensedGlassTest {
         compose.onNodeWithTag("fade-panel").assertIsDisplayed()
         compose.mainClock.advanceTimeBy(64)
         compose.waitForIdle()
-        fun scrim() = compose.onNodeWithTag("floating-panel-scrim").fetchSemanticsNode().config[
+        fun scrim() = compose.onNodeWithTag("floating-panel-scrim", useUnmergedTree = true).fetchSemanticsNode().config[
             com.afyzfur.afyzhub.ui.chat.ScrimOpacity]
         val entering = scrim()
         assertTrue("Scrim must have an intermediate enter opacity: $entering", entering > 0f && entering < 0.32f)
@@ -378,7 +379,7 @@ class CondensedGlassTest {
         assertTrue("Scrim must fade out before removal: $exiting", exiting > 0f && exiting < 0.32f)
         compose.runOnIdle { assertFalse(dismiss) }
         compose.mainClock.advanceTimeBy(240)
-        compose.onNodeWithTag("floating-panel-scrim").assertDoesNotExist()
+        compose.onNodeWithTag("floating-panel-scrim", useUnmergedTree = true).assertDoesNotExist()
         compose.runOnIdle { assertTrue(dismiss) }
         compose.mainClock.autoAdvance = true
     }

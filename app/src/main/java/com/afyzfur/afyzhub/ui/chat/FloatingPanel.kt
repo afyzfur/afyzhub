@@ -98,7 +98,7 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
                 latestDismiss()
             }
         }
-    GlassPanelWindow(provider, { closing = false }, glass, bottom, opacity) {
+    GlassPanelWindow(provider, { closing = true }, glass, bottom, opacity) {
         Box(Modifier
             .width(if (wide) (config.screenWidthDp.dp - 48.dp).coerceAtMost(440.dp) else 268.dp.coerceAtMost(config.screenWidthDp.dp - 48.dp))
             .heightIn(max = (config.screenHeightDp.dp - 128.dp).coerceAtLeast(180.dp))
@@ -165,6 +165,7 @@ private fun GlassPanelWindow(provider: PopupPositionProvider, onRemoveRequest: (
                 val window = (view.parent as? DialogWindowProvider)?.window
                 window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                 window?.setWindowAnimations(0)
+                window?.setDimAmount(0f)
                 onDispose { }
             }
             Box(Modifier.fillMaxSize()) {
