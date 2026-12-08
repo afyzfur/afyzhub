@@ -2,6 +2,11 @@ package com.afyzfur.afyzhub.ui.chat
 
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -95,13 +100,27 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
                 // The material must own the OUTER panel bounds. Do not attach haze to
                 // Surface's content node: Surface adds its own clipped/shadow graphics layer,
                 // which can expose an inset rectangular render-target boundary on device GPUs.
-                Box(Modifier.shadow(8.dp, panelShape).clip(panelShape)) {
-                    Box(Modifier.matchParentSize().condensedGlass(panelShape))
+                // A transparent glass plate must not show the rectangular/inner part of
+                // Android's elevation shadow. Draw that shadow outside the outline only.
+                Box {
+                    Box(Modifier.matchParentSize().drawWithCache {
+                        val outline = panelShape.createOutline(size, layoutDirection, this)
+                        val path = Path().apply {
+                            when (outline) {
+                                is Outline.Rounded -> addRoundRect(outline.roundRect)
+                                is Outline.Rectangle -> addRect(outline.rect)
+                                is Outline.Generic -> addPath(outline.path)
+                            }
+                        }
+                        onDrawWithContent { clipPath(path, ClipOp.Difference) { this@onDrawWithContent.drawContent() } }
+                    }.shadow(8.dp, panelShape, clip = false))
+                    Box(Modifier.condensedGlass(panelShape)) {
                     CompositionLocalProvider(
                         androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
                         LocalDismissFloatingPanel provides dismiss
                     ) {
                         Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
+                    }
                     }
                 }
             } else {

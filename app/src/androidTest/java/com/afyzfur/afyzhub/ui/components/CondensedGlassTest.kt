@@ -238,7 +238,13 @@ class CondensedGlassTest {
                 }
             }
         } }
-        fun pixels() = compose.onNodeWithTag("seam-panel").captureToImage().toPixelMap()
+        fun pixels(): androidx.compose.ui.graphics.PixelMap {
+            compose.mainClock.advanceTimeBy(260)
+            compose.waitForIdle()
+            compose.onNodeWithTag("seam-panel").assert(SemanticsMatcher.expectValue(
+                com.afyzfur.afyzhub.ui.chat.PanelOpacity, 1f))
+            return compose.onNodeWithTag("seam-panel").captureToImage().toPixelMap()
+        }
         for (theme in listOf(false, true)) {
             compose.runOnIdle { dark = theme; inset = 20.dp }
             val padded = pixels()
