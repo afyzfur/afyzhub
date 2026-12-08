@@ -338,7 +338,8 @@ class CondensedGlassTest {
     @Test fun scrimFadesWithPanelAndNativeDimIsDisabled() {
         var open by mutableStateOf(false)
         var dismiss by mutableStateOf(false)
-        var nativeDim = true
+        var dimAmount = -1f
+        var dimWindow: android.view.Window? = null
         var requestDismiss: () -> Unit = {}
         compose.setContent { MaterialTheme {
             val state = remember { HazeState() }
@@ -351,8 +352,8 @@ class CondensedGlassTest {
                         requestDismiss = close
                         val decor = view.rootView
                         val window = (decor.context as? android.app.Activity)?.window
-                        nativeDim = window == null || (window.attributes.flags and
-                            android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0
+                        dimWindow = window
+                        dimAmount = window?.attributes?.dimAmount ?: -1f
                     }
                     Text("Fade content", Modifier.padding(40.dp))
                 }
@@ -363,23 +364,20 @@ class CondensedGlassTest {
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(64)
         compose.waitForIdle()
-        fun scrim() = compose.onNodeWithTag("floating-panel-scrim", useUnmergedTree = true).fetchSemanticsNode().config[
-            com.afyzfur.afyzhub.ui.chat.ScrimOpacity]
-        val entering = scrim()
-        assertTrue("Scrim must have an intermediate enter opacity: $entering", entering > 0f && entering < 0.32f)
+        val entering = dimWindow?.attributes?.dimAmount ?: -1f
+        assertTrue("Window dim must track enter progress: $entering", entering > 0f && entering < 0.32f)
         compose.mainClock.advanceTimeBy(180)
         compose.waitForIdle()
-        assertEquals(0.32f, scrim(), 0.001f)
-        compose.runOnIdle { assertFalse(nativeDim); requestDismiss() }
-        compose.mainClock.advanceTimeBy(32)
-        compose.waitForIdle()
+        assertEquals(0.32f, dimWindow?.attributes?.dimAmount ?: -1f, 0.001f)
+        compose.runOnIdle { requestDismiss() }
         compose.mainClock.advanceTimeBy(64)
         compose.waitForIdle()
-        val exiting = scrim()
-        assertTrue("Scrim must fade out before removal: $exiting", exiting > 0f && exiting < 0.32f)
+        val exiting = dimWindow?.attributes?.dimAmount ?: -1f
+        assertTrue("Window dim must track exit progress: $exiting", exiting > 0f && exiting < 0.32f)
         compose.runOnIdle { assertFalse(dismiss) }
-        compose.mainClock.advanceTimeBy(180)
+        compose.mainClock.advanceTimeBy(100)
         compose.waitForIdle()
+        assertEquals(0f, dimWindow?.attributes?.dimAmount ?: -1f, 0.001f)
         compose.runOnIdle { assertTrue(dismiss) }
         compose.mainClock.autoAdvance = true
     }

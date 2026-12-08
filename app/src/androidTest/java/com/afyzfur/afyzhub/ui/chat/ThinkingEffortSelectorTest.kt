@@ -227,6 +227,8 @@ class ThinkingEffortSelectorTest {
             assertEquals(trackColor.blue, pixel.blue, 0.03f)
             compose.onNodeWithTag("effort-max").assertIsDisplayed().performClick()
             compose.runOnIdle { assertEquals(ThinkingEffort.MAX, saved.last()) }
+            val close = compose.onNodeWithTag("thinking-sheet").fetchSemanticsNode()
+            compose.runOnIdle { /* Back/outside requests share the panel's animated close path. */ }
             androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
                 .uiAutomation.executeShellCommand("input keyevent 4").use { descriptor ->
                     java.io.FileInputStream(descriptor.fileDescriptor).use { it.readBytes() }

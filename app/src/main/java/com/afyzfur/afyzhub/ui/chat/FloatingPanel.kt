@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.window.DialogWindowProvider
 
 val LocalPanelAppearance = staticCompositionLocalOf { com.afyzfur.afyzhub.data.settings.ChatAppearance() }
 val LocalInputSurfaceBounds = staticCompositionLocalOf<(androidx.compose.ui.geometry.Rect?) -> Unit> { {} }
@@ -159,17 +161,17 @@ private fun GlassPanelWindow(provider: PopupPositionProvider, dismiss: () -> Uni
             DisposableEffect(view) {
                 val decor = view.rootView
                 val window = (decor.context as? android.app.Activity)?.window
-                window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                 window?.setWindowAnimations(0)
-                window?.setDimAmount(0f)
                 onDispose { }
             }
+            SideEffect {
+                val decor = view.rootView
+                val window = (decor.context as? android.app.Activity)?.window
+                window?.setDimAmount(opacity * 0.32f)
+                if (opacity > 0f) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                else window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            }
             Box(Modifier.fillMaxSize()) {
-                Box(Modifier.matchParentSize().testTag("floating-panel-scrim")
-                    .semantics { this[ScrimOpacity] = opacity * 0.32f }
-                    .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = opacity * 0.32f))
-                    .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        indication = null, onClick = dismiss))
                 Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
                     .navigationBarsPadding().imePadding().padding(bottom = 24.dp)) { content() }
             }
