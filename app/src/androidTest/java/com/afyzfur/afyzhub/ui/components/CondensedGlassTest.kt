@@ -337,60 +337,53 @@ class CondensedGlassTest {
 
     @Test fun scrimFadesWithPanelAndNativeDimIsDisabled() {
         var open by mutableStateOf(false)
-        var dismiss by mutableStateOf(false)
-        var panelOpacity = 0f
+        var dismisses = 0
         var panelWindow: android.view.Window? = null
-        var requestDismiss: () -> Unit = {}
         compose.setContent { MaterialTheme {
             val state = remember { HazeState() }
             CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
                 Box(Modifier.fillMaxSize().glassSource(0f).background(Color.White))
                 if (open) com.afyzfur.afyzhub.ui.chat.FloatingPanel(
-                    onDismiss = { open = false; dismiss = true }, bottom = true, tag = "fade-panel",
-                    onOpacityChanged = { panelOpacity = it }
+                    onDismiss = { open = false; dismisses++ }, bottom = true, tag = "fade-panel"
                 ) {
                     val close = com.afyzfur.afyzhub.ui.chat.LocalDismissFloatingPanel.current
                     val view = androidx.compose.ui.platform.LocalView.current
-                    SideEffect {
-                        requestDismiss = close
-                        val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
-                        panelWindow = window
-                    }
-                    Text("Fade content", Modifier.padding(40.dp))
+                    SideEffect { panelWindow = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window }
+                    androidx.compose.material3.TextButton(onClick = close) { Text("Close fade") }
                 }
             }
         } }
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { open = true }
-        // Android owns the initial Dialog placement. Pump single frames and await layout,
-        // not a guessed 64ms from the host-window composition.
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        val panel = compose.onNodeWithTag("fade-panel")
+        panel.assertExists()
+        fun opacity() = panel.fetchSemanticsNode().config[com.afyzfur.afyzhub.ui.chat.PanelOpacity]
         var frames = 0
-        while (panelOpacity == 0f && frames++ < 30) {
+        while (opacity() == 0f && frames++ < 30) {
             compose.mainClock.advanceTimeByFrame()
             compose.waitForIdle()
         }
-        assertTrue("Enter must have an intermediate progress: $panelOpacity", panelOpacity > 0f && panelOpacity < 1f)
+        assertTrue("Enter must render an intermediate opacity: ${opacity()}", opacity() > 0f && opacity() < 1f)
+        val scrim = compose.onNodeWithTag("floating-panel-scrim", useUnmergedTree = true)
+        assertEquals(opacity() * 0.32f, scrim.fetchSemanticsNode().config[com.afyzfur.afyzhub.ui.chat.ScrimOpacity], 0.001f)
         compose.mainClock.advanceTimeBy(260)
-        compose.waitForIdle()
-        assertEquals(1f, panelOpacity, 0.001f)
+        assertEquals(1f, opacity(), 0.001f)
         compose.runOnIdle {
-            val window = requireNotNull(panelWindow)
-            assertEquals(0, window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            requestDismiss()
+            assertEquals(0, requireNotNull(panelWindow).attributes.flags and android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         }
-        frames = 0
-        while (panelOpacity == 1f && frames++ < 30) {
-            compose.mainClock.advanceTimeByFrame()
-            compose.waitForIdle()
-        }
-        assertTrue("Exit must have an intermediate progress: $panelOpacity", panelOpacity > 0f && panelOpacity < 1f)
-        compose.runOnIdle { assertFalse(dismiss) }
+        compose.onNodeWithText("Close fade").performClick()
+        compose.mainClock.advanceTimeBy(48)
+        assertTrue("Exit must render intermediate opacity: ${opacity()}", opacity() > 0f && opacity() < 1f)
+        assertEquals(opacity() * 0.32f, scrim.fetchSemanticsNode().config[com.afyzfur.afyzhub.ui.chat.ScrimOpacity], 0.001f)
+        assertEquals(0, dismisses)
         compose.mainClock.advanceTimeBy(260)
-        compose.waitForIdle()
-        assertEquals(0f, panelOpacity, 0.001f)
-        compose.runOnIdle { assertTrue(dismiss) }
         compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        panel.assertDoesNotExist()
+        assertEquals(1, dismisses)
     }
 
     @Test fun inputBoundsReportActualPlateAndUpdateForFloatingLayoutAndDispose() {

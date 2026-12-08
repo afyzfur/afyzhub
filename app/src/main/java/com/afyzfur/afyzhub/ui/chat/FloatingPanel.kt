@@ -59,7 +59,7 @@ internal class FloatingPanelPosition(private val touch: Offset, private val marg
  */
 @Composable
 fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean = false,
-    tag: String = "floating-panel", contentPadding: Dp = 8.dp, onOpacityChanged: (Float) -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+    tag: String = "floating-panel", contentPadding: Dp = 8.dp, content: @Composable ColumnScope.() -> Unit) {
     val touch = LocalFloatingPress.current.let { current -> remember { current } }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val config = androidx.compose.ui.platform.LocalConfiguration.current
@@ -97,7 +97,7 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
             } while (fraction < 1f)
             if (closing) latestDismiss()
         }
-        SideEffect { progress.floatValue = opacity; onOpacityChanged(opacity) }
+        SideEffect { progress.floatValue = opacity }
         Box(Modifier
             .width(if (wide) (config.screenWidthDp.dp - 48.dp).coerceAtMost(440.dp) else 268.dp.coerceAtMost(config.screenWidthDp.dp - 48.dp))
             .heightIn(max = (config.screenHeightDp.dp - 128.dp).coerceAtLeast(180.dp))
