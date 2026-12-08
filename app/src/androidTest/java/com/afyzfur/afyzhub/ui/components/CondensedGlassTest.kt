@@ -251,7 +251,7 @@ class CondensedGlassTest {
             for (side in listOf(false, true)) {
                 val inner = if (side) padded.width-(23*dp).toInt() else (23*dp).toInt()
                 val outer = if (side) padded.width-(17*dp).toInt() else (17*dp).toInt()
-                assertTrue("No inner rectangular edge (dark=$theme side=$side)",
+                assertTrue("No inner rectangular edge (dark=$theme side=$side dims=${padded.width}x${padded.height} dp=$dp inner=${padded[inner,y]} outer=${padded[outer,y]})",
                     distance(padded[inner,y], padded[outer,y]) < 0.04f)
             }
             compose.runOnIdle { inset = 0.dp }
