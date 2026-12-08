@@ -162,26 +162,18 @@ private fun GlassPanelWindow(
     var closing by remember { mutableStateOf(false) }
     var opacity by remember { mutableFloatStateOf(0f) }
     val latestDismiss by rememberUpdatedState(onDismiss)
-    LaunchedEffect(Unit) {
-        val started = withFrameNanos { it }
-        var fraction: Float
-        do {
-            fraction = withFrameNanos { ((it - started).toFloat() / 180_000_000L).coerceIn(0f, 1f) }
-            val eased = fraction * fraction * (3f - 2f * fraction)
-            opacity = eased
-        } while (fraction < 1f)
-    }
     LaunchedEffect(closing) {
-        if (!closing) return@LaunchedEffect
         val from = opacity
+        val target = if (closing) 0f else 1f
+        val duration = if (closing) 140_000_000L else 180_000_000L
         val started = withFrameNanos { it }
         var fraction: Float
         do {
-            fraction = withFrameNanos { ((it - started).toFloat() / 140_000_000L).coerceIn(0f, 1f) }
+            fraction = withFrameNanos { ((it - started).toFloat() / duration).coerceIn(0f, 1f) }
             val eased = fraction * fraction * (3f - 2f * fraction)
-            opacity = from * (1f - eased)
+            opacity = from + (target - from) * eased
         } while (fraction < 1f)
-        latestDismiss()
+        if (closing) latestDismiss()
     }
     val dismiss = { if (!closing) closing = true }
     val state = com.afyzfur.afyzhub.ui.components.LocalGlassState.current
