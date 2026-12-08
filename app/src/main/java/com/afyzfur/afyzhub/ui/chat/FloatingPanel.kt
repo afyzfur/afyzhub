@@ -158,14 +158,12 @@ private fun GlassPanelWindow(provider: PopupPositionProvider, dismiss: () -> Uni
         val dialogContent: @Composable () -> Unit = {
             val view = androidx.compose.ui.platform.LocalView.current
             DisposableEffect(view) {
-                val decor = view.rootView
-                val window = (decor.context as? android.app.Activity)?.window
+                val window = (view.parent as? DialogWindowProvider)?.window
                 window?.setWindowAnimations(0)
                 onDispose { }
             }
             SideEffect {
-                val decor = view.rootView
-                val window = (decor.context as? android.app.Activity)?.window
+                val window = (view.parent as? DialogWindowProvider)?.window
                 window?.setDimAmount(opacity * 0.32f)
                 if (opacity > 0f) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                 else window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)

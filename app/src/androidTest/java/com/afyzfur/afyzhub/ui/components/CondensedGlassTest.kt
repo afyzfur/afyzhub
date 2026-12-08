@@ -350,8 +350,7 @@ class CondensedGlassTest {
                     val view = androidx.compose.ui.platform.LocalView.current
                     SideEffect {
                         requestDismiss = close
-                        val decor = view.rootView
-                        val window = (decor.context as? android.app.Activity)?.window
+                        val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
                         dimWindow = window
                         dimAmount = window?.attributes?.dimAmount ?: -1f
                     }
