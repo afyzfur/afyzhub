@@ -344,6 +344,7 @@ class CondensedGlassTest {
         compose.setContent { MaterialTheme {
             val state = remember { HazeState() }
             CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                Box(Modifier.fillMaxSize().glassSource(0f).background(Color.White))
                 if (open) com.afyzfur.afyzhub.ui.chat.FloatingPanel(
                     onDismiss = { open = false; dismiss = true }, bottom = true, tag = "fade-panel",
                     onOpacityChanged = { panelOpacity = it }
@@ -359,6 +360,7 @@ class CondensedGlassTest {
                 }
             }
         } }
+        compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { open = true }
         // Android owns the initial Dialog placement. Pump single frames and await layout,
