@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.DialogWindowProvider
 
 val LocalPanelAppearance = staticCompositionLocalOf { com.afyzfur.afyzhub.data.settings.ChatAppearance() }
 val LocalInputSurfaceBounds = staticCompositionLocalOf<(androidx.compose.ui.geometry.Rect?) -> Unit> { {} }
