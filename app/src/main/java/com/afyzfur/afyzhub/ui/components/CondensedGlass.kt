@@ -91,7 +91,8 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
             drawOutline(outline, Brush.linearGradient(listOf(
                 Color.White.copy(alpha = if (dark) 0.30f else 0.76f),
                 Color.White.copy(alpha = 0.06f),
-                Color.Black.copy(alpha = if (dark) 0.32f else 0.12f)
+                if (inputMaterial) Color.White.copy(alpha = if (dark) 0.22f else 0.32f)
+                else Color.Black.copy(alpha = if (dark) 0.32f else 0.12f)
             ), start = Offset.Zero, end = Offset(size.width, size.height)), style = Stroke(stroke))
             val point = lightPosition.value.takeIf { it != Offset.Unspecified }
                 ?: Offset(size.width * 0.25f, 0f)

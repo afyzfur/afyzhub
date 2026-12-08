@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -88,13 +90,28 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
                 alpha = opacity
                 if (glass) { scaleX = 0.97f + 0.03f * opacity; scaleY = scaleX }
             }) {
-            Surface(shape = RoundedCornerShape(24.dp),
-                color = if (glass) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
-                modifier = if (glass) Modifier.condensedGlass(RoundedCornerShape(24.dp)) else Modifier,
-                border = if (glass) null else BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                shadowElevation = 8.dp) {
-                CompositionLocalProvider(LocalDismissFloatingPanel provides dismiss) {
-                    Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
+            val panelShape = RoundedCornerShape(24.dp)
+            if (glass) {
+                // The material must own the OUTER panel bounds. Do not attach haze to
+                // Surface's content node: Surface adds its own clipped/shadow graphics layer,
+                // which can expose an inset rectangular render-target boundary on device GPUs.
+                Box(Modifier.shadow(8.dp, panelShape).clip(panelShape)) {
+                    Box(Modifier.matchParentSize().condensedGlass(panelShape))
+                    CompositionLocalProvider(
+                        androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                        LocalDismissFloatingPanel provides dismiss
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
+                    }
+                }
+            } else {
+                Surface(shape = panelShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                    shadowElevation = 8.dp) {
+                    CompositionLocalProvider(LocalDismissFloatingPanel provides dismiss) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
+                    }
                 }
             }
         }

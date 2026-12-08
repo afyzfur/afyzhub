@@ -223,4 +223,69 @@ class CondensedGlassTest {
                 tinted[tinted.width*3/4, (30*d).toInt()])
         }
     }
+
+    @Test fun floatingMaterialIsContinuousAcrossContentInsetsInLightAndDarkThemes() {
+        var dark by mutableStateOf(false)
+        var inset by mutableStateOf(20.dp)
+        compose.setContent { MaterialTheme(colorScheme = if (dark)
+            androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+            val state = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                Box(Modifier.fillMaxSize().glassSource(0f).background(Color(0xFF397A63)))
+                com.afyzfur.afyzhub.ui.chat.FloatingPanel({}, bottom = true, wide = true,
+                    tag = "seam-panel") {
+                    Box(Modifier.fillMaxWidth().height(260.dp).padding(inset))
+                }
+            }
+        } }
+        fun pixels() = compose.onNodeWithTag("seam-panel").captureToImage().toPixelMap()
+        for (theme in listOf(false, true)) {
+            compose.runOnIdle { dark = theme; inset = 20.dp }
+            val padded = pixels()
+            val dp = compose.density.density
+            // A uniform source must stay continuous across the 20dp content inset, not
+            // produce the sharp rectangular change in the user's model/thinking screenshots.
+            val y = padded.height / 2
+            fun distance(a: Color, b: Color) = kotlin.math.abs(a.red-b.red) +
+                kotlin.math.abs(a.green-b.green) + kotlin.math.abs(a.blue-b.blue)
+            for (side in listOf(false, true)) {
+                val inner = if (side) padded.width-(23*dp).toInt() else (23*dp).toInt()
+                val outer = if (side) padded.width-(17*dp).toInt() else (17*dp).toInt()
+                assertTrue("No inner rectangular edge (dark=$theme side=$side)",
+                    distance(padded[inner,y], padded[outer,y]) < 0.04f)
+            }
+            compose.runOnIdle { inset = 0.dp }
+            val unpadded = pixels()
+            for (py in 12 until padded.height-12 step 13)
+                for (px in 12 until padded.width-12 step 13)
+                    assertTrue("Content padding must not resize or tint the plate", distance(padded[px,py], unpadded[px,py]) < 0.02f)
+        }
+    }
+
+    @Test fun restingInputRimRemainsVisibleOnRightInBothThemes() {
+        var dark by mutableStateOf(false)
+        compose.setContent { MaterialTheme(colorScheme = if (dark)
+            androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+            val state = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                Box(Modifier.fillMaxWidth().background(Color(0xFF202020))) {
+                    Box(Modifier.matchParentSize().glassSource(0f).background(Color(0xFF202020)))
+                    com.afyzfur.afyzhub.ui.chat.ChatInputBar(value = "", onValueChange = {}, onSend = {},
+                        onStop = {}, providerLabel = "", isLoading = false, transparent = true,
+                        seeThrough = 1f, floating = true, previewOnly = true, applyWindowInsets = false)
+                }
+            }
+        } }
+        for (theme in listOf(false, true)) {
+            compose.runOnIdle { dark = theme }
+            val image = compose.onNodeWithTag("chat-input-surface").captureToImage().toPixelMap()
+            val y = image.height / 2
+            var brightest = 0f
+            for (x in image.width-4 until image.width) {
+                val c = image[x,y]
+                brightest = maxOf(brightest, (c.red+c.green+c.blue)/3f)
+            }
+            assertTrue("Resting right edge should be brighter than backdrop (dark=$theme)", brightest > 0.14f)
+        }
+    }
 }
