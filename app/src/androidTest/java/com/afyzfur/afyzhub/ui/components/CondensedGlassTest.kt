@@ -362,6 +362,7 @@ class CondensedGlassTest {
         } }
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { open = true }
+        compose.mainClock.advanceTimeByFrame()
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(64)
         compose.waitForIdle()
@@ -370,11 +371,13 @@ class CondensedGlassTest {
         compose.waitForIdle()
         assertEquals(1f, panelOpacity, 0.001f)
         compose.runOnIdle { assertFalse(nativeDim); requestDismiss() }
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(64)
         compose.waitForIdle()
         assertTrue("Scrim uses panel exit progress: $panelOpacity", panelOpacity > 0f && panelOpacity < 1f)
         compose.runOnIdle { assertFalse(dismiss) }
-        compose.mainClock.advanceTimeBy(100)
+        compose.mainClock.advanceTimeBy(180)
         compose.waitForIdle()
         assertEquals(0f, panelOpacity, 0.001f)
         compose.runOnIdle { assertTrue(dismiss) }
