@@ -294,4 +294,85 @@ class CondensedGlassTest {
             assertTrue("Resting right edge should be brighter than backdrop (dark=$theme)", brightest > 0.14f)
         }
     }
+
+    @Test fun modelAndThinkingPlateStrengthIsIndependentAndForegroundRemainsReadable() {
+        var model by mutableStateOf(0f)
+        var thinking by mutableStateOf(0f)
+        var modelPanel by mutableStateOf(true)
+        compose.setContent { MaterialTheme {
+            val state = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true,
+                com.afyzfur.afyzhub.ui.chat.LocalPanelAppearance provides
+                    com.afyzfur.afyzhub.data.settings.ChatAppearance(modelPanelSeeThrough = model,
+                        thinkingPanelSeeThrough = thinking)) {
+                Box(Modifier.fillMaxSize().glassSource(0f).background(Color.Red))
+                androidx.compose.runtime.key(modelPanel) {
+                    com.afyzfur.afyzhub.ui.chat.FloatingPanel({}, bottom = true, wide = true,
+                        tag = if (modelPanel) "model-picker-popup" else "thinking-sheet") {
+                        Text("Readable panel", Modifier.padding(40.dp))
+                    }
+                }
+            }
+        } }
+        fun plate(): androidx.compose.ui.graphics.PixelMap {
+            compose.mainClock.advanceTimeBy(300)
+            return compose.onNodeWithTag(if (modelPanel) "model-picker-popup" else "thinking-sheet")
+                .captureToImage().toPixelMap()
+        }
+        fun center(image: androidx.compose.ui.graphics.PixelMap) = image[image.width/2, image.height-10]
+        val modelOpaque = center(plate())
+        compose.runOnIdle { thinking = 1f }
+        assertEquals("Thinking preference must not change model panel", modelOpaque, center(plate()))
+        compose.runOnIdle { model = 1f }
+        assertNotEquals("Model strength must change actual plate pixels", modelOpaque, center(plate()))
+        compose.onNodeWithText("Readable panel").assertIsDisplayed()
+        compose.runOnIdle { modelPanel = false }
+        val thinkingClear = center(plate())
+        compose.runOnIdle { thinking = 0f }
+        assertNotEquals("Thinking strength must change actual plate pixels", thinkingClear, center(plate()))
+        compose.onNodeWithText("Readable panel").assertIsDisplayed()
+    }
+
+    @Test fun scrimFadesWithPanelAndNativeDimIsDisabled() {
+        var open by mutableStateOf(false)
+        var dismiss by mutableStateOf(false)
+        var nativeDim = true
+        var requestDismiss: () -> Unit = {}
+        compose.setContent { MaterialTheme {
+            val state = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                Box(Modifier.fillMaxSize().glassSource(0f).background(Color.White))
+                if (open) com.afyzfur.afyzhub.ui.chat.FloatingPanel({ open = false; dismiss = true }, bottom = true,
+                    tag = "fade-panel") {
+                    val close = com.afyzfur.afyzhub.ui.chat.LocalDismissFloatingPanel.current
+                    val view = androidx.compose.ui.platform.LocalView.current
+                    SideEffect {
+                        requestDismiss = close
+                        val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+                        nativeDim = window == null || (window.attributes.flags and
+                            android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0
+                    }
+                    Text("Fade content", Modifier.padding(40.dp))
+                }
+            }
+        } }
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { open = true }
+        compose.mainClock.advanceTimeBy(64)
+        fun scrim() = compose.onNodeWithTag("floating-panel-scrim").fetchSemanticsNode().config[
+            com.afyzfur.afyzhub.ui.chat.ScrimOpacity]
+        val entering = scrim()
+        assertTrue("Scrim must have an intermediate enter opacity: $entering", entering > 0f && entering < 0.32f)
+        compose.mainClock.advanceTimeBy(240)
+        assertEquals(0.32f, scrim(), 0.001f)
+        compose.runOnIdle { assertFalse(nativeDim); requestDismiss() }
+        compose.mainClock.advanceTimeBy(64)
+        val exiting = scrim()
+        assertTrue("Scrim must fade out before removal: $exiting", exiting > 0f && exiting < 0.32f)
+        compose.runOnIdle { assertFalse(dismiss) }
+        compose.mainClock.advanceTimeBy(240)
+        compose.onNodeWithTag("floating-panel-scrim").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(dismiss) }
+        compose.mainClock.autoAdvance = true
+    }
 }

@@ -39,7 +39,7 @@ fun Modifier.glassSource(z: Float): Modifier {
 @OptIn(ExperimentalHazeApi::class)
 @Composable
 fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
-    enhanced: Boolean = false, sourceLimit: Float? = null): Modifier {
+    enhanced: Boolean = false, sourceLimit: Float? = null, adjustable: Boolean = false): Modifier {
     val state = LocalGlassState.current
     if (!LocalGlassEnabled.current || state == null) return this
     val plate = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -53,13 +53,14 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     val strength = transparency.coerceIn(0f, 1f)
     // Input transparency must have a real clear endpoint. Popovers keep their fixed material.
     val inputMaterial = sourceLimit != null
-    val style = remember(plate, dark, strength, enhanced, inputMaterial) { HazeStyle(
+    val adjustableMaterial = inputMaterial || adjustable
+    val style = remember(plate, dark, strength, enhanced, adjustableMaterial) { HazeStyle(
         backgroundColor = plate,
-        tint = HazeTint(plate.copy(alpha = if (inputMaterial) (1f - strength) * (if (enhanced) 0.72f else 0.88f)
+        tint = HazeTint(plate.copy(alpha = if (adjustableMaterial) (1f - strength) * (if (enhanced) 0.72f else 0.88f)
             else (if (dark) 0.88f else 0.82f) - 0.55f * strength)),
-        blurRadius = if (inputMaterial) (24f * (1f - strength)).dp else 24.dp,
+        blurRadius = if (adjustableMaterial) (24f * (1f - strength)).dp else 24.dp,
         noiseFactor = 0f,
-        fallbackTint = HazeTint(plate.copy(alpha = if (inputMaterial) 1f - strength else 0.96f - 0.38f * strength))
+        fallbackTint = HazeTint(plate.copy(alpha = if (adjustableMaterial) 1f - strength else 0.96f - 0.38f * strength))
     ) }
     return clip(shape)
         .hazeEffect(state, style = style) {

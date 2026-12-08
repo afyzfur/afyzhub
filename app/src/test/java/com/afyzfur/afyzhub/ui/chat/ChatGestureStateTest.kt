@@ -65,4 +65,16 @@ class ChatGestureStateTest {
         val atBottom = ChatGestureState(8f, 32f, 144f, drawerEligible = true, drawerInitiallyOpen = false, keyboardCanShow = true)
         assertEquals(-1, atBottom.move(0f, -145f).keyboardAction)
     }
+
+    @Test fun inputStartDoesNotOpenDrawerButOutsideStartAndExistingCloseKeepWorking() {
+        val input = state(edge = drawerGestureEligible(false, false, true))
+        assertFalse(input.move(100f, 1f).consume)
+        assertFalse(input.drawerTargetOpen)
+        val outside = state(edge = drawerGestureEligible(false, false, false))
+        assertEquals(true, outside.move(100f, 1f).drawerTarget)
+        val closing = state(edge = drawerGestureEligible(true, true, true), open = true)
+        assertEquals(false, closing.move(-100f, 1f).drawerTarget)
+        val vertical = state(edge = drawerGestureEligible(false, false, true))
+        assertEquals(-1, vertical.move(0f, -100f).keyboardAction)
+    }
 }

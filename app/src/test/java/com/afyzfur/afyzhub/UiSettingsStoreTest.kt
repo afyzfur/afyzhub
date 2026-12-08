@@ -67,4 +67,21 @@ class UiSettingsStoreTest {
         store.setCondensedGlass(true)
         assertTrue(store.uiPreferencesFlow.first().chatAppearance.condensedGlass)
     }
+
+    @Test fun panelTransparenciesPersistIndependentlyAndClampWithoutChangingInput() = runTest {
+        val raw = MemoryStore()
+        val store = UiSettingsStore(raw, backgroundScope)
+        store.setInputBarSeeThrough(0.6f)
+        store.setModelPanelSeeThrough(0.8f)
+        store.setThinkingPanelSeeThrough(0.2f)
+        val restored = UiSettingsStore(raw, backgroundScope).uiPreferencesFlow.first().chatAppearance
+        assertEquals(0.8f, restored.modelPanelSeeThrough)
+        assertEquals(0.2f, restored.thinkingPanelSeeThrough)
+        assertEquals(0.6f, restored.inputBarSeeThrough)
+        store.setModelPanelSeeThrough(2f)
+        store.setThinkingPanelSeeThrough(-1f)
+        val clamped = store.uiPreferencesFlow.first().chatAppearance
+        assertEquals(1f, clamped.modelPanelSeeThrough)
+        assertEquals(0f, clamped.thinkingPanelSeeThrough)
+    }
 }

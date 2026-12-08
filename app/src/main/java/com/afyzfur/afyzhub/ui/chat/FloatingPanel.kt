@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -30,6 +31,9 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 
+val LocalPanelAppearance = staticCompositionLocalOf { com.afyzfur.afyzhub.data.settings.ChatAppearance() }
+val LocalInputSurfaceBounds = staticCompositionLocalOf<(androidx.compose.ui.geometry.Rect?) -> Unit> { {} }
+internal val ScrimOpacity = SemanticsPropertyKey<Float>("ScrimOpacity")
 val LocalFloatingPress = staticCompositionLocalOf { Offset.Unspecified }
 val LocalDismissFloatingPanel = staticCompositionLocalOf<() -> Unit> { {} }
 internal val PanelOpacity = SemanticsPropertyKey<Float>("PanelOpacity")
@@ -68,9 +72,11 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
     val dismiss: () -> Unit = { closing = true }
     val latestDismiss by rememberUpdatedState(onDismiss)
     val glass = bottom && LocalGlassEnabled.current
-    GlassPanelWindow(provider, dismiss, glass) {
-        var placed by remember { mutableStateOf(false) }
-        var opacity by remember { mutableFloatStateOf(0f) }
+    val appearance = LocalPanelAppearance.current
+    val transparency = if (tag == "model-picker-popup") appearance.modelPanelSeeThrough else appearance.thinkingPanelSeeThrough
+    var placed by remember { mutableStateOf(false) }
+    var opacity by remember { mutableFloatStateOf(0f) }
+
         LaunchedEffect(placed, closing) {
             if (!placed) return@LaunchedEffect
             val from = opacity
@@ -85,6 +91,7 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
             } while (fraction < 1f)
             if (closing) latestDismiss()
         }
+    GlassPanelWindow(provider, dismiss, glass, bottom, opacity) {
         Box(Modifier
             .width(if (wide) (config.screenWidthDp.dp - 48.dp).coerceAtMost(440.dp) else 268.dp.coerceAtMost(config.screenWidthDp.dp - 48.dp))
             .heightIn(max = (config.screenHeightDp.dp - 128.dp).coerceAtLeast(180.dp))
@@ -114,7 +121,7 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
                         }
                         onDrawWithContent { clipPath(path, ClipOp.Difference) { this@onDrawWithContent.drawContent() } }
                     }.shadow(8.dp, panelShape, clip = false))
-                    Box(Modifier.condensedGlass(panelShape)) {
+                    Box(Modifier.condensedGlass(panelShape, transparency, adjustable = true)) {
                     CompositionLocalProvider(
                         androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
                         LocalDismissFloatingPanel provides dismiss
@@ -125,7 +132,7 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
                 }
             } else {
                 Surface(shape = panelShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (bottom) 1f - transparency else 1f),
                     border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     shadowElevation = 8.dp) {
                     CompositionLocalProvider(LocalDismissFloatingPanel provides dismiss) {
@@ -137,23 +144,34 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
     }
 }
 
-/** HazeDialog ties source-window invalidation to the material window, unlike a raw Popup. */
+/** One progress value owns the panel and scrim; native window dimming is disabled. */
 @Composable
 private fun GlassPanelWindow(provider: PopupPositionProvider, dismiss: () -> Unit,
-    glass: Boolean, content: @Composable () -> Unit) {
+    glass: Boolean, bottom: Boolean, opacity: Float, content: @Composable () -> Unit) {
     val state = com.afyzfur.afyzhub.ui.components.LocalGlassState.current
-    if (glass && state != null) {
-        dev.chrisbanes.haze.HazeDialog(state, onDismissRequest = dismiss,
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false)) {
+    if (bottom) {
+        val properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false)
+        val dialogContent: @Composable () -> Unit = {
+            val view = androidx.compose.ui.platform.LocalView.current
+            DisposableEffect(view) {
+                val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+                window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                window?.setWindowAnimations(0)
+                onDispose { }
+            }
             Box(Modifier.fillMaxSize()) {
-                Box(Modifier.matchParentSize().clickable(
-                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                    indication = null, onClick = dismiss))
+                Box(Modifier.matchParentSize().testTag("floating-panel-scrim")
+                    .semantics { this[ScrimOpacity] = opacity * 0.32f }
+                    .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = opacity * 0.32f))
+                    .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null, onClick = dismiss))
                 Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
                     .navigationBarsPadding().imePadding().padding(bottom = 24.dp)) { content() }
             }
         }
+        if (glass && state != null) dev.chrisbanes.haze.HazeDialog(state, dismiss, properties, dialogContent)
+        else androidx.compose.ui.window.Dialog(dismiss, properties, dialogContent)
     } else {
         Popup(popupPositionProvider = provider, onDismissRequest = dismiss,
             properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)) { content() }

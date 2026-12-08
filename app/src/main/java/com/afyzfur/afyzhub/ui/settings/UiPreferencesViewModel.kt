@@ -76,6 +76,8 @@ class UiPreferencesViewModel(
         viewModelScope.launch { repository.setAvatarMode(mode) }
     }
 
+    fun setModelPanelSeeThrough(value: Float) { viewModelScope.launch { repository.setModelPanelSeeThrough(value) } }
+    fun setThinkingPanelSeeThrough(value: Float) { viewModelScope.launch { repository.setThinkingPanelSeeThrough(value) } }
     fun setCondensedGlass(enabled: Boolean) {
         viewModelScope.launch { repository.setCondensedGlass(enabled) }
     }

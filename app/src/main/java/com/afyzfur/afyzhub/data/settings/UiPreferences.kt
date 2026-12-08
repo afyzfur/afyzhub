@@ -190,6 +190,8 @@ data class MessageDisplayOptions(
  * 由聊天页整体接收，避免为每项单独穿参。
  */
 data class ChatAppearance(
+    val modelPanelSeeThrough: Float = 0.35f,
+    val thinkingPanelSeeThrough: Float = 0.35f,
     val condensedGlass: Boolean = true,
     val animation: ChatAnimation = ChatAnimation.FADE,
     /**

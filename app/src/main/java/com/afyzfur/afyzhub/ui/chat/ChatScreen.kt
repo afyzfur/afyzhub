@@ -95,11 +95,15 @@ fun ChatScreen(
     viewModel: ChatViewModel = koinViewModel()
 ) {
     val uiPreferences by hostViewModel.uiPreferences.collectAsState()
+    val inputSurfaceScreenBounds = remember { mutableStateOf<Rect?>(null) }
+    val reportInputBounds = remember { { bounds: Rect? -> inputSurfaceScreenBounds.value = bounds } }
     val glassState = remember { dev.chrisbanes.haze.HazeState() }
     var floatingPress by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }
     androidx.compose.runtime.CompositionLocalProvider(
         com.afyzfur.afyzhub.ui.components.LocalGlassState provides glassState,
         com.afyzfur.afyzhub.ui.components.LocalGlassEnabled provides uiPreferences.chatAppearance.condensedGlass,
+        LocalPanelAppearance provides uiPreferences.chatAppearance,
+        LocalInputSurfaceBounds provides reportInputBounds,
         LocalFloatingPress provides floatingPress) {
 
     val conversations by hostViewModel.conversations.collectAsState()
@@ -301,7 +305,9 @@ fun ChatScreen(
                         keyboardTrigger = with(density) { 48.dp.toPx() },
                         keyboardCanShow = keyboardBottomState.value && !listState.isScrollInProgress,
                         // 主聊天页全屏横向唤出/收起；方向锁定后不与竖向键盘手势混用。
-                        drawerEligible = !openAtDown || down.position.x >= drawerWidthState.value - with(density) { 24.dp.toPx() },
+                        drawerEligible = drawerGestureEligible(openAtDown,
+                            down.position.x >= drawerWidthState.value - with(density) { 24.dp.toPx() },
+                            inputSurfaceScreenBounds.value?.contains(down.position + rootScreenOrigin.value) == true),
                         drawerInitiallyOpen = drawerTargetState.value
                     )
                     var lastScreen = down.position + rootScreenOrigin.value

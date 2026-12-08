@@ -100,6 +100,8 @@ internal class UiSettingsStore(private val dataStore: DataStore<Preferences>, sc
             shufflePrompts = prefs[shufflePromptsKey] ?: true,
             palette = ThemePalette.fromId(prefs[paletteKey]),
             chatAppearance = ChatAppearance(
+                modelPanelSeeThrough = (prefs[floatPreferencesKey("model_panel_see_through")] ?: 0.35f).coerceIn(0f, 1f),
+                thinkingPanelSeeThrough = (prefs[floatPreferencesKey("thinking_panel_see_through")] ?: 0.35f).coerceIn(0f, 1f),
                 condensedGlass = prefs[booleanPreferencesKey("condensed_glass")] ?: true,
                  animation = ChatAnimation.fromId(prefs[chatAnimationKey]),
                 // 默认值写在这里而非只改 ChatAppearance 的构造默认：
@@ -199,6 +201,12 @@ internal class UiSettingsStore(private val dataStore: DataStore<Preferences>, sc
         dataStore.edit { it[avatarModeKey] = mode.id }
     }
 
+    override suspend fun setModelPanelSeeThrough(value: Float) {
+        dataStore.edit { it[floatPreferencesKey("model_panel_see_through")] = value.coerceIn(0f, 1f) }
+    }
+    override suspend fun setThinkingPanelSeeThrough(value: Float) {
+        dataStore.edit { it[floatPreferencesKey("thinking_panel_see_through")] = value.coerceIn(0f, 1f) }
+    }
     override suspend fun setCondensedGlass(enabled: Boolean) {
         dataStore.edit { it[booleanPreferencesKey("condensed_glass")] = enabled }
     }

@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -118,6 +119,8 @@ fun ChatInputBar(
     modifier: Modifier = Modifier,
     onSurfacePositioned: (LayoutCoordinates) -> Unit = {}
 ) {
+    val reportBounds = com.afyzfur.afyzhub.ui.chat.LocalInputSurfaceBounds.current
+    androidx.compose.runtime.DisposableEffect(reportBounds) { onDispose { reportBounds(null) } }
     val density = LocalDensity.current
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -178,7 +181,11 @@ fun ChatInputBar(
         Box(
             modifier = Modifier.fillMaxWidth()
                 .testTag("chat-input-surface")
-                .onGloballyPositioned(onSurfacePositioned)
+                .onGloballyPositioned { coordinates ->
+                    reportBounds(androidx.compose.ui.geometry.Rect(coordinates.positionOnScreen(),
+                        androidx.compose.ui.geometry.Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat())))
+                    onSurfacePositioned(coordinates)
+                }
                 .graphicsLayer {
                     // Control colors stay opaque and identical in both transparency modes.
                     this.alpha = 1f

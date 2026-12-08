@@ -78,3 +78,7 @@ internal class ChatGestureState(
     private fun directionalDistance(previous: Float, delta: Float): Float =
         if (previous * delta < 0f) delta else previous + delta
 }
+
+/** Only a gesture STARTING inside the actual input plate is excluded from opening. */
+internal fun drawerGestureEligible(open: Boolean, inClosingRegion: Boolean, startsInsideInput: Boolean): Boolean =
+    if (open) inClosingRegion else !startsInsideInput
