@@ -96,14 +96,12 @@ fun ChatScreen(
 ) {
     val uiPreferences by hostViewModel.uiPreferences.collectAsState()
     val inputSurfaceScreenBounds = remember { mutableStateOf<Rect?>(null) }
-    val reportInputBounds = remember { { bounds: Rect? -> inputSurfaceScreenBounds.value = bounds } }
     val glassState = remember { dev.chrisbanes.haze.HazeState() }
     var floatingPress by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }
     androidx.compose.runtime.CompositionLocalProvider(
         com.afyzfur.afyzhub.ui.components.LocalGlassState provides glassState,
         com.afyzfur.afyzhub.ui.components.LocalGlassEnabled provides uiPreferences.chatAppearance.condensedGlass,
         LocalPanelAppearance provides uiPreferences.chatAppearance,
-        LocalInputSurfaceBounds provides reportInputBounds,
         LocalFloatingPress provides floatingPress) {
 
     val conversations by hostViewModel.conversations.collectAsState()

@@ -358,15 +358,22 @@ class CondensedGlassTest {
         } }
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { open = true }
+        compose.waitForIdle()
+        compose.onNodeWithTag("fade-panel").assertIsDisplayed()
         compose.mainClock.advanceTimeBy(64)
+        compose.waitForIdle()
         fun scrim() = compose.onNodeWithTag("floating-panel-scrim").fetchSemanticsNode().config[
             com.afyzfur.afyzhub.ui.chat.ScrimOpacity]
         val entering = scrim()
         assertTrue("Scrim must have an intermediate enter opacity: $entering", entering > 0f && entering < 0.32f)
-        compose.mainClock.advanceTimeBy(240)
+        compose.mainClock.advanceTimeBy(180)
+        compose.waitForIdle()
         assertEquals(0.32f, scrim(), 0.001f)
         compose.runOnIdle { assertFalse(nativeDim); requestDismiss() }
+        compose.mainClock.advanceTimeBy(32)
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(64)
+        compose.waitForIdle()
         val exiting = scrim()
         assertTrue("Scrim must fade out before removal: $exiting", exiting > 0f && exiting < 0.32f)
         compose.runOnIdle { assertFalse(dismiss) }

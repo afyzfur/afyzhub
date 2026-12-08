@@ -110,6 +110,8 @@ fun AppearanceSectionSettingsScreen(
     var blurOverride by remember { mutableStateOf<Float?>(null) }
     var avatarBlurOverride by remember { mutableStateOf<Float?>(null) }
     var inputSeeThroughOverride by remember { mutableStateOf<Float?>(null) }
+    var modelPanelSeeThroughOverride by remember { mutableStateOf<Float?>(null) }
+    var thinkingPanelSeeThroughOverride by remember { mutableStateOf<Float?>(null) }
     var topBarOverride by remember { mutableStateOf<Boolean?>(null) }
     var inputTransparentOverride by remember { mutableStateOf<Boolean?>(null) }
     var inputDeepOverride by remember { mutableStateOf<Boolean?>(null) }
@@ -123,6 +125,8 @@ fun AppearanceSectionSettingsScreen(
         backgroundBlur = blurOverride ?: stored.backgroundBlur,
         avatarBlur = avatarBlurOverride ?: stored.avatarBlur,
         inputBarSeeThrough = inputSeeThroughOverride ?: stored.inputBarSeeThrough,
+        modelPanelSeeThrough = modelPanelSeeThroughOverride ?: stored.modelPanelSeeThrough,
+        thinkingPanelSeeThrough = thinkingPanelSeeThroughOverride ?: stored.thinkingPanelSeeThrough,
         transparentTopBar = topBarOverride ?: stored.transparentTopBar,
         transparentInputBar = inputTransparentOverride ?: stored.transparentInputBar,
         inputBarDeepSeeThrough = inputDeepOverride ?: stored.inputBarDeepSeeThrough,
@@ -400,12 +404,17 @@ fun AppearanceSectionSettingsScreen(
                         checked = appearance.condensedGlass, onCheckedChange = viewModel::setCondensedGlass)
                 }
                 Spacer(Modifier.height(12.dp))
+                SettingsCategoryTitle("浮层透视")
                 SettingsGroup {
-                    AppearancePercentSlider(title = "模型浮层透视强度", value = stored.modelPanelSeeThrough,
-                        hint = "只调节底板透视与柔化，文字及控件保持清晰。", onChange = viewModel::setModelPanelSeeThrough)
+                    AppearancePercentSlider(title = "模型选择浮层", value = stored.modelPanelSeeThrough,
+                        hint = "0%保持实色底；100%取消额外底色与模糊。文字和控件保持清晰。",
+                        onChange = viewModel::setModelPanelSeeThrough,
+                        onPreview = { modelPanelSeeThroughOverride = it })
                     SettingsItemDivider()
-                    AppearancePercentSlider(title = "思考浮层透视强度", value = stored.thinkingPanelSeeThrough,
-                        hint = "只调节底板透视与柔化，文字及控件保持清晰。", onChange = viewModel::setThinkingPanelSeeThrough)
+                    AppearancePercentSlider(title = "思考设置浮层", value = stored.thinkingPanelSeeThrough,
+                        hint = "与模型浮层独立保存；仅调节底板透视，文字和控件保持清晰。",
+                        onChange = viewModel::setThinkingPanelSeeThrough,
+                        onPreview = { thinkingPanelSeeThroughOverride = it })
                 }
                 Spacer(Modifier.height(12.dp))
                 // 透明度开关独立成组：即使没有背景图也可能想让顶栏
