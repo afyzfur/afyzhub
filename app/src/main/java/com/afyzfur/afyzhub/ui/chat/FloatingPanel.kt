@@ -59,7 +59,8 @@ internal class FloatingPanelPosition(private val touch: Offset, private val marg
  */
 @Composable
 fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean = false,
-    tag: String = "floating-panel", contentPadding: Dp = 8.dp, content: @Composable ColumnScope.() -> Unit) {
+    tag: String = "floating-panel", contentPadding: Dp = 8.dp,
+    onOpacityChanged: (Float) -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     val touch = LocalFloatingPress.current.let { current -> remember { current } }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val config = androidx.compose.ui.platform.LocalConfiguration.current
@@ -94,6 +95,7 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
                 latestDismiss()
             }
         }
+    SideEffect { onOpacityChanged(opacity) }
     GlassPanelWindow(provider, dismiss, glass, bottom, opacity) {
         Box(Modifier
             .width(if (wide) (config.screenWidthDp.dp - 48.dp).coerceAtMost(440.dp) else 268.dp.coerceAtMost(config.screenWidthDp.dp - 48.dp))
@@ -169,6 +171,7 @@ private fun GlassPanelWindow(provider: PopupPositionProvider, dismiss: () -> Uni
                 else window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             }
             Box(Modifier.fillMaxSize()) {
+                Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = opacity * 0.32f)))
                 Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
                     .navigationBarsPadding().imePadding().padding(bottom = 24.dp)) { content() }
             }

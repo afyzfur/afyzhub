@@ -338,21 +338,23 @@ class CondensedGlassTest {
     @Test fun scrimFadesWithPanelAndNativeDimIsDisabled() {
         var open by mutableStateOf(false)
         var dismiss by mutableStateOf(false)
-        var dimAmount = -1f
-        var dimWindow: android.view.Window? = null
+        var panelOpacity = 0f
+        var nativeDim = true
         var requestDismiss: () -> Unit = {}
         compose.setContent { MaterialTheme {
             val state = remember { HazeState() }
             CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
-                    if (open) com.afyzfur.afyzhub.ui.chat.FloatingPanel({ open = false; dismiss = true }, bottom = true,
-                    tag = "fade-panel") {
+                if (open) com.afyzfur.afyzhub.ui.chat.FloatingPanel(
+                    onDismiss = { open = false; dismiss = true }, bottom = true, tag = "fade-panel",
+                    onOpacityChanged = { panelOpacity = it }
+                ) {
                     val close = com.afyzfur.afyzhub.ui.chat.LocalDismissFloatingPanel.current
                     val view = androidx.compose.ui.platform.LocalView.current
                     SideEffect {
                         requestDismiss = close
                         val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
-                        dimWindow = window
-                        dimAmount = window?.attributes?.dimAmount ?: -1f
+                        nativeDim = window == null || (window.attributes.flags and
+                            android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0
                     }
                     Text("Fade content", Modifier.padding(40.dp))
                 }
@@ -363,20 +365,18 @@ class CondensedGlassTest {
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(64)
         compose.waitForIdle()
-        val entering = dimWindow?.attributes?.dimAmount ?: -1f
-        assertTrue("Window dim must track enter progress: $entering", entering > 0f && entering < 0.32f)
+        assertTrue("Scrim uses panel enter progress: $panelOpacity", panelOpacity > 0f && panelOpacity < 1f)
         compose.mainClock.advanceTimeBy(180)
         compose.waitForIdle()
-        assertEquals(0.32f, dimWindow?.attributes?.dimAmount ?: -1f, 0.001f)
-        compose.runOnIdle { requestDismiss() }
+        assertEquals(1f, panelOpacity, 0.001f)
+        compose.runOnIdle { assertFalse(nativeDim); requestDismiss() }
         compose.mainClock.advanceTimeBy(64)
         compose.waitForIdle()
-        val exiting = dimWindow?.attributes?.dimAmount ?: -1f
-        assertTrue("Window dim must track exit progress: $exiting", exiting > 0f && exiting < 0.32f)
+        assertTrue("Scrim uses panel exit progress: $panelOpacity", panelOpacity > 0f && panelOpacity < 1f)
         compose.runOnIdle { assertFalse(dismiss) }
         compose.mainClock.advanceTimeBy(100)
         compose.waitForIdle()
-        assertEquals(0f, dimWindow?.attributes?.dimAmount ?: -1f, 0.001f)
+        assertEquals(0f, panelOpacity, 0.001f)
         compose.runOnIdle { assertTrue(dismiss) }
         compose.mainClock.autoAdvance = true
     }
