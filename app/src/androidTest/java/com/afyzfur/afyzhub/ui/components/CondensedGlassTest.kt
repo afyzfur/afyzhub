@@ -339,7 +339,7 @@ class CondensedGlassTest {
         var open by mutableStateOf(false)
         var dismiss by mutableStateOf(false)
         var panelOpacity = 0f
-        var nativeDim = true
+        var panelWindow: android.view.Window? = null
         var requestDismiss: () -> Unit = {}
         compose.setContent { MaterialTheme {
             val state = remember { HazeState() }
@@ -353,8 +353,7 @@ class CondensedGlassTest {
                     SideEffect {
                         requestDismiss = close
                         val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
-                        nativeDim = window == null || (window.attributes.flags and
-                            android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0
+                        panelWindow = window
                     }
                     Text("Fade content", Modifier.padding(40.dp))
                 }
@@ -362,25 +361,63 @@ class CondensedGlassTest {
         } }
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { open = true }
-        compose.mainClock.advanceTimeByFrame()
-        compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(64)
-        compose.waitForIdle()
-        assertTrue("Scrim uses panel enter progress: $panelOpacity", panelOpacity > 0f && panelOpacity < 1f)
-        compose.mainClock.advanceTimeBy(180)
+        // Android owns the initial Dialog placement. Pump single frames and await layout,
+        // not a guessed 64ms from the host-window composition.
+        var frames = 0
+        while (panelOpacity == 0f && frames++ < 30) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
+        assertTrue("Enter must have an intermediate progress: $panelOpacity", panelOpacity > 0f && panelOpacity < 1f)
+        compose.mainClock.advanceTimeBy(260)
         compose.waitForIdle()
         assertEquals(1f, panelOpacity, 0.001f)
-        compose.runOnIdle { assertFalse(nativeDim); requestDismiss() }
-        compose.mainClock.advanceTimeByFrame()
-        compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(64)
-        compose.waitForIdle()
-        assertTrue("Scrim uses panel exit progress: $panelOpacity", panelOpacity > 0f && panelOpacity < 1f)
+        compose.runOnIdle {
+            val window = requireNotNull(panelWindow)
+            assertEquals(0, window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            requestDismiss()
+        }
+        frames = 0
+        while (panelOpacity == 1f && frames++ < 30) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
+        assertTrue("Exit must have an intermediate progress: $panelOpacity", panelOpacity > 0f && panelOpacity < 1f)
         compose.runOnIdle { assertFalse(dismiss) }
-        compose.mainClock.advanceTimeBy(180)
+        compose.mainClock.advanceTimeBy(260)
         compose.waitForIdle()
         assertEquals(0f, panelOpacity, 0.001f)
         compose.runOnIdle { assertTrue(dismiss) }
         compose.mainClock.autoAdvance = true
+    }
+
+    @Test fun inputBoundsReportActualPlateAndUpdateForFloatingLayoutAndDispose() {
+        var bounds: androidx.compose.ui.geometry.Rect? = null
+        var floating by mutableStateOf(false)
+        var visible by mutableStateOf(true)
+        val report: (androidx.compose.ui.geometry.Rect?) -> Unit = { bounds = it }
+        compose.setContent { MaterialTheme {
+            CompositionLocalProvider(com.afyzfur.afyzhub.ui.chat.LocalInputSurfaceBounds provides report) {
+                Box(Modifier.fillMaxSize()) {
+                    if (visible) com.afyzfur.afyzhub.ui.chat.ChatInputBar(
+                        value = "Editable", onValueChange = {}, onSend = {}, onStop = {},
+                        providerLabel = "Model", isLoading = false, floating = floating,
+                        previewOnly = true, applyWindowInsets = false,
+                        modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+                }
+            }
+        } }
+        compose.waitForIdle()
+        val full = requireNotNull(bounds)
+        assertTrue(full.width > 0f && full.height > 0f)
+        compose.runOnIdle { floating = true }
+        compose.waitForIdle()
+        val inset = requireNotNull(bounds)
+        assertTrue("Exclude the plate, not its outer floating margin", inset.left > full.left && inset.right < full.right)
+        assertTrue(inset.contains(inset.center))
+        assertFalse(inset.contains(androidx.compose.ui.geometry.Offset(inset.left - 1f, inset.center.y)))
+        compose.runOnIdle { visible = false }
+        compose.waitForIdle()
+        assertNull("Detached input must clear its bounds", bounds)
     }
 }
