@@ -82,7 +82,7 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
     val progress = remember { mutableFloatStateOf(0f) }
     GlassPanelWindow(provider, dismiss, glass, bottom, progress) {
         var placed by remember { mutableStateOf(false) }
-        var opacity by remember { mutableFloatStateOf(0f) }
+        var opacity by progress
         LaunchedEffect(placed, closing) {
             if (!placed) return@LaunchedEffect
             val from = opacity
@@ -97,7 +97,6 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
             } while (fraction < 1f)
             if (closing) latestDismiss()
         }
-        SideEffect { progress.floatValue = opacity }
         Box(Modifier
             .width(if (wide) (config.screenWidthDp.dp - 48.dp).coerceAtMost(440.dp) else 268.dp.coerceAtMost(config.screenWidthDp.dp - 48.dp))
             .heightIn(max = (config.screenHeightDp.dp - 128.dp).coerceAtLeast(180.dp))
