@@ -70,50 +70,27 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
     val provider = remember(touch, margin, gap, bottom, safeBottom) {
         FloatingPanelPosition(touch, margin, gap, bottom, safeBottom)
     }
-    var closing by remember { mutableStateOf(false) }
-    val dismiss: () -> Unit = { if (!closing) closing = true }
-    val latestDismiss by rememberUpdatedState(onDismiss)
     val glass = bottom && LocalGlassEnabled.current
     val appearance = LocalPanelAppearance.current
-    val transparency = if (tag == "model-picker-popup") appearance.modelPanelSeeThrough else appearance.thinkingPanelSeeThrough
-    var placed by remember { mutableStateOf(false) }
-    var opacity by remember { mutableFloatStateOf(0f) }
+    val transparency = when (tag) {
+        "model-picker-popup" -> appearance.modelPanelSeeThrough
+        "thinking-sheet" -> appearance.thinkingPanelSeeThrough
+        else -> 0.35f
+    }
+    val panelShape = RoundedCornerShape(24.dp)
 
-        LaunchedEffect(placed, closing) {
-            if (!placed) return@LaunchedEffect
-            val from = opacity
-            val target = if (closing) 0f else 1f
-            // Leave one placed, transparent frame before the first visible change.
-            val started = withFrameNanos { it }
-            val duration = (if (closing) 140L else 180L) * 1_000_000L
-            do {
-                val fraction = withFrameNanos { ((it - started).toFloat() / duration).coerceIn(0f, 1f) }
-                val eased = fraction * fraction * (3f - 2f * fraction)
-                opacity = from + (target - from) * eased
-            } while (fraction < 1f)
-            if (closing) {
-                latestDismiss()
-            }
-        }
-    SideEffect { onOpacityChanged(opacity) }
-    GlassPanelWindow(provider, dismiss, glass, bottom, opacity) {
+    @Composable fun Panel(alpha: Float) {
+        SideEffect { onOpacityChanged(alpha) }
         Box(Modifier
             .width(if (wide) (config.screenWidthDp.dp - 48.dp).coerceAtMost(440.dp) else 268.dp.coerceAtMost(config.screenWidthDp.dp - 48.dp))
             .heightIn(max = (config.screenHeightDp.dp - 128.dp).coerceAtLeast(180.dp))
-            .onGloballyPositioned { placed = true }
             .testTag(tag)
-            .semantics { this[PanelOpacity] = opacity }
+            .semantics { this[PanelOpacity] = alpha }
             .graphicsLayer {
-                alpha = opacity
-                if (glass) { scaleX = 0.97f + 0.03f * opacity; scaleY = scaleX }
+                this.alpha = alpha
+                if (glass) { scaleX = 0.97f + 0.03f * alpha; scaleY = scaleX }
             }) {
-            val panelShape = RoundedCornerShape(24.dp)
             if (glass) {
-                // The material must own the OUTER panel bounds. Do not attach haze to
-                // Surface's content node: Surface adds its own clipped/shadow graphics layer,
-                // which can expose an inset rectangular render-target boundary on device GPUs.
-                // A transparent glass plate must not show the rectangular/inner part of
-                // Android's elevation shadow. Draw that shadow outside the outline only.
                 Box {
                     Box(Modifier.matchParentSize().drawWithCache {
                         val outline = panelShape.createOutline(size, layoutDirection, this)
@@ -127,12 +104,10 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
                         onDrawWithContent { clipPath(path, ClipOp.Difference) { this@onDrawWithContent.drawContent() } }
                     }.shadow(8.dp, panelShape, clip = false))
                     Box(Modifier.condensedGlass(panelShape, transparency, adjustable = true)) {
-                    CompositionLocalProvider(
-                        androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-                        LocalDismissFloatingPanel provides dismiss
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
-                    }
+                        CompositionLocalProvider(
+                            androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                            LocalDismissFloatingPanel provides { }
+                        ) { Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content) }
                     }
                 }
             } else {
@@ -140,46 +115,93 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
                     color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (bottom) 1f - transparency else 1f),
                     border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     shadowElevation = 8.dp) {
-                    CompositionLocalProvider(LocalDismissFloatingPanel provides dismiss) {
+                    CompositionLocalProvider(LocalDismissFloatingPanel provides { }) {
                         Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
                     }
                 }
             }
         }
     }
+
+    if (bottom) {
+        GlassPanelWindow(onDismiss = onDismiss, glass = glass, content = { alpha -> Panel(alpha) })
+    } else {
+        var closing by remember { mutableStateOf(false) }
+        var placed by remember { mutableStateOf(false) }
+        var alpha by remember { mutableFloatStateOf(0f) }
+        val close = { closing = true }
+        val latestDismiss by rememberUpdatedState(onDismiss)
+        LaunchedEffect(placed, closing) {
+            if (!placed) return@LaunchedEffect
+            val from = alpha
+            val target = if (closing) 0f else 1f
+            val started = withFrameNanos { it }
+            val duration = (if (closing) 140L else 180L) * 1_000_000L
+            var fraction: Float
+            do {
+                fraction = withFrameNanos { ((it - started).toFloat() / duration).coerceIn(0f, 1f) }
+                val eased = fraction * fraction * (3f - 2f * fraction)
+                alpha = from + (target - from) * eased
+            } while (fraction < 1f)
+            if (closing) latestDismiss()
+        }
+        Popup(popupPositionProvider = provider, onDismissRequest = close,
+            properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)) {
+            Box(Modifier.onGloballyPositioned { placed = true }) { Panel(alpha) }
+        }
+    }
 }
 
-/** One progress value owns the panel and scrim; native window dimming is disabled. */
+/** The surface and scrim share one frame clock inside the Dialog window. */
 @Composable
-private fun GlassPanelWindow(provider: PopupPositionProvider, dismiss: () -> Unit,
-    glass: Boolean, bottom: Boolean, opacity: Float, content: @Composable () -> Unit) {
-    val state = com.afyzfur.afyzhub.ui.components.LocalGlassState.current
-    if (bottom) {
-        val properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false)
-        val dialogContent: @Composable () -> Unit = {
-            val view = androidx.compose.ui.platform.LocalView.current
-            DisposableEffect(view) {
-                val window = (view.parent as? DialogWindowProvider)?.window
-                window?.setWindowAnimations(0)
-                onDispose { }
-            }
-            SideEffect {
-                val window = (view.parent as? DialogWindowProvider)?.window
-                window?.setDimAmount(opacity * 0.32f)
-                if (opacity > 0f) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                else window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            }
-            Box(Modifier.fillMaxSize()) {
-                Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = opacity * 0.32f)))
-                Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
-                    .navigationBarsPadding().imePadding().padding(bottom = 24.dp)) { content() }
-            }
-        }
-        if (glass && state != null) dev.chrisbanes.haze.HazeDialog(state, dismiss, properties, dialogContent)
-        else androidx.compose.ui.window.Dialog(dismiss, properties, dialogContent)
-    } else {
-        Popup(popupPositionProvider = provider, onDismissRequest = dismiss,
-            properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)) { content() }
+private fun GlassPanelWindow(
+    onDismiss: () -> Unit,
+    glass: Boolean,
+    content: @Composable (Float) -> Unit
+) {
+    var closing by remember { mutableStateOf(false) }
+    var opacity by remember { mutableFloatStateOf(0f) }
+    val latestDismiss by rememberUpdatedState(onDismiss)
+    LaunchedEffect(Unit) {
+        val started = withFrameNanos { it }
+        var fraction: Float
+        do {
+            fraction = withFrameNanos { ((it - started).toFloat() / 180_000_000L).coerceIn(0f, 1f) }
+            val eased = fraction * fraction * (3f - 2f * fraction)
+            opacity = eased
+        } while (fraction < 1f)
     }
+    LaunchedEffect(closing) {
+        if (!closing) return@LaunchedEffect
+        val from = opacity
+        val started = withFrameNanos { it }
+        var fraction: Float
+        do {
+            fraction = withFrameNanos { ((it - started).toFloat() / 140_000_000L).coerceIn(0f, 1f) }
+            val eased = fraction * fraction * (3f - 2f * fraction)
+            opacity = from * (1f - eased)
+        } while (fraction < 1f)
+        latestDismiss()
+    }
+    val dismiss = { if (!closing) closing = true }
+    val state = com.afyzfur.afyzhub.ui.components.LocalGlassState.current
+    val properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false,
+        decorFitsSystemWindows = false)
+    val dialogContent: @Composable () -> Unit = {
+        val view = androidx.compose.ui.platform.LocalView.current
+        DisposableEffect(view) {
+            val window = (view.parent as? DialogWindowProvider)?.window
+            window?.setWindowAnimations(0)
+            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            onDispose { }
+        }
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = opacity * 0.32f)))
+            Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+                .navigationBarsPadding().imePadding().padding(bottom = 24.dp)) { content(opacity) }
+            // Keep the native dim amount zero: Compose draws the alpha scrim above with this same clock.
+        }
+    }
+    if (glass && state != null) dev.chrisbanes.haze.HazeDialog(state, dismiss, properties, dialogContent)
+    else androidx.compose.ui.window.Dialog(dismiss, properties, dialogContent)
 }
