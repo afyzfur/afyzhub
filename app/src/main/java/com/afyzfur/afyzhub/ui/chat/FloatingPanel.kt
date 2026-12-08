@@ -31,6 +31,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.window.DialogWindowProvider
 
 val LocalPanelAppearance = staticCompositionLocalOf { com.afyzfur.afyzhub.data.settings.ChatAppearance() }
 val LocalInputSurfaceBounds = staticCompositionLocalOf<(androidx.compose.ui.geometry.Rect?) -> Unit> { {} }
@@ -70,12 +71,8 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
         FloatingPanelPosition(touch, margin, gap, bottom, safeBottom)
     }
     var closing by remember { mutableStateOf(false) }
-    var removing by remember { mutableStateOf(false) }
     val dismiss: () -> Unit = { if (!closing) closing = true }
-    val requestRemoval: () -> Unit = {
-        if (!removing) { removing = true; onDismiss() }
-    }
-    val latestDismiss by rememberUpdatedState(requestRemoval)
+    val latestDismiss by rememberUpdatedState(onDismiss)
     val glass = bottom && LocalGlassEnabled.current
     val appearance = LocalPanelAppearance.current
     val transparency = if (tag == "model-picker-popup") appearance.modelPanelSeeThrough else appearance.thinkingPanelSeeThrough
@@ -98,7 +95,7 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
                 latestDismiss()
             }
         }
-    GlassPanelWindow(provider, { closing = true }, glass, bottom, opacity) {
+    GlassPanelWindow(provider, dismiss, glass, bottom, opacity) {
         Box(Modifier
             .width(if (wide) (config.screenWidthDp.dp - 48.dp).coerceAtMost(440.dp) else 268.dp.coerceAtMost(config.screenWidthDp.dp - 48.dp))
             .heightIn(max = (config.screenHeightDp.dp - 128.dp).coerceAtLeast(180.dp))
@@ -153,7 +150,7 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
 
 /** One progress value owns the panel and scrim; native window dimming is disabled. */
 @Composable
-private fun GlassPanelWindow(provider: PopupPositionProvider, onRemoveRequest: () -> Unit,
+private fun GlassPanelWindow(provider: PopupPositionProvider, dismiss: () -> Unit,
     glass: Boolean, bottom: Boolean, opacity: Float, content: @Composable () -> Unit) {
     val state = com.afyzfur.afyzhub.ui.components.LocalGlassState.current
     if (bottom) {
@@ -162,7 +159,8 @@ private fun GlassPanelWindow(provider: PopupPositionProvider, onRemoveRequest: (
         val dialogContent: @Composable () -> Unit = {
             val view = androidx.compose.ui.platform.LocalView.current
             DisposableEffect(view) {
-                val window = (view.parent as? DialogWindowProvider)?.window
+                val decor = view.rootView
+                val window = (decor.context as? android.app.Activity)?.window
                 window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                 window?.setWindowAnimations(0)
                 window?.setDimAmount(0f)
@@ -173,15 +171,15 @@ private fun GlassPanelWindow(provider: PopupPositionProvider, onRemoveRequest: (
                     .semantics { this[ScrimOpacity] = opacity * 0.32f }
                     .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = opacity * 0.32f))
                     .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        indication = null, onClick = onRemoveRequest))
+                        indication = null, onClick = dismiss))
                 Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
                     .navigationBarsPadding().imePadding().padding(bottom = 24.dp)) { content() }
             }
         }
-        if (glass && state != null) dev.chrisbanes.haze.HazeDialog(state, onRemoveRequest, properties, dialogContent)
-        else androidx.compose.ui.window.Dialog(onRemoveRequest, properties, dialogContent)
+        if (glass && state != null) dev.chrisbanes.haze.HazeDialog(state, dismiss, properties, dialogContent)
+        else androidx.compose.ui.window.Dialog(dismiss, properties, dialogContent)
     } else {
-        Popup(popupPositionProvider = provider, onDismissRequest = onRemoveRequest,
+        Popup(popupPositionProvider = provider, onDismissRequest = dismiss,
             properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)) { content() }
     }
 }

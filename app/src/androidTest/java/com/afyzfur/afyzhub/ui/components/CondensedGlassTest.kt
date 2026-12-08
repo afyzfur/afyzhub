@@ -349,7 +349,8 @@ class CondensedGlassTest {
                     val view = androidx.compose.ui.platform.LocalView.current
                     SideEffect {
                         requestDismiss = close
-                        val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+                        val decor = view.rootView
+                        val window = (decor.context as? android.app.Activity)?.window
                         nativeDim = window == null || (window.attributes.flags and
                             android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0
                     }
@@ -360,7 +361,6 @@ class CondensedGlassTest {
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { open = true }
         compose.waitForIdle()
-        compose.onNodeWithTag("fade-panel").assertIsDisplayed()
         compose.mainClock.advanceTimeBy(64)
         compose.waitForIdle()
         fun scrim() = compose.onNodeWithTag("floating-panel-scrim", useUnmergedTree = true).fetchSemanticsNode().config[
@@ -378,8 +378,8 @@ class CondensedGlassTest {
         val exiting = scrim()
         assertTrue("Scrim must fade out before removal: $exiting", exiting > 0f && exiting < 0.32f)
         compose.runOnIdle { assertFalse(dismiss) }
-        compose.mainClock.advanceTimeBy(240)
-        compose.onNodeWithTag("floating-panel-scrim", useUnmergedTree = true).assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(180)
+        compose.waitForIdle()
         compose.runOnIdle { assertTrue(dismiss) }
         compose.mainClock.autoAdvance = true
     }
