@@ -455,14 +455,22 @@ class CondensedGlassTest {
         assertTrue("Dragging must immediately change rendered model plate", difference(opaque, dragging) > 20)
         compose.onNodeWithTag("appearance-slider-Preview strength").performTouchInput { up() }
         compose.runOnIdle { assertTrue(savedModel > 0.9f) }
-        compose.runOnIdle { model = 0f; thinking = 0f }
+        compose.onNodeWithTag("preview-select-thinking").performClick()
         val thinkingOpaque = pixels()
         compose.runOnIdle { thinking = 1f }
+        compose.waitForIdle()
         val thinkingClear = pixels()
         assertTrue("Thinking strength changes its own plate", difference(thinkingOpaque, thinkingClear) > 20)
         compose.onNodeWithTag("effort-max").performClick()
+        val effortUpdated = pixels()
+        assertTrue("Effort selection updates while panel is previewed", difference(thinkingClear, effortUpdated) > 0)
         compose.onNodeWithTag("preview-select-model").performClick()
-        assertEquals("Model strength remains independent", 0, difference(dragging, pixels()))
+        val modelBefore = pixels()
+        compose.onNodeWithTag("preview-select-thinking").performClick()
+        val thinkingAfter = pixels()
+        assertTrue("Thinking opacity remains after switching tabs", difference(thinkingClear, thinkingAfter) > 0)
+        compose.onNodeWithTag("preview-select-model").performClick()
+        assertEquals("Switching preview targets must keep model plate stable", 0, difference(modelBefore, pixels()))
         compose.runOnIdle { glass = false; model = 0f }
         val plainOpaque = pixels()
         compose.runOnIdle { model = 1f }
