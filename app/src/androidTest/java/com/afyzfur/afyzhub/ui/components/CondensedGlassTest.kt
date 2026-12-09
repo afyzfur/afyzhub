@@ -536,7 +536,7 @@ class CondensedGlassTest {
                         section = com.afyzfur.afyzhub.ui.settings.AppearanceSection.INPUT,
                         appearance = com.afyzfur.afyzhub.data.settings.ChatAppearance(modelPanelSeeThrough = strength),
                         target = target, onTargetChange = { target = it })
-                    Box(Modifier.weight(1f).testTag("controls-space"))
+                    Box(Modifier.fillMaxWidth().weight(1f).testTag("controls-space"))
                 }
             }
         }
