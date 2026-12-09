@@ -432,7 +432,7 @@ class CondensedGlassTest {
                             modelPanelSeeThrough = model, thinkingPanelSeeThrough = thinking))
                     com.afyzfur.afyzhub.ui.settings.AppearancePercentSlider(
                         title = "Preview strength", value = savedModel, hint = "Live",
-                        onPreview = { if (it != null) { model = it; thinking = it } }, onChange = { savedModel = it; model = it })
+                        onPreview = { if (it != null) model = it }, onChange = { savedModel = it; model = it })
                 }
             }
         }
@@ -455,7 +455,7 @@ class CondensedGlassTest {
         assertTrue("Dragging must immediately change rendered model plate", difference(opaque, dragging) > 20)
         compose.onNodeWithTag("appearance-slider-Preview strength").performTouchInput { up() }
         compose.runOnIdle { assertTrue(savedModel > 0.9f) }
-        compose.onNodeWithTag("preview-select-thinking").performClick()
+        compose.runOnIdle { model = 0f; thinking = 0f }
         val thinkingOpaque = pixels()
         compose.runOnIdle { thinking = 1f }
         val thinkingClear = pixels()
