@@ -1,6 +1,7 @@
 package com.afyzfur.afyzhub.ui.components
 
 import android.os.Build
+import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.*
@@ -47,11 +48,14 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     val accent = MaterialTheme.colorScheme.primary
     var pressed by remember { mutableStateOf(false) }
     val lightPosition = remember { mutableStateOf(Offset.Unspecified) }
+    val followedPosition = animateOffsetAsState(
+        lightPosition.value.takeIf { it != Offset.Unspecified } ?: Offset.Zero,
+        spring(dampingRatio = 1f, stiffness = 900f), label = "glass-contact-position")
     val response = animateFloatAsState(if (pressed) 1f else 0f,
         spring(dampingRatio = 0.85f, stiffness = 480f), label = "glass-contact")
     val supported = Build.VERSION.SDK_INT >= 32
     val strength = transparency.coerceIn(0f, 1f)
-    // Input transparency must have a real clear endpoint. Popovers keep their fixed material.
+    // Adjustable input and popovers share a genuinely clear endpoint at rest.
     val inputMaterial = sourceLimit != null
     val adjustableMaterial = inputMaterial || adjustable
     val style = remember(plate, dark, strength, enhanced, adjustableMaterial) { HazeStyle(
@@ -84,8 +88,23 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
             }
         }
         .drawWithContent {
+            val amount = response.value.coerceIn(0f, 1f)
+            val point = if (lightPosition.value != Offset.Unspecified) followedPosition.value
+                else Offset(size.width * 0.25f, 0f)
+            val radius = size.maxDimension.coerceAtLeast(1f) * 0.85f
+            // Haze has already drawn the backdrop. Paint contact light underneath children,
+            // using the rim's centre/radius/envelope so no separate inner plate edge appears.
+            // Zero at rest: do not compromise the user's fully clear transparency endpoint.
+            if (amount > 0f) {
+                drawOutline(shape.createOutline(size, layoutDirection, this), Brush.radialGradient(
+                    0f to Color.White.copy(alpha = amount * if (dark) 0.10f else 0.18f),
+                    0.35f to Color.White.copy(alpha = amount * if (dark) 0.065f else 0.11f),
+                    0.70f to accent.copy(alpha = amount * 0.025f),
+                    1f to Color.Transparent,
+                    center = point, radius = radius
+                ))
+            }
             drawContent()
-            val amount = response.value
             val outline = shape.createOutline(size, layoutDirection, this)
             val stroke = 1.dp.toPx()
             // Directional rim, not a uniform neon border. No autonomous color animation.
@@ -95,12 +114,10 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
                 if (inputMaterial) Color.White.copy(alpha = if (dark) 0.22f else 0.32f)
                 else Color.Black.copy(alpha = if (dark) 0.32f else 0.12f)
             ), start = Offset.Zero, end = Offset(size.width, size.height)), style = Stroke(stroke))
-            val point = lightPosition.value.takeIf { it != Offset.Unspecified }
-                ?: Offset(size.width * 0.25f, 0f)
             drawOutline(outline, Brush.radialGradient(
                 listOf(Color.White.copy(alpha = 0.22f + amount * 0.46f),
                     accent.copy(alpha = 0.08f * amount), Color.Transparent),
-                center = point, radius = size.maxDimension.coerceAtLeast(1f) * 0.85f
+                center = point, radius = radius
             ), style = Stroke((1.2f + amount * 0.6f).dp.toPx()))
         }
 }

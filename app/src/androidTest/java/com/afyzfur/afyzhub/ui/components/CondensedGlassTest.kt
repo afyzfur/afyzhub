@@ -469,4 +469,58 @@ class CondensedGlassTest {
         assertTrue("Preview also reflects non-glass transparency", difference(plainOpaque, pixels()) > 20)
         compose.onNodeWithText("✓  GPT-4o").assertIsDisplayed()
     }
+
+    @Test fun contactFillFollowsInsidePlateAndFadesWithoutTintingForegroundLight() = checkContactFill(false)
+    @Test fun contactFillFollowsInsidePlateAndFadesWithoutTintingForegroundDark() = checkContactFill(true)
+
+    private fun checkContactFill(dark: Boolean) {
+        val background = Color(0xFF405570)
+        val foreground = Color(0xFFDA3050)
+        var clicks = 0
+        compose.setContent {
+            MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+                val state = remember { HazeState() }
+                CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                    Box(Modifier.size(280.dp, 180.dp)) {
+                        Box(Modifier.fillMaxSize().glassSource(0f).background(background))
+                        Box(Modifier.fillMaxSize().testTag("contact-plate")
+                            .condensedGlass(RoundedCornerShape(24.dp), transparency = 1f, adjustable = true)) {
+                            Box(Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 12.dp)
+                                .size(24.dp).background(foreground).clickable { clicks++ }.testTag("contact-control"))
+                        }
+                    }
+                }
+            }
+        }
+        val node = compose.onNodeWithTag("contact-plate")
+        fun image() = node.captureToImage().toPixelMap()
+        fun luminanceAt(p: androidx.compose.ui.graphics.PixelMap, x: Float, y: Float): Float {
+            val c = p[(p.width*x).toInt(),(p.height*y).toInt()]
+            return (c.red + c.green + c.blue)/3f
+        }
+        val idle = image()
+        node.performTouchInput { down(androidx.compose.ui.geometry.Offset(width*0.25f,height*0.65f)) }
+        compose.mainClock.advanceTimeBy(500)
+        val left = image()
+        assertTrue("Centre must react, not only rim", luminanceAt(left,0.25f,0.65f) > luminanceAt(idle,0.25f,0.65f)+0.025f)
+        assertTrue("Contact should be localized", luminanceAt(left,0.25f,0.65f)>luminanceAt(left,0.75f,0.65f)+0.01f)
+        node.performTouchInput { moveTo(androidx.compose.ui.geometry.Offset(width*0.75f,height*0.65f)) }
+        compose.mainClock.advanceTimeBy(500)
+        val right = image()
+        assertTrue("Interior light follows the finger", luminanceAt(right,0.75f,0.65f)>luminanceAt(right,0.25f,0.65f)+0.01f)
+        // No hard rectangular boundary across the interior radial field.
+        val y = (right.height*0.65f).toInt()
+        for (x in right.width/5 until right.width*4/5-1) {
+            val a=right[x,y];val b=right[x+1,y]
+            assertTrue("No interior seam", kotlin.math.abs(a.red-b.red)+kotlin.math.abs(a.green-b.green)+kotlin.math.abs(a.blue-b.blue)<0.035f)
+        }
+        val control=compose.onNodeWithTag("contact-control").captureToImage().toPixelMap()
+        assertEquals("Foreground must not receive glass tint",foreground,control[control.width/2,control.height/2])
+        node.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1000)
+        val released = image()
+        assertEquals("Clear idle endpoint restored",luminanceAt(idle,0.5f,0.65f),luminanceAt(released,0.5f,0.65f),0.005f)
+        compose.onNodeWithTag("contact-control").performClick()
+        compose.runOnIdle { assertEquals(1,clicks) }
+    }
 }
