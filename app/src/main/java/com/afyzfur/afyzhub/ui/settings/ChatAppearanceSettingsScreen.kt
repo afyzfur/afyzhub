@@ -710,7 +710,9 @@ internal fun AppearancePercentSlider(
         local = value
     }
     val shown = sliderDisplayValue(external = value, local = local, pending = pending)
+    val sliderShown = if (steps > 0) (shown * 100f).roundToInt() / 100f else shown
 
+    // 落盘完成
     // 落盘完成后才撤掉预览覆盖，把渲染交回落盘值。
     // 放在这里而非 onValueChangeFinished：那一刻落盘还没回来，
     // 撤掉会让预览先闪回旧值
@@ -727,14 +729,14 @@ internal fun AppearancePercentSlider(
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = "${(shown * 100).roundToInt()}%",
+                text = "${(sliderShown * 100).roundToInt()}%",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Slider(
             modifier = Modifier.testTag("appearance-slider-$title"),
-            value = shown,
+            value = sliderShown,
             steps = steps,
             onValueChange = {
                 // 拖动期间只更新本地状态并向上报，不写磁盘。
