@@ -409,16 +409,14 @@ fun AppearanceSectionSettingsScreen(
                 Spacer(Modifier.height(12.dp))
                 SettingsCategoryTitle("浮层透视 · 调节时自动预览")
                 SettingsGroup {
-                    AppearancePercentSlider(title = "模型选择浮层", value = stored.modelPanelSeeThrough,
+                    AppearancePercentSlider(title = "模型选择浮层", value = percentStep(stored.modelPanelSeeThrough),
                         hint = "0%保持实色底；100%取消额外底色与模糊。文字和控件保持清晰。",
-                        onChange = viewModel::setModelPanelSeeThrough,
-                        steps = 99,
+                        onChange = { viewModel.setModelPanelSeeThrough(percentStep(it)) }, snapToPercent = true,
                         onPreview = { modelPanelSeeThroughOverride = it; if (it != null) previewTarget = 1 })
                     SettingsItemDivider()
-                    AppearancePercentSlider(title = "思考设置浮层", value = stored.thinkingPanelSeeThrough,
+                    AppearancePercentSlider(title = "思考设置浮层", value = percentStep(stored.thinkingPanelSeeThrough),
                         hint = "与模型浮层独立保存；仅调节底板透视，文字和控件保持清晰。",
-                        onChange = viewModel::setThinkingPanelSeeThrough,
-                        steps = 99,
+                        onChange = { viewModel.setThinkingPanelSeeThrough(percentStep(it)) }, snapToPercent = true,
                         onPreview = { thinkingPanelSeeThroughOverride = it; if (it != null) previewTarget = 2 })
                 }
                 Spacer(Modifier.height(12.dp))
@@ -675,13 +673,15 @@ private fun BackgroundPreview(
  * 原先是专用的 DimSlider，加了模糊之后需要第二个同样形态的滑块，
  * 与其复制一遍不如把标题与说明抽成参数。
  */
+internal fun percentStep(value: Float): Float = (value * 100f).roundToInt() / 100f
+
 @Composable
 internal fun AppearancePercentSlider(
     title: String,
     value: Float,
     hint: String,
     onChange: (Float) -> Unit,
-    steps: Int = 0,
+    snapToPercent: Boolean = false,
     /**
      * 拖动中的实时值，抬手后传 null 表示交回落盘值。
      *
@@ -698,7 +698,8 @@ internal fun AppearancePercentSlider(
     // value 又取自这个回来的值。一次拖动上百帧就是上百次磁盘写入，
     // thumb 得等写盘完成才跟上，于是不跟手、要划好几次；0% 时更明显，
     // 因为相邻几帧的值相同、DataStore 去重不发新值，thumb 干脆不动。
-    var local by remember { mutableFloatStateOf(value) }
+    var local by remember { mutableFloatStateOf(if (snapToPercent) percentStep(value) else value) }
+    val displayValue = if (snapToPercent) percentStep(local) else local
 
     // pending 表示「本地有改动还没落盘回来」，而非「手指还在滑块上」。
     // 用后者会让抬手瞬间就把显示权交回外部值，而那时落盘尚未完成，
@@ -710,7 +711,6 @@ internal fun AppearancePercentSlider(
         local = value
     }
     val shown = sliderDisplayValue(external = value, local = local, pending = pending)
-    val sliderShown = if (steps > 0) (shown * 100f).roundToInt() / 100f else shown
 
     // 落盘完成
     // 落盘完成后才撤掉预览覆盖，把渲染交回落盘值。
@@ -729,19 +729,19 @@ internal fun AppearancePercentSlider(
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = "${(sliderShown * 100).roundToInt()}%",
+                text = "${(displayValue * 100).roundToInt()}%",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Slider(
             modifier = Modifier.testTag("appearance-slider-$title"),
-            value = sliderShown,
+            value = displayValue,
             steps = steps,
             onValueChange = {
                 // 拖动期间只更新本地状态并向上报，不写磁盘。
                 // 预览据此实时渲染，落盘留到抬手时做一次
-                local = if (steps > 0) (it * 100f).roundToInt() / 100f else it
+                local = if (snapToPercent) (it * 100f).roundToInt() / 100f else it
                 onPreview(local)
             },
             onValueChangeFinished = {

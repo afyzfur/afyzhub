@@ -34,6 +34,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.ui.Alignment
 import com.afyzfur.afyzhub.ui.components.glassSource
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
@@ -137,49 +138,44 @@ internal fun AvatarPreview(appearance: ChatAppearance, brush: Brush = Brush.line
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun InputPreview(appearance: ChatAppearance, brush: Brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer))) {
-    PreviewCanvas(appearance, brush, height = 206.dp) {
+    PreviewCanvas(appearance, brush, height = 148.dp) {
         if (appearance.inputBarDeepSeeThrough) {
-            Column(Modifier.fillMaxSize().glassSource(1f).padding(horizontal = 28.dp, vertical = 16.dp),
+            Column(Modifier.fillMaxSize().glassSource(1f).padding(horizontal = 18.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.Bottom) {
-                repeat(4) {
-                    Text(stringResource(R.string.appearance_preview_answer),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                }
+                Text(stringResource(R.string.appearance_preview_answer), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.alpha(0.45f))
             }
         }
         Column(Modifier.fillMaxSize()) {
-            // Match the real chat TopAppBar (no system-bar inset inside a preview card).
-            TopAppBar(
-                modifier = Modifier.testTag("preview-top-bar"),
-                windowInsets = WindowInsets(0, 0, 0, 0),
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = if (appearance.transparentTopBar) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
-                ),
-                title = {
-                    Column {
-                        Text(stringResource(R.string.appearance_preview_title), style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(stringResource(R.string.appearance_preview_subtitle), style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                },
-                navigationIcon = {
-                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Menu, contentDescription = null)
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth().height(48.dp).background(
+                    if (appearance.transparentTopBar) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
+                ).padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Menu, contentDescription = null, modifier = Modifier.size(40.dp).padding(8.dp))
+                Column(Modifier.padding(start = 8.dp)) {
+                    Text(stringResource(R.string.appearance_preview_title), style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.appearance_preview_subtitle), style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-            )
+            }
             Spacer(Modifier.weight(1f))
-            ChatInputBar(
-                value = stringResource(R.string.appearance_preview_input), onValueChange = {}, onSend = {}, onStop = {},
-                providerLabel = "", modelName = "gpt-4o", isLoading = false, thinkingEnabled = true,
-                floating = appearance.inputBarFloating,
-                transparent = appearance.transparentInputBar, seeThrough = appearance.inputBarSeeThrough,
-                deepSeeThrough = appearance.inputBarDeepSeeThrough, previewOnly = true,
-                applyWindowInsets = false,
-                modifier = Modifier.fillMaxWidth().testTag("preview-input-bar")
-            )
+            Box(Modifier.fillMaxWidth().height(96.dp), contentAlignment = Alignment.BottomCenter) {
+                ChatInputBar(
+                    value = stringResource(R.string.appearance_preview_input), onValueChange = {}, onSend = {}, onStop = {},
+                    providerLabel = "", modelName = "gpt-4o", isLoading = false, thinkingEnabled = true,
+                    floating = appearance.inputBarFloating,
+                    transparent = appearance.transparentInputBar, seeThrough = appearance.inputBarSeeThrough,
+                    deepSeeThrough = appearance.inputBarDeepSeeThrough, previewOnly = true,
+                    applyWindowInsets = false,
+                    modifier = Modifier.fillMaxWidth().height(118.dp).graphicsLayer {
+                        scaleY = 0.82f
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                    }.testTag("preview-input-bar")
+                )
+            }
         }
     }
 }
@@ -202,7 +198,7 @@ internal fun FloatingPanelsPreview(appearance: ChatAppearance, modifier: Modifie
                     Text("思考设置")
                 })
             }
-            PreviewCanvas(appearance, brush, height = 176.dp) {
+            PreviewCanvas(appearance, brush, height = 132.dp) {
                 Column(Modifier.fillMaxSize().glassSource(1f).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.18f),
