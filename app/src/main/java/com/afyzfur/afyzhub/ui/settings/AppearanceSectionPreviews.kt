@@ -1,6 +1,7 @@
 package com.afyzfur.afyzhub.ui.settings
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,8 +73,8 @@ internal fun AppearanceLivePreview(section: AppearanceSection, appearance: ChatA
                             val selected = target == index
                             Box(
                                 Modifier.weight(1f).clip(AppShapeTokens.SettingsGroup)
+                                    .selectable(selected = selected, onClick = { onTargetChange(index) }, role = Role.Tab)
                                     .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                                    .clickable { onTargetChange(index) }
                                     .testTag("preview-target-$index")
                                     .padding(horizontal = 4.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
