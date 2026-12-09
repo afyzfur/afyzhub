@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.ui.Alignment
 import com.afyzfur.afyzhub.ui.components.glassSource
 import androidx.compose.ui.Modifier
@@ -46,35 +47,47 @@ import com.afyzfur.afyzhub.util.Constants
 import com.afyzhub.chat.R
 
 @Composable
-internal fun AppearanceLivePreview(section: AppearanceSection, appearance: ChatAppearance, modifier: Modifier = Modifier) {
+internal fun AppearanceLivePreview(section: AppearanceSection, appearance: ChatAppearance, modifier: Modifier = Modifier,
+    target: Int = 0, onTargetChange: (Int) -> Unit = {}) {
     val fallback = Brush.linearGradient(listOf(
         MaterialTheme.colorScheme.primaryContainer,
         MaterialTheme.colorScheme.tertiaryContainer,
         MaterialTheme.colorScheme.secondaryContainer
     ))
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = AppShapeTokens.SettingsGroup, modifier = modifier.fillMaxWidth()) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = AppShapeTokens.SettingsGroup, modifier = modifier.fillMaxWidth().testTag("appearance-preview-card")) {
         Column {
             Text(stringResource(R.string.appearance_preview), style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
             when (section) {
                 AppearanceSection.AVATARS -> AvatarPreview(appearance, fallback)
-                AppearanceSection.INPUT -> InputPreview(appearance, fallback)
+                AppearanceSection.INPUT -> {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("顶栏与输入", "模型浮层", "思考浮层").forEachIndexed { index, title ->
+                            FilterChip(selected = target == index, onClick = { onTargetChange(index) },
+                                modifier = Modifier.weight(1f).testTag("preview-target-$index"),
+                                label = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelMedium) })
+                        }
+                    }
+                    if (target == 0) InputPreview(appearance, fallback)
+                    else FloatingPanelsPreview(appearance, initialThinking = target == 2, embedded = true)
+                }
                 else -> Unit
             }
-            Text(stringResource(R.string.appearance_preview_live_hint), style = MaterialTheme.typography.bodySmall,
+            Text(if (section == AppearanceSection.INPUT) "拖动即预览，松手保存 · 示例不修改聊天配置" else stringResource(R.string.appearance_preview_live_hint), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
     }
 }
 
 @Composable
-private fun PreviewCanvas(appearance: ChatAppearance, fallback: Brush, content: @Composable () -> Unit) {
+private fun PreviewCanvas(appearance: ChatAppearance, fallback: Brush, height: androidx.compose.ui.unit.Dp = 230.dp, content: @Composable () -> Unit) {
     val state = androidx.compose.runtime.remember { dev.chrisbanes.haze.HazeState() }
     androidx.compose.runtime.CompositionLocalProvider(
         com.afyzfur.afyzhub.ui.components.LocalGlassState provides state,
         com.afyzfur.afyzhub.ui.components.LocalGlassEnabled provides appearance.condensedGlass
     ) {
-    Box(Modifier.fillMaxWidth().height(230.dp).padding(horizontal = 12.dp).clip(AppShapeTokens.SettingsGroup)) {
+    Box(Modifier.fillMaxWidth().height(height).padding(horizontal = 12.dp).clip(AppShapeTokens.SettingsGroup)) {
         Box(Modifier.fillMaxSize().glassSource(0f).background(fallback)) {
             ChatBackgroundLayer(appearance, Modifier.fillMaxSize())
         }
@@ -108,7 +121,7 @@ internal fun AvatarPreview(appearance: ChatAppearance, brush: Brush = Brush.line
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun InputPreview(appearance: ChatAppearance, brush: Brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer))) {
-    PreviewCanvas(appearance, brush) {
+    PreviewCanvas(appearance, brush, height = 206.dp) {
         if (appearance.inputBarDeepSeeThrough) {
             Column(Modifier.fillMaxSize().glassSource(1f).padding(horizontal = 28.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.Bottom) {
@@ -156,27 +169,31 @@ internal fun InputPreview(appearance: ChatAppearance, brush: Brush = Brush.linea
 }
 /** Inline, non-persistent samples: dragging a preference previews its current override. */
 @Composable
-internal fun FloatingPanelsPreview(appearance: ChatAppearance, modifier: Modifier = Modifier) {
-    var thinking by remember { mutableStateOf(false) }
+internal fun FloatingPanelsPreview(appearance: ChatAppearance, modifier: Modifier = Modifier,
+    initialThinking: Boolean = false, embedded: Boolean = false) {
+    var thinking by remember(initialThinking) { mutableStateOf(initialThinking) }
     var effort by remember { mutableStateOf(com.afyzfur.afyzhub.domain.model.ThinkingEffort.HIGH) }
     val brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer,
         MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.secondaryContainer))
     Surface(modifier.fillMaxWidth().testTag("floating-panels-preview"),
         shape = AppShapeTokens.SettingsGroup, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                TextButton(onClick = { thinking = false }, modifier = Modifier.testTag("preview-select-model")) {
-                    Text(if (!thinking) "模型选择 · 预览中" else "模型选择")
-                }
-                TextButton(onClick = { thinking = true }, modifier = Modifier.testTag("preview-select-thinking")) {
-                    Text(if (thinking) "思考设置 · 预览中" else "思考设置")
-                }
+            if (!embedded) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !thinking, onClick = { thinking = false }, modifier = Modifier.weight(1f).testTag("preview-select-model"), label = {
+                    Text("模型选择")
+                })
+                FilterChip(selected = thinking, onClick = { thinking = true }, modifier = Modifier.weight(1f).testTag("preview-select-thinking"), label = {
+                    Text("思考设置")
+                })
             }
-            PreviewCanvas(appearance, brush) {
+            PreviewCanvas(appearance, brush, height = 206.dp) {
                 Column(Modifier.fillMaxSize().glassSource(1f).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    repeat(7) { Text("AfyzHub · 背景内容预览", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.18f),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(0.55f)) {
+                        Text("今天有什么计划？", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), modifier = Modifier.padding(10.dp))
+                    }
                 }
                 Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
                     com.afyzfur.afyzhub.ui.chat.FloatingPanelPlate(
@@ -195,7 +212,7 @@ internal fun FloatingPanelsPreview(appearance: ChatAppearance, modifier: Modifie
                     }
                 }
             }
-            Text("拖动下方滑块实时预览；示例操作不修改实际模型或思考设置。",
+            if (!embedded) Text("拖动即预览，松手保存 · 示例不修改聊天配置",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp))
         }

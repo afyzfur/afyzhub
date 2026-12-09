@@ -523,4 +523,39 @@ class CondensedGlassTest {
         compose.onNodeWithTag("contact-control").performClick()
         compose.runOnIdle { assertEquals(1,clicks) }
     }
+
+    @Test fun unifiedPreviewShowsOneCanvasAndSelectedTargetsLight() = checkUnifiedPreview(false)
+    @Test fun unifiedPreviewShowsOneCanvasAndSelectedTargetsDark() = checkUnifiedPreview(true)
+    private fun checkUnifiedPreview(dark: Boolean) {
+        var target by mutableStateOf(0)
+        var strength by mutableStateOf(0f)
+        compose.setContent {
+            MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+                Column(Modifier.fillMaxSize().widthIn(max = 360.dp)) {
+                    com.afyzfur.afyzhub.ui.settings.AppearanceLivePreview(
+                        section = com.afyzfur.afyzhub.ui.settings.AppearanceSection.INPUT,
+                        appearance = com.afyzfur.afyzhub.data.settings.ChatAppearance(modelPanelSeeThrough = strength),
+                        target = target, onTargetChange = { target = it })
+                    Box(Modifier.weight(1f).testTag("controls-space"))
+                }
+            }
+        }
+        compose.onAllNodesWithTag("appearance-preview-card").assertCountEquals(1)
+        compose.onNodeWithTag("preview-input-bar").assertIsDisplayed()
+        val available = compose.onNodeWithTag("controls-space").fetchSemanticsNode().boundsInRoot.height
+        assertTrue("Preview must leave useful control space", available > 100f)
+        compose.onNodeWithTag("preview-target-1").performClick().assertIsSelected()
+        compose.onNodeWithTag("preview-input-bar").assertDoesNotExist()
+        compose.onAllNodesWithTag("preview-floating-plate").assertCountEquals(1)
+        compose.onAllNodesWithText("AfyzHub · 背景内容预览").assertCountEquals(0)
+        val opaque = compose.onNodeWithTag("preview-floating-plate").captureToImage().toPixelMap()
+        compose.runOnIdle { strength = 1f }
+        val clear = compose.onNodeWithTag("preview-floating-plate").captureToImage().toPixelMap()
+        assertNotEquals(opaque[opaque.width/2,opaque.height-10],clear[clear.width/2,clear.height-10])
+        compose.onNodeWithTag("preview-target-2").performClick().assertIsSelected()
+        compose.onNodeWithTag("effort-track").assertIsDisplayed()
+        compose.onNodeWithTag("preview-target-0").performClick().assertIsSelected()
+        compose.onNodeWithTag("preview-input-bar").assertIsDisplayed()
+        compose.onNodeWithTag("preview-floating-plate").assertDoesNotExist()
+    }
 }

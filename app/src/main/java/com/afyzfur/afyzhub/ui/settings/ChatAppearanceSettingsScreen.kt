@@ -102,6 +102,7 @@ fun AppearanceSectionSettingsScreen(
 ) {
     val prefs by viewModel.preferences.collectAsState()
     val stored = prefs.chatAppearance
+    var previewTarget by remember { mutableIntStateOf(0) }
 
     // 拖动中的临时覆盖值。落盘要等抬手（每帧写盘会让滑块跟不上手），
     // 但预览必须立刻变，所以拖动期间由这三个值接管渲染。
@@ -175,7 +176,9 @@ fun AppearanceSectionSettingsScreen(
             SettingsPageHeader(title = com.afyzfur.afyzhub.util.AppText.get(section.titleRes), onNavigateBack = onNavigateBack)
 
             if (section == AppearanceSection.AVATARS || section == AppearanceSection.INPUT) {
-                AppearanceLivePreview(section = section, appearance = appearance, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                AppearanceLivePreview(section = section, appearance = appearance,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    target = previewTarget, onTargetChange = { previewTarget = it })
             }
 
             // 加载失败时提示原因。放在页面顶部而非弹窗：
@@ -209,7 +212,7 @@ fun AppearanceSectionSettingsScreen(
                 modifier = Modifier
                     .weight(1f)
                     .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState()).testTag("appearance-controls-scroll")
             ) {
                 if (section == AppearanceSection.COLORS) {
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_5ef29a57bcc9))
@@ -404,18 +407,17 @@ fun AppearanceSectionSettingsScreen(
                         checked = appearance.condensedGlass, onCheckedChange = viewModel::setCondensedGlass)
                 }
                 Spacer(Modifier.height(12.dp))
-                SettingsCategoryTitle("浮层透视")
-                FloatingPanelsPreview(appearance, Modifier.padding(bottom = 12.dp))
+                SettingsCategoryTitle("浮层透视 · 调节时自动预览")
                 SettingsGroup {
                     AppearancePercentSlider(title = "模型选择浮层", value = stored.modelPanelSeeThrough,
                         hint = "0%保持实色底；100%取消额外底色与模糊。文字和控件保持清晰。",
                         onChange = viewModel::setModelPanelSeeThrough,
-                        onPreview = { modelPanelSeeThroughOverride = it })
+                        onPreview = { modelPanelSeeThroughOverride = it; if (it != null) previewTarget = 1 })
                     SettingsItemDivider()
                     AppearancePercentSlider(title = "思考设置浮层", value = stored.thinkingPanelSeeThrough,
                         hint = "与模型浮层独立保存；仅调节底板透视，文字和控件保持清晰。",
                         onChange = viewModel::setThinkingPanelSeeThrough,
-                        onPreview = { thinkingPanelSeeThroughOverride = it })
+                        onPreview = { thinkingPanelSeeThroughOverride = it; if (it != null) previewTarget = 2 })
                 }
                 Spacer(Modifier.height(12.dp))
                 // 透明度开关独立成组：即使没有背景图也可能想让顶栏
@@ -427,7 +429,7 @@ fun AppearanceSectionSettingsScreen(
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_b0868e020827),
                         subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_f7b1792e175b),
                         checked = appearance.transparentTopBar,
-                        onCheckedChange = { topBarOverride = it; viewModel.setTransparentTopBar(it) }
+                        onCheckedChange = { previewTarget = 0; topBarOverride = it; viewModel.setTransparentTopBar(it) }
                     )
                     SettingsSwitchItem(
                         icon = Icons.Default.KeyboardArrowDown,
@@ -438,7 +440,7 @@ fun AppearanceSectionSettingsScreen(
                             com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_5fba648444d4)
                         },
                         checked = appearance.transparentInputBar,
-                        onCheckedChange = { inputTransparentOverride = it; viewModel.setTransparentInputBar(it) }
+                        onCheckedChange = { previewTarget = 0; inputTransparentOverride = it; viewModel.setTransparentInputBar(it) }
                     )
                     // 样式与透明无关，始终可选：悬浮式在不透明时也
                     // 是一种不同的观感
@@ -448,7 +450,7 @@ fun AppearanceSectionSettingsScreen(
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_461a52654d0d),
                         subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.input_floating_independent_hint),
                         checked = appearance.inputBarFloating,
-                        onCheckedChange = { inputFloatingOverride = it; viewModel.setInputBarFloating(it) }
+                        onCheckedChange = { previewTarget = 0; inputFloatingOverride = it; viewModel.setInputBarFloating(it) }
                     )
                     // 增强透视可以独立启用整栏透明，因此强度控制也应保持可见。
                     if (appearance.transparentInputBar || appearance.inputBarDeepSeeThrough) {
@@ -464,7 +466,7 @@ fun AppearanceSectionSettingsScreen(
                                 com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_d571d9c547f4)
                             },
                             onChange = viewModel::setInputBarSeeThrough,
-                            onPreview = { inputSeeThroughOverride = it }
+                            onPreview = { inputSeeThroughOverride = it; if (it != null) previewTarget = 0 }
                         )
                     }
                     SettingsItemDivider()
@@ -479,7 +481,7 @@ fun AppearanceSectionSettingsScreen(
                             com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_bdba71f57166)
                         },
                         checked = appearance.inputBarDeepSeeThrough,
-                        onCheckedChange = { inputDeepOverride = it; viewModel.setInputBarDeepSeeThrough(it) }
+                        onCheckedChange = { previewTarget = 0; inputDeepOverride = it; viewModel.setInputBarDeepSeeThrough(it) }
                     )
                 }
 
