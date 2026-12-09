@@ -432,7 +432,7 @@ class CondensedGlassTest {
                             modelPanelSeeThrough = model, thinkingPanelSeeThrough = thinking))
                     com.afyzfur.afyzhub.ui.settings.AppearancePercentSlider(
                         title = "Preview strength", value = savedModel, hint = "Live",
-                        onPreview = { it -> if (it != null) { model = it; thinking = it } }, onChange = { savedModel = it; model = it; thinking = it })
+                        onPreview = { if (it != null) { model = it; thinking = it } }, onChange = { savedModel = it; model = it })
                 }
             }
         }
