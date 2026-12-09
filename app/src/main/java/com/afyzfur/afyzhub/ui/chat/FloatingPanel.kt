@@ -107,43 +107,8 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
                 alpha = opacity
                 if (glass) { scaleX = 0.97f + 0.03f * opacity; scaleY = scaleX }
             }) {
-            val panelShape = RoundedCornerShape(24.dp)
-            if (glass) {
-                // The material must own the OUTER panel bounds. Do not attach haze to
-                // Surface's content node: Surface adds its own clipped/shadow graphics layer,
-                // which can expose an inset rectangular render-target boundary on device GPUs.
-                // A transparent glass plate must not show the rectangular/inner part of
-                // Android's elevation shadow. Draw that shadow outside the outline only.
-                Box {
-                    Box(Modifier.matchParentSize().drawWithCache {
-                        val outline = panelShape.createOutline(size, layoutDirection, this)
-                        val path = Path().apply {
-                            when (outline) {
-                                is Outline.Rounded -> addRoundRect(outline.roundRect)
-                                is Outline.Rectangle -> addRect(outline.rect)
-                                is Outline.Generic -> addPath(outline.path)
-                            }
-                        }
-                        onDrawWithContent { clipPath(path, ClipOp.Difference) { this@onDrawWithContent.drawContent() } }
-                    }.shadow(8.dp, panelShape, clip = false))
-                    Box(Modifier.condensedGlass(panelShape, transparency, adjustable = true)) {
-                    CompositionLocalProvider(
-                        androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-                        LocalDismissFloatingPanel provides dismiss
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
-                    }
-                    }
-                }
-            } else {
-                Surface(shape = panelShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (bottom) 1f - transparency else 1f),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                    shadowElevation = 8.dp) {
-                    CompositionLocalProvider(LocalDismissFloatingPanel provides dismiss) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
-                    }
-                }
+            CompositionLocalProvider(LocalDismissFloatingPanel provides dismiss) {
+                FloatingPanelPlate(glass, if (bottom) transparency else 0f, contentPadding = contentPadding, content = content)
             }
         }
     }
@@ -181,5 +146,51 @@ private fun GlassPanelWindow(provider: PopupPositionProvider, dismiss: () -> Uni
     } else {
         Popup(popupPositionProvider = provider, onDismissRequest = dismiss,
             properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)) { content() }
+    }
+}
+
+/** Shared plate used by live settings preview and real floating windows. */
+@Composable
+internal fun FloatingPanelPlate(glass: Boolean, transparency: Float, modifier: Modifier = Modifier,
+    contentPadding: Dp = 8.dp, content: @Composable ColumnScope.() -> Unit) {
+    Box(modifier) {
+            val panelShape = RoundedCornerShape(24.dp)
+            if (glass) {
+                // The material must own the OUTER panel bounds. Do not attach haze to
+                // Surface's content node: Surface adds its own clipped/shadow graphics layer,
+                // which can expose an inset rectangular render-target boundary on device GPUs.
+                // A transparent glass plate must not show the rectangular/inner part of
+                // Android's elevation shadow. Draw that shadow outside the outline only.
+                Box {
+                    Box(Modifier.matchParentSize().drawWithCache {
+                        val outline = panelShape.createOutline(size, layoutDirection, this)
+                        val path = Path().apply {
+                            when (outline) {
+                                is Outline.Rounded -> addRoundRect(outline.roundRect)
+                                is Outline.Rectangle -> addRect(outline.rect)
+                                is Outline.Generic -> addPath(outline.path)
+                            }
+                        }
+                        onDrawWithContent { clipPath(path, ClipOp.Difference) { this@onDrawWithContent.drawContent() } }
+                    }.shadow(8.dp, panelShape, clip = false))
+                    Box(Modifier.condensedGlass(panelShape, transparency, adjustable = true)) {
+                    CompositionLocalProvider(
+                        androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                        LocalDismissFloatingPanel provides LocalDismissFloatingPanel.current
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
+                    }
+                    }
+                }
+            } else {
+                Surface(shape = panelShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1f - transparency),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                    shadowElevation = 8.dp) {
+                    CompositionLocalProvider(LocalDismissFloatingPanel provides LocalDismissFloatingPanel.current) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
+                    }
+                }
+            }
     }
 }

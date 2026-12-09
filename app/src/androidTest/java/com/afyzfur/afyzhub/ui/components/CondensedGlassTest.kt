@@ -415,4 +415,58 @@ class CondensedGlassTest {
         compose.waitForIdle()
         assertNull("Detached input must clear its bounds", bounds)
     }
+
+    @Test fun floatingPreviewChangesLiveAndKeepsIndependentStrengthsInLightTheme() = checkFloatingPreview(false)
+    @Test fun floatingPreviewChangesLiveAndKeepsIndependentStrengthsInDarkTheme() = checkFloatingPreview(true)
+
+    private fun checkFloatingPreview(dark: Boolean) {
+        var model by mutableStateOf(0f)
+        var thinking by mutableStateOf(0f)
+        var glass by mutableStateOf(true)
+        var savedModel = 0f
+        compose.setContent {
+            MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+                Column(Modifier.fillMaxSize()) {
+                    com.afyzfur.afyzhub.ui.settings.FloatingPanelsPreview(
+                        com.afyzfur.afyzhub.data.settings.ChatAppearance(condensedGlass = glass,
+                            modelPanelSeeThrough = model, thinkingPanelSeeThrough = thinking))
+                    com.afyzfur.afyzhub.ui.settings.AppearancePercentSlider(
+                        title = "Preview strength", value = savedModel, hint = "Live",
+                        onPreview = { if (it != null) model = it }, onChange = { savedModel = it; model = it })
+                }
+            }
+        }
+        fun pixels() = compose.onNodeWithTag("preview-floating-plate").captureToImage().toPixelMap()
+        fun difference(a: androidx.compose.ui.graphics.PixelMap, b: androidx.compose.ui.graphics.PixelMap): Int {
+            var changed = 0
+            for (y in 8 until a.height-8 step 4) for (x in 8 until a.width-8 step 4) {
+                val c = a[x,y]; val d = b[x,y]
+                if (kotlin.math.abs(c.red-d.red)+kotlin.math.abs(c.green-d.green)+kotlin.math.abs(c.blue-d.blue) > 0.08f) changed++
+            }
+            return changed
+        }
+        val opaque = pixels()
+        compose.onNodeWithTag("appearance-slider-Preview strength").performTouchInput {
+            down(center); moveTo(androidx.compose.ui.geometry.Offset(width-1f, center.y))
+        }
+        compose.waitForIdle()
+        val dragging = pixels()
+        assertEquals("No disk/save callback before release", 0f, savedModel, 0f)
+        assertTrue("Dragging must immediately change rendered model plate", difference(opaque, dragging) > 20)
+        compose.onNodeWithTag("appearance-slider-Preview strength").performTouchInput { up() }
+        compose.runOnIdle { assertTrue(savedModel > 0.9f) }
+        compose.onNodeWithTag("preview-select-thinking").performClick()
+        val thinkingOpaque = pixels()
+        compose.runOnIdle { thinking = 1f }
+        val thinkingClear = pixels()
+        assertTrue("Thinking strength changes its own plate", difference(thinkingOpaque, thinkingClear) > 20)
+        compose.onNodeWithTag("effort-max").performClick()
+        compose.onNodeWithTag("preview-select-model").performClick()
+        assertEquals("Model strength remains independent", 0, difference(dragging, pixels()))
+        compose.runOnIdle { glass = false; model = 0f }
+        val plainOpaque = pixels()
+        compose.runOnIdle { model = 1f }
+        assertTrue("Preview also reflects non-glass transparency", difference(plainOpaque, pixels()) > 20)
+        compose.onNodeWithText("✓  GPT-4o").assertIsDisplayed()
+    }
 }

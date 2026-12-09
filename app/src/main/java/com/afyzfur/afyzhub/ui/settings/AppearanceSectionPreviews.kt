@@ -25,7 +25,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import com.afyzfur.afyzhub.ui.components.glassSource
 import androidx.compose.ui.Modifier
@@ -149,6 +151,53 @@ internal fun InputPreview(appearance: ChatAppearance, brush: Brush = Brush.linea
                 applyWindowInsets = false,
                 modifier = Modifier.fillMaxWidth().testTag("preview-input-bar")
             )
+        }
+    }
+}
+/** Inline, non-persistent samples: dragging a preference previews its current override. */
+@Composable
+internal fun FloatingPanelsPreview(appearance: ChatAppearance, modifier: Modifier = Modifier) {
+    var thinking by remember { mutableStateOf(false) }
+    var effort by remember { mutableStateOf(com.afyzfur.afyzhub.domain.model.ThinkingEffort.HIGH) }
+    val brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer,
+        MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.secondaryContainer))
+    Surface(modifier.fillMaxWidth().testTag("floating-panels-preview"),
+        shape = AppShapeTokens.SettingsGroup, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                TextButton(onClick = { thinking = false }, modifier = Modifier.testTag("preview-select-model")) {
+                    Text(if (!thinking) "模型选择 · 预览中" else "模型选择")
+                }
+                TextButton(onClick = { thinking = true }, modifier = Modifier.testTag("preview-select-thinking")) {
+                    Text(if (thinking) "思考设置 · 预览中" else "思考设置")
+                }
+            }
+            PreviewCanvas(appearance, brush) {
+                Column(Modifier.fillMaxSize().glassSource(1f).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(7) { Text("AfyzHub · 背景内容预览", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+                    com.afyzfur.afyzhub.ui.chat.FloatingPanelPlate(
+                        glass = appearance.condensedGlass,
+                        transparency = if (thinking) appearance.thinkingPanelSeeThrough else appearance.modelPanelSeeThrough,
+                        modifier = Modifier.fillMaxWidth().testTag("preview-floating-plate"), contentPadding = 12.dp
+                    ) {
+                        Text(if (thinking) "思考设置" else "模型选择", style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        if (thinking) {
+                            com.afyzfur.afyzhub.ui.chat.AnimatedThinkingEffortSelector(effort, true) { effort = it }
+                        } else {
+                            Text("✓  GPT-4o", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                            Text("    Claude Sonnet", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        }
+                    }
+                }
+            }
+            Text("拖动下方滑块实时预览；示例操作不修改实际模型或思考设置。",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp))
         }
     }
 }
