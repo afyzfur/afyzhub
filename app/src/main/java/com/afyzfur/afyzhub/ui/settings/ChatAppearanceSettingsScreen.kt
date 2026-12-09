@@ -412,11 +412,13 @@ fun AppearanceSectionSettingsScreen(
                     AppearancePercentSlider(title = "模型选择浮层", value = stored.modelPanelSeeThrough,
                         hint = "0%保持实色底；100%取消额外底色与模糊。文字和控件保持清晰。",
                         onChange = viewModel::setModelPanelSeeThrough,
+                        steps = 99,
                         onPreview = { modelPanelSeeThroughOverride = it; if (it != null) previewTarget = 1 })
                     SettingsItemDivider()
                     AppearancePercentSlider(title = "思考设置浮层", value = stored.thinkingPanelSeeThrough,
                         hint = "与模型浮层独立保存；仅调节底板透视，文字和控件保持清晰。",
                         onChange = viewModel::setThinkingPanelSeeThrough,
+                        steps = 99,
                         onPreview = { thinkingPanelSeeThroughOverride = it; if (it != null) previewTarget = 2 })
                 }
                 Spacer(Modifier.height(12.dp))
@@ -679,6 +681,7 @@ internal fun AppearancePercentSlider(
     value: Float,
     hint: String,
     onChange: (Float) -> Unit,
+    steps: Int = 0,
     /**
      * 拖动中的实时值，抬手后传 null 表示交回落盘值。
      *
@@ -732,10 +735,11 @@ internal fun AppearancePercentSlider(
         Slider(
             modifier = Modifier.testTag("appearance-slider-$title"),
             value = shown,
+            steps = steps,
             onValueChange = {
                 // 拖动期间只更新本地状态并向上报，不写磁盘。
                 // 预览据此实时渲染，落盘留到抬手时做一次
-                local = it
+                local = if (steps > 0) (it * 100f).roundToInt() / 100f else it
                 onPreview(it)
             },
             onValueChangeFinished = {

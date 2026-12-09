@@ -1,6 +1,7 @@
 package com.afyzfur.afyzhub.ui.settings
-
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,12 +62,26 @@ internal fun AppearanceLivePreview(section: AppearanceSection, appearance: ChatA
             when (section) {
                 AppearanceSection.AVATARS -> AvatarPreview(appearance, fallback)
                 AppearanceSection.INPUT -> {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+                            .clip(AppShapeTokens.SettingsGroup)
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+                        horizontalArrangement = Arrangement.Start
+                    ) {
                         listOf("顶栏与输入", "模型浮层", "思考浮层").forEachIndexed { index, title ->
-                            FilterChip(selected = target == index, onClick = { onTargetChange(index) },
-                                modifier = Modifier.weight(1f).testTag("preview-target-$index"),
-                                label = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelMedium) })
+                            val selected = target == index
+                            Box(
+                                Modifier.weight(1f).clip(AppShapeTokens.SettingsGroup)
+                                    .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                                    .clickable { onTargetChange(index) }
+                                    .testTag("preview-target-$index")
+                                    .padding(horizontal = 4.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                     if (target == 0) InputPreview(appearance, fallback)
@@ -186,7 +201,7 @@ internal fun FloatingPanelsPreview(appearance: ChatAppearance, modifier: Modifie
                     Text("思考设置")
                 })
             }
-            PreviewCanvas(appearance, brush, height = 206.dp) {
+            PreviewCanvas(appearance, brush, height = 176.dp) {
                 Column(Modifier.fillMaxSize().glassSource(1f).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.18f),
