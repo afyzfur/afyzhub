@@ -170,10 +170,7 @@ internal fun InputPreview(appearance: ChatAppearance, brush: Brush = Brush.linea
                     transparent = appearance.transparentInputBar, seeThrough = appearance.inputBarSeeThrough,
                     deepSeeThrough = appearance.inputBarDeepSeeThrough, previewOnly = true,
                     applyWindowInsets = false,
-                    modifier = Modifier.fillMaxWidth().height(118.dp).graphicsLayer {
-                        scaleY = 0.82f
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-                    }.testTag("preview-input-bar")
+                    modifier = Modifier.fillMaxWidth().height(118.dp).testTag("preview-input-bar")
                 )
             }
         }

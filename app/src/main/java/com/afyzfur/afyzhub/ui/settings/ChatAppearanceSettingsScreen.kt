@@ -737,7 +737,6 @@ internal fun AppearancePercentSlider(
         Slider(
             modifier = Modifier.testTag("appearance-slider-$title"),
             value = displayValue,
-            steps = steps,
             onValueChange = {
                 // 拖动期间只更新本地状态并向上报，不写磁盘。
                 // 预览据此实时渲染，落盘留到抬手时做一次
