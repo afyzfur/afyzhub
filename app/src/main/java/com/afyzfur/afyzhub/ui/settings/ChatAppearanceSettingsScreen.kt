@@ -102,7 +102,7 @@ fun AppearanceSectionSettingsScreen(
 ) {
     val prefs by viewModel.preferences.collectAsState()
     val stored = prefs.chatAppearance
-    var previewTarget by remember { mutableIntStateOf(0) }
+    var previewTarget by remember { mutableStateOf(0) }
 
     // 拖动中的临时覆盖值。落盘要等抬手（每帧写盘会让滑块跟不上手），
     // 但预览必须立刻变，所以拖动期间由这三个值接管渲染。
