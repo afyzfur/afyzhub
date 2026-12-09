@@ -742,7 +742,7 @@ internal fun AppearancePercentSlider(
                 // 拖动期间只更新本地状态并向上报，不写磁盘。
                 // 预览据此实时渲染，落盘留到抬手时做一次
                 local = if (steps > 0) (it * 100f).roundToInt() / 100f else it
-                onPreview(it)
+                onPreview(local)
             },
             onValueChangeFinished = {
                 onChange(local)
