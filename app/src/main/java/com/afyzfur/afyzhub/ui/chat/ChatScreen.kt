@@ -60,6 +60,7 @@ import androidx.compose.ui.text.AnnotatedString
 import com.afyzfur.afyzhub.domain.model.SendPhase
 import com.afyzfur.afyzhub.ui.components.ChatBackgroundLayer
 import com.afyzfur.afyzhub.data.settings.MessageDisplayOptions
+import com.afyzfur.afyzhub.ui.components.glassControl
 import com.afyzfur.afyzhub.domain.model.ThinkingEffort
 import com.afyzfur.afyzhub.domain.model.Message
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
@@ -622,13 +623,18 @@ private fun ModelPickerSheet(
                         key = { "${profile.id}-$it" }
                     ) { model ->
                         val isSelected = profile.id == activeId && model == profile.effectiveModel
+                        var optionDragged by remember { mutableStateOf(false) }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .padding(vertical = 3.dp)
+                                .glassControl(AppShapeTokens.SettingsGroup,
+                                    if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    onContactChange = { if (it) optionDragged = false }, onDrag = { optionDragged = true })
                                 .clip(AppShapeTokens.SettingsGroup)
                                 .clickable {
-                                    viewModel.selectModelAndProfile(profile.id, model, onDismiss)
+                                    if (!optionDragged) viewModel.selectModelAndProfile(profile.id, model, onDismiss)
                                 }
                                 .padding(horizontal = 12.dp, vertical = 12.dp)
                         ) {

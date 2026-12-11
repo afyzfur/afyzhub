@@ -1,5 +1,18 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
+import com.afyzfur.afyzhub.ui.components.LocalGlassEnabled
+import com.afyzfur.afyzhub.ui.components.LocalGlassState
+import com.afyzfur.afyzhub.ui.components.glassControl
+import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.testTag
@@ -64,7 +77,7 @@ fun ThinkingEffortSheet(
                 Spacer(Modifier.size(12.dp))
                 Text(stringResource(R.string.thinking_mode), style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Switch(checked = thinkingEnabled, onCheckedChange = onThinkingEnabledChange)
+                ThinkingGlassSwitch(thinkingEnabled, onThinkingEnabledChange, "thinking-mode-switch")
             }
             Spacer(Modifier.height(8.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -75,7 +88,12 @@ fun ThinkingEffortSheet(
                 Text(if (thinkingEnabled) current.id.uppercase() else "OFF",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                IconButton(onClick = { showEffortInfo = true }) {
+                var infoDragged by remember { mutableStateOf(false) }
+                IconButton(onClick = { if (!infoDragged) showEffortInfo = true },
+                    modifier = Modifier.padding(start = 8.dp).size(36.dp)
+                        .glassControl(AppShapeTokens.CircleButton, MaterialTheme.colorScheme.surfaceContainerHigh,
+                            onContactChange = { if (it) infoDragged = false }, onDrag = { infoDragged = true })
+                        .testTag("thinking-info-button")) {
                     Icon(Icons.Default.Info, contentDescription = stringResource(R.string.thinking_effort_info),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
@@ -88,7 +106,7 @@ fun ThinkingEffortSheet(
                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(stringResource(R.string.thinking_guidance), style = MaterialTheme.typography.titleSmall)
                 }
-                Switch(checked = thinkingGuidanceEnabled, onCheckedChange = onGuidanceEnabledChange)
+                ThinkingGlassSwitch(thinkingGuidanceEnabled, onGuidanceEnabledChange, "thinking-guidance-switch")
             }
             Text("用提示词引导非原生思考模型",
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("thinking-guidance-summary"),
@@ -106,5 +124,30 @@ fun ThinkingEffortSheet(
             text = { Text(stringResource(R.string.thinking_effort_info)) },
             confirmButton = { TextButton(onClick = { showEffortInfo = false }) { Text(stringResource(android.R.string.ok)) } }
         )
+    }
+}
+
+/** Keep switch semantics and old-style fallback; both thumb and track now share glass motion. */
+@Composable
+private fun ThinkingGlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, tag: String) {
+    val glass = LocalGlassEnabled.current && LocalGlassState.current != null
+    if (!glass) {
+        Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.testTag(tag))
+        return
+    }
+    var dragged by remember { mutableStateOf(false) }
+    val thumbX by animateDpAsState(if (checked) 22.dp else 2.dp,
+        spring(dampingRatio = 0.72f, stiffness = 520f), label = "thinking-switch-thumb")
+    Box(Modifier.size(54.dp, 34.dp)
+        .glassControl(AppShapeTokens.Pill, if (checked) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceContainerHighest,
+            onContactChange = { if (it) dragged = false }, onDrag = { dragged = true })
+        .testTag(tag)
+        .toggleable(checked, interactionSource = remember { MutableInteractionSource() },
+            indication = null, role = Role.Switch, onValueChange = { if (!dragged) onCheckedChange(it) })) {
+        Box(Modifier.offset(x = thumbX, y = 2.dp).size(30.dp)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.White,
+                MaterialTheme.colorScheme.primaryContainer)), AppShapeTokens.CircleButton)
+            .testTag("$tag-thumb"))
     }
 }

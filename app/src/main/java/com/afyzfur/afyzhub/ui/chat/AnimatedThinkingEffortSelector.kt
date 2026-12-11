@@ -1,6 +1,13 @@
 package com.afyzfur.afyzhub.ui.chat
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.afyzfur.afyzhub.ui.components.LocalGlassEnabled
+import com.afyzfur.afyzhub.ui.components.LocalGlassState
+import com.afyzfur.afyzhub.ui.components.glassControl
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -64,6 +71,7 @@ internal fun AnimatedThinkingEffortSelector(
     enabled: Boolean,
     onEffortChange: (ThinkingEffort) -> Unit
 ) {
+    val glass = LocalGlassEnabled.current && LocalGlassState.current != null
     val view = LocalView.current
     val state = remember { ThinkingEffortControlState(current) }
     val onChange by rememberUpdatedState(onEffortChange)
@@ -122,6 +130,7 @@ internal fun AnimatedThinkingEffortSelector(
     }
 
     Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().testTag("effort-glass-track").then(if (glass) Modifier.glassControl(AppShapeTokens.Pill, inactive, enabled, dragLimit = 8.dp, horizontalDrag = false) else Modifier)) {
             Canvas(
                 Modifier.fillMaxWidth().height(60.dp).testTag("effort-track")
                     .semantics {
@@ -184,12 +193,17 @@ internal fun AnimatedThinkingEffortSelector(
                 val innerHeight = outerHeight - 2f * inset
                 val radius = minOf(innerHeight / 2f, start - inset)
                 val centre = x(displayed.floatValue)
-                drawRoundRect(inactive.copy(alpha = alpha), Offset(0f, top), Size(size.width, outerHeight), CornerRadius(outerHeight / 2f))
-                drawRoundRect(outline.copy(alpha = 0.5f * alpha), Offset(0.5.dp.toPx(), top + 0.5.dp.toPx()),
+                if (!glass) drawRoundRect(inactive.copy(alpha = alpha), Offset(0f, top), Size(size.width, outerHeight), CornerRadius(outerHeight / 2f))
+                if (!glass) drawRoundRect(outline.copy(alpha = 0.5f * alpha), Offset(0.5.dp.toPx(), top + 0.5.dp.toPx()),
                     Size(size.width - 1.dp.toPx(), outerHeight - 1.dp.toPx()), CornerRadius(outerHeight / 2f), style = Stroke(1.dp.toPx()))
                 val fillLeft = if (rtl) centre - radius else inset
                 val fillRight = if (rtl) size.width - inset else centre + radius
-                drawRoundRect(primary.copy(alpha = alpha), Offset(fillLeft, top + inset),
+                val fillBrush = Brush.verticalGradient(listOf(
+                    lerp(primary, Color.White, if (glass) 0.28f else 0f).copy(alpha = alpha),
+                    primary.copy(alpha = alpha),
+                    lerp(primary, Color.Black, if (glass) 0.12f else 0f).copy(alpha = alpha)),
+                    startY = top + inset, endY = top + outerHeight - inset)
+                drawRoundRect(fillBrush, Offset(fillLeft, top + inset),
                     Size((fillRight - fillLeft).coerceAtLeast(innerHeight), innerHeight), CornerRadius(radius))
                 repeat(5) { index ->
                     val covered = index <= displayed.floatValue
@@ -197,27 +211,37 @@ internal fun AnimatedThinkingEffortSelector(
                     drawCircle(tickColor.copy(alpha = (if (covered) 0.5f else 0.38f) * alpha), 3.dp.toPx(), Offset(x(index.toFloat()), y))
                 }
                 drawCircle(Color.Black.copy(alpha = 0.08f * alpha), 13.dp.toPx(), Offset(centre, y + 1.dp.toPx()))
-                drawCircle(thumb.copy(alpha = alpha), 12.5.dp.toPx(), Offset(centre, y))
+                if (glass) drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = alpha),
+                    thumb.copy(alpha = alpha), lerp(thumb, primary, 0.22f).copy(alpha = alpha)),
+                    center = Offset(centre - 3.dp.toPx(), y - 4.dp.toPx()), radius = 28.dp.toPx()),
+                    12.5.dp.toPx(), Offset(centre, y))
+                else drawCircle(thumb.copy(alpha = alpha), 12.5.dp.toPx(), Offset(centre, y))
                 drawCircle(outline.copy(alpha = 0.4f * alpha), 12.5.dp.toPx(), Offset(centre, y), style = Stroke(0.5.dp.toPx()))
             }
+        }
             Layout(modifier = Modifier.fillMaxWidth(), content = {
                 ThinkingEffort.entries.forEach { effort ->
 
+                        var dragged by remember { mutableStateOf(false) }
                         val interaction = remember { MutableInteractionSource() }
                         Box(
                             Modifier.height(40.dp).testTag("effort-${effort.id}")
+                                .then(if (glass) Modifier.glassControl(AppShapeTokens.Pill,
+                                    if (state.selected == effort) MaterialTheme.colorScheme.primaryContainer else inactive,
+                                    enabled, { if (it) dragged = false }, { dragged = true }, dragLimit = 8.dp) else Modifier)
                                 .clip(AppShapeTokens.Pill)
                                                                 .clickable(
                                     interactionSource = interaction,
                                     indication = ripple(bounded = true),
                                     enabled = enabled,
                                     role = Role.RadioButton
-                                ) { choose(effort.ordinal.toFloat()) }
+                                ) { if (!dragged) choose(effort.ordinal.toFloat()) }
                                 .semantics { selected = state.selected == effort },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 effort.id.uppercase(),
+                                modifier = Modifier.testTag("effort-${effort.id}-content"),
                                 maxLines = 1,
                                 softWrap = false,
                                 style = MaterialTheme.typography.labelSmall,

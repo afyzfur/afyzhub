@@ -31,6 +31,8 @@ import dev.chrisbanes.haze.hazeSource
 /** Only the chat's background/list/input are sources. A material never samples itself. */
 val LocalGlassState = staticCompositionLocalOf<HazeState?> { null }
 val LocalGlassEnabled = staticCompositionLocalOf { false }
+/** Child controls pause the floating plate while keeping their own gestures. */
+internal val LocalGlassChildContact = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 internal val GlassPressed = SemanticsPropertyKey<Boolean>("GlassPressed")
 internal val GlassDragOffset = SemanticsPropertyKey<Offset>("GlassDragOffset")
 internal val GlassLightPosition = SemanticsPropertyKey<Offset>("GlassLightPosition")
@@ -49,7 +51,7 @@ fun Modifier.glassSource(z: Float): Modifier {
 fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     enhanced: Boolean = false, sourceLimit: Float? = null, adjustable: Boolean = false,
     tintColor: Color? = null, dragLimit: Dp = 20.dp, interactionEnabled: Boolean = true,
-    dragSuppressed: Boolean = false, onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {}): Modifier {
+    dragSuppressed: Boolean = false, controlSurface: Boolean = false, horizontalDrag: Boolean = true, dragResistance: Float = 0.22f, onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {}): Modifier {
     val state = LocalGlassState.current
     if (!LocalGlassEnabled.current || state == null) return this
     val plate = tintColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
@@ -94,7 +96,7 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     // Observe in the stationary layout space, BEFORE the moving visual layer.
     // Otherwise translating the surface changes the next event's local position and
     // creates feedback/jitter. Never consume: text selection and child scroll keep working.
-    return pointerInput(state, limit, interactionEnabled) {
+    return pointerInput(state, limit, interactionEnabled, dragResistance, horizontalDrag) {
         var active: PointerId? = null
         var origin = Offset.Zero
         awaitPointerEventScope {
@@ -112,8 +114,8 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
                     if (contact != null && interactionEnabled) {
                         val delta = contact.position - origin
                         if (delta.getDistance() > dragThreshold) dragCallback()
-                        fun rubber(value: Float) = limit * value / (abs(value) + limit / 0.22f)
-                        dragTarget = Offset(rubber(delta.x), rubber(delta.y))
+                        fun rubber(value: Float) = limit * value / (abs(value) + limit / dragResistance.coerceIn(0.05f, 1f))
+                        dragTarget = Offset(if (horizontalDrag) rubber(delta.x) else 0f, rubber(delta.y))
                         // No per-move cancellable animation. Every delivered move is visible
                         // on the very next frame, including long uninterrupted swipes.
                         lightPosition.value = contact.position
@@ -156,6 +158,13 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
                     center = point, radius = radius
                 ))
             }
+            if (controlSurface) {
+                // Visible lenticular depth without a second hard outline or a looping effect.
+                drawOutline(shape.createOutline(size, layoutDirection, this), Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = if (dark) 0.16f else 0.38f),
+                        Color.White.copy(alpha = 0.025f), accent.copy(alpha = if (dark) 0.16f else 0.10f)),
+                    start = Offset.Zero, end = Offset(size.width * 0.35f, size.height)))
+            }
             drawContent()
             val outline = shape.createOutline(size, layoutDirection, this)
             // A fine, low-contrast directional edge instead of two bright concentric rims.
@@ -176,4 +185,15 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
                 drawOutline(outline, contactRim, style = Stroke(0.9.dp.toPx()))
             }
         }
+}
+
+/** One visible small-control material shared by toolbar, popup options and switches. */
+@Composable
+internal fun Modifier.glassControl(shape: Shape, tint: Color, enabled: Boolean = true,
+    onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {}, dragLimit: Dp = 10.dp, horizontalDrag: Boolean = true): Modifier {
+    val parentContact = LocalGlassChildContact.current
+    return condensedGlass(shape, transparency = 0.52f, sourceLimit = 1f, adjustable = true,
+        tintColor = tint, dragLimit = dragLimit, interactionEnabled = enabled,
+        controlSurface = true, horizontalDrag = horizontalDrag, dragResistance = 0.52f,
+        onContactChange = { parentContact(it); onContactChange(it) }, onDrag = onDrag)
 }

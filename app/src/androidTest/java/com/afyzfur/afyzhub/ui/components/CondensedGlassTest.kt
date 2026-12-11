@@ -875,4 +875,69 @@ class CondensedGlassTest {
         }
     }
 
+    @Test fun thinkingPopupControlsActuallyUseGlassLight() = checkThinkingPopupGlass(false)
+    @Test fun thinkingPopupControlsActuallyUseGlassDark() = checkThinkingPopupGlass(true)
+
+    private fun checkThinkingPopupGlass(dark: Boolean) {
+        var mode by mutableStateOf(true)
+        var guidance by mutableStateOf(false)
+        var effort by mutableStateOf(com.afyzfur.afyzhub.domain.model.ThinkingEffort.LOW)
+        var enabled by mutableStateOf(true)
+        var saves = 0
+        compose.setContent {
+            MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+                val state = remember { HazeState() }
+                CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides enabled) {
+                    Box(Modifier.fillMaxSize().glassSource(0f).background(Color(0xFF405570)))
+                    com.afyzfur.afyzhub.ui.chat.ThinkingEffortSheet(mode, effort, guidance,
+                        { mode = it }, { effort = it; saves++ }, { guidance = it }, {})
+                }
+            }
+        }
+        val tags = listOf("thinking-mode-switch", "thinking-guidance-switch", "thinking-info-button",
+            "effort-glass-track", "effort-low", "effort-medium", "effort-high", "effort-xhigh", "effort-max")
+        tags.forEach { tag ->
+            compose.onNodeWithTag(tag, useUnmergedTree = true).assertIsDisplayed()
+                .assert(SemanticsMatcher("Real popup control has glass, not only outer plate") { it.config.contains(GlassDragOffset) })
+        }
+        val label = compose.onNodeWithTag("effort-high", useUnmergedTree = true)
+        val content = compose.onNodeWithTag("effort-high-content", useUnmergedTree = true)
+        val before = content.fetchSemanticsNode().boundsInRoot.center
+        compose.mainClock.autoAdvance = false
+        label.performTouchInput { down(center) }
+        repeat(8) { n ->
+            label.performTouchInput { moveTo(center + androidx.compose.ui.geometry.Offset(0f, -(n+1)*4f), 16) }
+            compose.mainClock.advanceTimeBy(16)
+        }
+        compose.mainClock.advanceTimeBy(160)
+        val moved = label.fetchSemanticsNode().config[GlassDragOffset]
+        assertTrue("Visible child motion", moved.y < -2f)
+        assertEquals(moved.y, content.fetchSemanticsNode().boundsInRoot.center.y - before.y, 1.5f)
+        label.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1500)
+        assertEquals(0f, label.fetchSemanticsNode().config[GlassDragOffset].getDistance(), 0.1f)
+        compose.mainClock.autoAdvance = true
+        compose.runOnIdle { assertEquals("Dragging labels must not save", 0, saves) }
+        compose.onNodeWithTag("effort-max").performClick()
+        compose.runOnIdle { assertEquals(com.afyzfur.afyzhub.domain.model.ThinkingEffort.MAX, effort); assertEquals(1, saves) }
+        val track = compose.onNodeWithTag("effort-track")
+        track.performTouchInput { down(androidx.compose.ui.geometry.Offset(width*0.99f, height/2f)); moveTo(androidx.compose.ui.geometry.Offset(width*0.01f, height/2f)) }
+        compose.runOnIdle { assertEquals("No save until track release", 1, saves) }
+        track.performTouchInput { up() }
+        compose.runOnIdle { assertEquals(com.afyzfur.afyzhub.domain.model.ThinkingEffort.LOW, effort); assertEquals(2, saves) }
+        compose.onNodeWithTag("thinking-mode-switch").performClick().assertIsOff()
+        compose.onNodeWithTag("effort-max").assertIsNotEnabled()
+        compose.onNodeWithTag("thinking-mode-switch").performClick().assertIsOn()
+        compose.onNodeWithTag("thinking-guidance-switch").performClick().assertIsOn()
+        val glassPixels = compose.onNodeWithTag("thinking-mode-switch").captureToImage().toPixelMap()
+        compose.runOnIdle { enabled = false }
+        compose.waitForIdle()
+        val plainPixels = compose.onNodeWithTag("thinking-mode-switch").captureToImage().toPixelMap()
+        var difference = 0
+        for (y in 2 until minOf(glassPixels.height, plainPixels.height)-2 step 2)
+            for (x in 2 until minOf(glassPixels.width, plainPixels.width)-2 step 2)
+                if (glassPixels[x,y] != plainPixels[x,y]) difference++
+        assertTrue("Glass ON/OFF must visibly change actual switch pixels", difference > 30)
+    }
+
 }

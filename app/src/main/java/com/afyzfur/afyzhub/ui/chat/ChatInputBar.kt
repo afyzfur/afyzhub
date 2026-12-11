@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import com.afyzfur.afyzhub.ui.components.glassControl
 import com.afyzfur.afyzhub.ui.components.glassSource
 import com.afyzfur.afyzhub.ui.components.condensedGlass
 import com.afyzfur.afyzhub.ui.components.LocalGlassEnabled
@@ -456,6 +457,4 @@ private fun SendButton(
 @Composable
 private fun Modifier.inputControlGlass(shape: androidx.compose.ui.graphics.Shape,
     tint: Color, enabled: Boolean, onContactChange: (Boolean) -> Unit, onDrag: () -> Unit = {}): Modifier =
-    condensedGlass(shape, transparency = 0.32f, sourceLimit = 1f, adjustable = true,
-        tintColor = tint, dragLimit = 4.dp, interactionEnabled = enabled,
-        onContactChange = onContactChange, onDrag = onDrag)
+    glassControl(shape, tint, enabled, onContactChange, onDrag)

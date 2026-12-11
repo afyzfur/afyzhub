@@ -153,6 +153,7 @@ private fun GlassPanelWindow(provider: PopupPositionProvider, dismiss: () -> Uni
 @Composable
 internal fun FloatingPanelPlate(glass: Boolean, transparency: Float, modifier: Modifier = Modifier,
     contentPadding: Dp = 8.dp, content: @Composable ColumnScope.() -> Unit) {
+    var childContact by remember { mutableStateOf(false) }
     Box(modifier) {
             val panelShape = RoundedCornerShape(24.dp)
             if (glass) {
@@ -173,9 +174,10 @@ internal fun FloatingPanelPlate(glass: Boolean, transparency: Float, modifier: M
                         }
                         onDrawWithContent { clipPath(path, ClipOp.Difference) { this@onDrawWithContent.drawContent() } }
                     }.shadow(8.dp, panelShape, clip = false))
-                    Box(Modifier.condensedGlass(panelShape, transparency, adjustable = true)) {
+                    Box(Modifier.condensedGlass(panelShape, transparency, adjustable = true, dragSuppressed = childContact)) {
                     CompositionLocalProvider(
                         androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                        com.afyzfur.afyzhub.ui.components.LocalGlassChildContact provides { childContact = it },
                         LocalDismissFloatingPanel provides LocalDismissFloatingPanel.current
                     ) {
                         Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
