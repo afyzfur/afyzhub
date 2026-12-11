@@ -49,7 +49,7 @@ fun Modifier.glassSource(z: Float): Modifier {
 fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     enhanced: Boolean = false, sourceLimit: Float? = null, adjustable: Boolean = false,
     tintColor: Color? = null, dragLimit: Dp = 20.dp, interactionEnabled: Boolean = true,
-    dragSuppressed: Boolean = false, onContactChange: (Boolean) -> Unit = {}): Modifier {
+    dragSuppressed: Boolean = false, onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {}): Modifier {
     val state = LocalGlassState.current
     if (!LocalGlassEnabled.current || state == null) return this
     val plate = tintColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
@@ -60,6 +60,8 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     var dragTarget by remember { mutableStateOf(Offset.Zero) }
     val limit = with(LocalDensity.current) { dragLimit.toPx().coerceAtLeast(1f) }
     val contactCallback by rememberUpdatedState(onContactChange)
+    val dragCallback by rememberUpdatedState(onDrag)
+    val dragThreshold = with(LocalDensity.current) { 6.dp.toPx() }
     val moving = pressed && !dragSuppressed
     val displacement = animateOffsetAsState(if (dragSuppressed) Offset.Zero else dragTarget,
         spring(dampingRatio = if (moving) 1f else 0.68f,
@@ -108,6 +110,7 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
                     pressed = activeContact
                     if (contact != null && interactionEnabled) {
                         val delta = contact.position - origin
+                        if (delta.getDistance() > dragThreshold) dragCallback()
                         fun rubber(value: Float) = limit * value / (abs(value) + limit / 0.22f)
                         dragTarget = Offset(rubber(delta.x), rubber(delta.y))
                         // No per-move cancellable animation. Every delivered move is visible

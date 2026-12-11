@@ -833,7 +833,7 @@ class CondensedGlassTest {
             compose.mainClock.autoAdvance=false
             node.performTouchInput { down(center) }
             repeat(8) { n ->
-                node.performTouchInput { moveTo(center+androidx.compose.ui.geometry.Offset((n+1)*1.5f,-(n+1)*2f),16) }
+                node.performTouchInput { moveTo(center+androidx.compose.ui.geometry.Offset((n+1)*4f,-(n+1)*5f),16) }
                 compose.mainClock.advanceTimeBy(16)
             }
             compose.mainClock.advanceTimeBy(160)

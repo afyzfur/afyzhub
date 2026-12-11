@@ -35,8 +35,6 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import com.afyzfur.afyzhub.ui.components.glassSource
@@ -159,6 +157,7 @@ fun ChatInputBar(
     }
     val glass = LocalGlassEnabled.current
     var controlContact by remember { mutableStateOf(false) }
+    var modelDragged by remember { mutableStateOf(false) }
     // A small glyph-local shadow protects text against busy wallpaper without fogging the plate.
     val inputShadow = if (transparent || deepSeeThrough || glass) androidx.compose.ui.graphics.Shadow(
         color = if (MaterialTheme.colorScheme.onSurface.luminance() > 0.5f)
@@ -270,9 +269,11 @@ fun ChatInputBar(
                     modifier = Modifier
                         .testTag("model-picker-button")
                         .inputControlGlass(AppShapeTokens.CircleButton, MaterialTheme.colorScheme.surfaceContainerHigh,
-                            !isLoading && !previewOnly) { controlContact = it }
+                            !isLoading && !previewOnly,
+                            onContactChange = { controlContact = it; if (it) modelDragged = false },
+                            onDrag = { modelDragged = true })
                         .then(if (glass) Modifier.size(36.dp) else Modifier.clip(AppShapeTokens.CircleButton))
-                        .clickable(enabled = !isLoading && !previewOnly, onClick = onPickModel)
+                        .clickable(enabled = !isLoading && !previewOnly, onClick = { if (!modelDragged) onPickModel() })
                         .padding(horizontal = 4.dp, vertical = 2.dp)
                 ) {
                     Box(Modifier.testTag("model-button-content"), contentAlignment = Alignment.Center) {
@@ -341,6 +342,7 @@ private fun ThinkingEffortButton(
     onClick: () -> Unit,
     onContactChange: (Boolean) -> Unit = {}
 ) {
+    var dragged by remember { mutableStateOf(false) }
     val active = thinkingEnabled
 
     val activeColor = MaterialTheme.colorScheme.primaryContainer
@@ -355,11 +357,12 @@ private fun ThinkingEffortButton(
         contentColor = activeContentColor,
         shape = AppShapeTokens.Pill,
         border = null,
-        onClick = onClick,
+        onClick = { if (!dragged) onClick() },
         enabled = enabled,
         modifier = Modifier
             .testTag("thinking-effort-button")
-            .inputControlGlass(AppShapeTokens.Pill, activeColor, enabled, onContactChange)
+            .inputControlGlass(AppShapeTokens.Pill, activeColor, enabled,
+                { onContactChange(it); if (it) dragged = false }, { dragged = true })
             .alpha(if (enabled) 1f else 0.5f)
     ) {
         Row(
@@ -399,6 +402,7 @@ private fun SendButton(
     onStop: () -> Unit,
     onContactChange: (Boolean) -> Unit = {}
 ) {
+    var dragged by remember { mutableStateOf(false) }
     // 暂停用 error 色：它是一个中断性操作，与发送的正向语义相反，
     // 用主色会让两种状态难以区分
     val container = when {
@@ -415,12 +419,13 @@ private fun SendButton(
         color = if (glass) Color.Transparent else container,
         shape = AppShapeTokens.CircleButton,
         modifier = Modifier.size(44.dp).testTag("send-button")
-            .inputControlGlass(AppShapeTokens.CircleButton, container, isLoading || canSend, onContactChange)
+            .inputControlGlass(AppShapeTokens.CircleButton, container, isLoading || canSend,
+                { onContactChange(it); if (it) dragged = false }, { dragged = true })
     ) {
         // 用 IconButton 承接点击，以获得涟漪反馈与无障碍语义。
         // 若改用 Modifier.clickable 需自行处理这两点
         IconButton(
-            onClick = if (isLoading) onStop else onSend,
+            onClick = { if (!dragged) { if (isLoading) onStop() else onSend() } },
             enabled = isLoading || canSend
         ) {
             if (isLoading) {
@@ -446,11 +451,11 @@ private fun SendButton(
 
 /** Same material and finger response as the input plate, scaled to a small control.
  * The entire subtree (icon/label included) is transformed, never just the background.
- * Sample only wallpaper/messages, not the z2 input surface: no self-sampling recursion.
+ * Sample only wallpaper, not messages or the z2 input surface: no self-sampling recursion.
  */
 @Composable
 private fun Modifier.inputControlGlass(shape: androidx.compose.ui.graphics.Shape,
-    tint: Color, enabled: Boolean, onContactChange: (Boolean) -> Unit): Modifier =
-    condensedGlass(shape, transparency = 0.32f, sourceLimit = 2f, adjustable = true,
+    tint: Color, enabled: Boolean, onContactChange: (Boolean) -> Unit, onDrag: () -> Unit = {}): Modifier =
+    condensedGlass(shape, transparency = 0.32f, sourceLimit = 1f, adjustable = true,
         tintColor = tint, dragLimit = 4.dp, interactionEnabled = enabled,
-        onContactChange = onContactChange)
+        onContactChange = onContactChange, onDrag = onDrag)
