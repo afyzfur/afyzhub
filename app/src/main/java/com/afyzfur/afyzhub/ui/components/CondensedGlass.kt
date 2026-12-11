@@ -82,7 +82,8 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
             else (if (dark) 0.88f else 0.82f) - 0.55f * strength)),
         blurRadius = if (adjustableMaterial) (24f * (1f - strength)).dp else 24.dp,
         noiseFactor = 0f,
-        fallbackTint = HazeTint(plate.copy(alpha = if (adjustableMaterial) 1f - strength else 0.96f - 0.38f * strength))
+        fallbackTint = HazeTint(plate.copy(alpha = if (tintColor != null) 1f
+            else if (adjustableMaterial) 1f - strength else 0.96f - 0.38f * strength))
     ) }
     // Fully clear means no offscreen Haze pass either: on supported GPUs its
     // zero-radius edge can still leave a bright sampling seam at the plate boundary.
