@@ -80,17 +80,18 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
         noiseFactor = 0f,
         fallbackTint = HazeTint(plate.copy(alpha = if (adjustableMaterial) 1f - strength else 0.96f - 0.38f * strength))
     ) }
+    // Fully clear means no offscreen Haze pass either: on supported GPUs its
+    // zero-radius edge can still leave a bright sampling seam at the plate boundary.
+    val material = if (adjustableMaterial && strength == 1f) Modifier else Modifier.hazeEffect(state, style = style) {
+        blurEnabled = supported
+        canDrawArea = sourceLimit?.let { limit -> { area -> area.zIndex < limit } }
+    }
     return graphicsLayer {
             // Uniform, bounded compression and one gentle release overshoot; no relayout.
             scaleX = contactScale
             scaleY = contactScale
         }.clip(shape)
-        .hazeEffect(state, style = style) {
-            blurEnabled = supported
-            // Null retains Haze's ancestor-z rule for popovers. Input explicitly separates
-            // wallpaper-only (z0) from enhanced message sampling (z0/z1); never samples z2 self.
-            canDrawArea = sourceLimit?.let { limit -> { area -> area.zIndex < limit } }
-        }
+        .then(material)
         .semantics { this[GlassPressed] = pressed; this[GlassBlurSupported] = supported; this[GlassContactScale] = contactScale }
         .pointerInput(state) {
             // Observe without consuming: editor selection, sliders, scroll and clicks keep ownership.
