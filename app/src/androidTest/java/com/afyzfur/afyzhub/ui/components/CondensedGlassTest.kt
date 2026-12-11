@@ -1,6 +1,8 @@
 package com.afyzfur.afyzhub.ui.components
 
 import android.os.Build
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -723,6 +725,77 @@ class CondensedGlassTest {
             assertEquals("Keep the fully transparent idle centre",background,centre)
             compose.runOnIdle { dark = true }
         }
+    }
+
+    @Test fun uninterruptedDragMovesSurfaceAndLightEveryFrameLight() = checkContinuousDrag(false)
+    @Test fun uninterruptedDragMovesSurfaceAndLightEveryFrameDark() = checkContinuousDrag(true)
+
+    private fun checkContinuousDrag(dark: Boolean) {
+        var clicks = 0
+        val scroll = androidx.compose.foundation.ScrollState(0)
+        compose.setContent {
+            MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+                val state = remember { HazeState() }
+                CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                    Box(Modifier.size(300.dp,260.dp)) {
+                        Box(Modifier.fillMaxSize().background(Color(0xFF405570)).glassSource(0f))
+                        Box(Modifier.padding(30.dp).fillMaxSize().testTag("drag-observer")
+                            .condensedGlass(RoundedCornerShape(24.dp),1f,adjustable=true)) {
+                            Box(Modifier.fillMaxSize().testTag("moving-child"))
+                            Column(Modifier.fillMaxWidth().height(80.dp).verticalScroll(scroll).testTag("inner-scroll")) {
+                                repeat(20) { Text("Scroll row $it",Modifier.height(32.dp)) }
+                            }
+                            Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).size(36.dp)
+                                .background(Color.Red).clickable { clicks++ }.testTag("drag-click"))
+                        }
+                    }
+                }
+            }
+        }
+        val node=compose.onNodeWithTag("drag-observer")
+        val child=compose.onNodeWithTag("moving-child")
+        val start=child.fetchSemanticsNode().boundsInRoot.topLeft
+        val bounds=node.fetchSemanticsNode().boundsInRoot
+        fun offset()=node.fetchSemanticsNode().config[GlassDragOffset]
+        fun light()=node.fetchSemanticsNode().config[GlassLightPosition]
+        compose.mainClock.autoAdvance=false
+        node.performTouchInput { down(androidx.compose.ui.geometry.Offset(width*0.25f,height*0.75f)) }
+        compose.mainClock.advanceTimeBy(64)
+        // One continuous gesture, never waitForIdle/settle between move samples.
+        repeat(12) { step ->
+            val x=bounds.width*(0.25f+0.04f*(step+1))
+            val y=bounds.height*(0.75f-0.035f*(step+1))
+            node.performTouchInput { moveTo(androidx.compose.ui.geometry.Offset(x,y),16) }
+            compose.mainClock.advanceTimeBy(16)
+            assertEquals("Light follows EACH move without waiting for settle",x,light().x,1f)
+            assertEquals(y,light().y,1f)
+        }
+        val moved=offset()
+        assertTrue("Drag right moves right",moved.x>1f)
+        assertTrue("Drag up moves up",moved.y < -1f)
+        val childMoved=child.fetchSemanticsNode().boundsInRoot.topLeft
+        assertTrue("Rendered content moves, not only a stored semantic target",childMoved.y<start.y-1f)
+        // Reverse direction without lifting: not a one-shot down animation.
+        repeat(12) { step ->
+            node.performTouchInput { moveTo(androidx.compose.ui.geometry.Offset(width*(0.73f-0.055f*(step+1)),height*(0.33f+0.05f*(step+1))),16) }
+            compose.mainClock.advanceTimeBy(16)
+        }
+        compose.mainClock.advanceTimeBy(160)
+        assertTrue("Drag left reverses surface",offset().x<0f)
+        assertTrue("Drag down reverses surface",offset().y>0f)
+        node.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(16)
+        assertTrue("Release is animated rather than jumping to origin",offset().getDistance()>0.1f)
+        compose.mainClock.advanceTimeBy(1800)
+        assertEquals(0f,offset().getDistance(),0.1f)
+        assertEquals(start.y,child.fetchSemanticsNode().boundsInRoot.top,0.5f)
+        compose.mainClock.autoAdvance=true
+        // A second gesture must still work, even when a child consumes its scroll.
+        compose.onNodeWithTag("inner-scroll").performTouchInput { swipeUp(durationMillis=400) }
+        compose.runOnIdle { assertTrue("Scroll ownership remains with child",scroll.value>0) }
+        assertEquals(0f,offset().getDistance(),0.1f)
+        compose.onNodeWithTag("drag-click").performTouchInput { click() }
+        compose.runOnIdle { assertEquals("Child click survives drag observer",1,clicks) }
     }
 
 }

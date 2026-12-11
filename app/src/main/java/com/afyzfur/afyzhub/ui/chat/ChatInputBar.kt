@@ -190,7 +190,8 @@ fun ChatInputBar(
                     // Control colors stay opaque and identical in both transparency modes.
                     this.alpha = 1f
                     shape = containerShape
-                    clip = true
+                    // Glass owns its clip inside the moving layer; an outer clip cuts off drag travel.
+                    clip = !glass
                 }
                 .glassSource(2f)
                 .condensedGlass(containerShape, if (transparent || deepSeeThrough) seeThrough else 0.35f,

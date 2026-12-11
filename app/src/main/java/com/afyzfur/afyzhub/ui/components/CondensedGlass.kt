@@ -1,8 +1,10 @@
 package com.afyzfur.afyzhub.ui.components
 
 import android.os.Build
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateOffsetAsState
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.abs
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.*
@@ -29,6 +31,8 @@ import dev.chrisbanes.haze.hazeSource
 val LocalGlassState = staticCompositionLocalOf<HazeState?> { null }
 val LocalGlassEnabled = staticCompositionLocalOf { false }
 internal val GlassPressed = SemanticsPropertyKey<Boolean>("GlassPressed")
+internal val GlassDragOffset = SemanticsPropertyKey<Offset>("GlassDragOffset")
+internal val GlassLightPosition = SemanticsPropertyKey<Offset>("GlassLightPosition")
 internal val GlassContactScale = SemanticsPropertyKey<Float>("GlassContactScale")
 internal val GlassBlurSupported = SemanticsPropertyKey<Boolean>("GlassBlurSupported")
 
@@ -50,18 +54,11 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     val accent = MaterialTheme.colorScheme.primary
     var pressed by remember { mutableStateOf(false) }
     val lightPosition = remember { mutableStateOf(Offset.Unspecified) }
-    val followedPosition = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
-    // First contact starts exactly under the finger, not at the previous contact or origin.
-    var newContact by remember { mutableStateOf(false) }
-    LaunchedEffect(lightPosition.value, newContact) {
-        val target = lightPosition.value
-        if (target != Offset.Unspecified) {
-            if (newContact) {
-                followedPosition.snapTo(target)
-                newContact = false
-            } else followedPosition.animateTo(target, spring(dampingRatio = 1f, stiffness = 900f))
-        }
-    }
+    var dragTarget by remember { mutableStateOf(Offset.Zero) }
+    val limit = with(LocalDensity.current) { 20.dp.toPx() }
+    val displacement = animateOffsetAsState(dragTarget,
+        spring(dampingRatio = if (pressed) 1f else 0.68f,
+            stiffness = if (pressed) 1400f else 360f), label = "glass-drag-return")
     val deformation = animateFloatAsState(if (pressed) 1f else 0f,
         spring(dampingRatio = 0.62f, stiffness = 420f), label = "glass-elastic-contact")
     val contactScale = 1f - deformation.value.coerceIn(-0.25f, 1f) * 0.012f
@@ -86,33 +83,54 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
         blurEnabled = supported
         canDrawArea = sourceLimit?.let { limit -> { area -> area.zIndex < limit } }
     }
-    return graphicsLayer {
-            // Uniform, bounded compression and one gentle release overshoot; no relayout.
-            scaleX = contactScale
-            scaleY = contactScale
-        }.clip(shape)
-        .then(material)
-        .semantics { this[GlassPressed] = pressed; this[GlassBlurSupported] = supported; this[GlassContactScale] = contactScale }
-        .pointerInput(state) {
-            // Observe without consuming: editor selection, sliders, scroll and clicks keep ownership.
-            awaitPointerEventScope {
-                try {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val contact = event.changes.firstOrNull { it.pressed }
-                        if (contact != null) {
-                            if (!pressed) newContact = true
-                            lightPosition.value = Offset(contact.position.x.coerceIn(0f, size.width.toFloat()),
-                                contact.position.y.coerceIn(0f, size.height.toFloat()))
-                        }
-                        pressed = contact != null
+    // Observe in the stationary layout space, BEFORE the moving visual layer.
+    // Otherwise translating the surface changes the next event's local position and
+    // creates feedback/jitter. Never consume: text selection and child scroll keep working.
+    return pointerInput(state, limit) {
+        var active: PointerId? = null
+        var origin = Offset.Zero
+        awaitPointerEventScope {
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    if (active == null) {
+                        val down = event.changes.firstOrNull { it.pressed && !it.previousPressed }
+                        if (down != null) { active = down.id; origin = down.position }
                     }
-                } finally { pressed = false }
-            }
+                    val contact = event.changes.firstOrNull { it.id == active && it.pressed }
+                    pressed = contact != null
+                    if (contact != null) {
+                        val delta = contact.position - origin
+                        fun rubber(value: Float) = limit * value / (abs(value) + limit / 0.22f)
+                        dragTarget = Offset(rubber(delta.x), rubber(delta.y))
+                        // No per-move cancellable animation. Every delivered move is visible
+                        // on the very next frame, including long uninterrupted swipes.
+                        lightPosition.value = contact.position
+                    } else {
+                        dragTarget = Offset.Zero
+                        if (event.changes.none { it.pressed }) active = null
+                    }
+                }
+            } finally { pressed = false; dragTarget = Offset.Zero }
         }
+    }.semantics {
+        this[GlassPressed] = pressed
+        this[GlassBlurSupported] = supported
+        this[GlassContactScale] = contactScale
+        this[GlassDragOffset] = displacement.value
+        this[GlassLightPosition] = lightPosition.value
+    }.graphicsLayer {
+        translationX = displacement.value.x
+        translationY = displacement.value.y
+        scaleX = contactScale
+        scaleY = contactScale
+    }.clip(shape).then(material)
         .drawWithContent {
             val amount = response.value.coerceIn(0f, 1f)
-            val point = if (lightPosition.value != Offset.Unspecified) followedPosition.value
+            val point = if (lightPosition.value != Offset.Unspecified)
+                (lightPosition.value - displacement.value).let {
+                    Offset(it.x.coerceIn(0f, size.width), it.y.coerceIn(0f, size.height))
+                }
                 else Offset(size.width * 0.25f, 0f)
             val radius = size.maxDimension.coerceAtLeast(1f) * 0.85f
             // Haze has already drawn the backdrop. Paint contact light underneath children,
