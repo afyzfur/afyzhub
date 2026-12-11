@@ -142,9 +142,14 @@ class OrdinaryFloatingTest {
         compose.runOnIdle { appearance = appearance.copy(inputBarFloating = true) }
         compose.waitForIdle()
         val floating = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
-        val inset = with(compose.density) { 12.dp.toPx() }
-        assertEquals("Preview adds the same left floating margin", full.left + inset, floating.left, 1.5f)
-        assertEquals("Preview adds the same right floating margin", full.right - inset, floating.right, 1.5f)
+        // The preview is a uniformly scaled miniature, unlike the full-size chat above.
+        val coordinates = compose.onNodeWithTag("preview-input-bar").fetchSemanticsNode().layoutInfo.coordinates
+        val origin = coordinates.localToRoot(androidx.compose.ui.geometry.Offset.Zero)
+        val unit = coordinates.localToRoot(androidx.compose.ui.geometry.Offset(1f, 0f))
+        val scale = unit.x - origin.x
+        val inset = with(compose.density) { 12.dp.toPx() } * scale
+        assertEquals("Preview preserves scaled left floating margin", full.left + inset, floating.left, 1.5f)
+        assertEquals("Preview preserves scaled right floating margin", full.right - inset, floating.right, 1.5f)
     }
     @Test fun floatingOutlineClipsMultilineContentAndNeverPaintsExternalPadding() {
         var deep by mutableStateOf(false)

@@ -59,8 +59,10 @@ internal fun AppearanceLivePreview(section: AppearanceSection, appearance: ChatA
     ))
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = AppShapeTokens.SettingsGroup, modifier = modifier.fillMaxWidth().testTag("appearance-preview-card")) {
         Column {
-            Text(stringResource(R.string.appearance_preview), style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+            if (section != AppearanceSection.INPUT) {
+                Text(stringResource(R.string.appearance_preview), style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+            } else Spacer(Modifier.height(8.dp))
             when (section) {
                 AppearanceSection.AVATARS -> AvatarPreview(appearance, fallback)
                 AppearanceSection.INPUT -> {
