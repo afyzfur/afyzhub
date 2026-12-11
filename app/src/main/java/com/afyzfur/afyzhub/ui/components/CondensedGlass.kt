@@ -1,7 +1,8 @@
 package com.afyzfur.afyzhub.ui.components
 
 import android.os.Build
-import androidx.compose.animation.core.animateOffsetAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.*
@@ -28,6 +29,7 @@ import dev.chrisbanes.haze.hazeSource
 val LocalGlassState = staticCompositionLocalOf<HazeState?> { null }
 val LocalGlassEnabled = staticCompositionLocalOf { false }
 internal val GlassPressed = SemanticsPropertyKey<Boolean>("GlassPressed")
+internal val GlassContactScale = SemanticsPropertyKey<Float>("GlassContactScale")
 internal val GlassBlurSupported = SemanticsPropertyKey<Boolean>("GlassBlurSupported")
 
 @Composable
@@ -48,9 +50,21 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     val accent = MaterialTheme.colorScheme.primary
     var pressed by remember { mutableStateOf(false) }
     val lightPosition = remember { mutableStateOf(Offset.Unspecified) }
-    val followedPosition = animateOffsetAsState(
-        lightPosition.value.takeIf { it != Offset.Unspecified } ?: Offset.Zero,
-        spring(dampingRatio = 1f, stiffness = 900f), label = "glass-contact-position")
+    val followedPosition = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    // First contact starts exactly under the finger, not at the previous contact or origin.
+    var newContact by remember { mutableStateOf(false) }
+    LaunchedEffect(lightPosition.value, newContact) {
+        val target = lightPosition.value
+        if (target != Offset.Unspecified) {
+            if (newContact) {
+                followedPosition.snapTo(target)
+                newContact = false
+            } else followedPosition.animateTo(target, spring(dampingRatio = 1f, stiffness = 900f))
+        }
+    }
+    val deformation = animateFloatAsState(if (pressed) 1f else 0f,
+        spring(dampingRatio = 0.62f, stiffness = 420f), label = "glass-elastic-contact")
+    val contactScale = 1f - deformation.value.coerceIn(-0.25f, 1f) * 0.012f
     val response = animateFloatAsState(if (pressed) 1f else 0f,
         spring(dampingRatio = 0.85f, stiffness = 480f), label = "glass-contact")
     val supported = Build.VERSION.SDK_INT >= 32
@@ -66,14 +80,18 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
         noiseFactor = 0f,
         fallbackTint = HazeTint(plate.copy(alpha = if (adjustableMaterial) 1f - strength else 0.96f - 0.38f * strength))
     ) }
-    return clip(shape)
+    return graphicsLayer {
+            // Uniform, bounded compression and one gentle release overshoot; no relayout.
+            scaleX = contactScale
+            scaleY = contactScale
+        }.clip(shape)
         .hazeEffect(state, style = style) {
             blurEnabled = supported
             // Null retains Haze's ancestor-z rule for popovers. Input explicitly separates
             // wallpaper-only (z0) from enhanced message sampling (z0/z1); never samples z2 self.
             canDrawArea = sourceLimit?.let { limit -> { area -> area.zIndex < limit } }
         }
-        .semantics { this[GlassPressed] = pressed; this[GlassBlurSupported] = supported }
+        .semantics { this[GlassPressed] = pressed; this[GlassBlurSupported] = supported; this[GlassContactScale] = contactScale }
         .pointerInput(state) {
             // Observe without consuming: editor selection, sliders, scroll and clicks keep ownership.
             awaitPointerEventScope {
@@ -81,8 +99,12 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val contact = event.changes.firstOrNull { it.pressed }
+                        if (contact != null) {
+                            if (!pressed) newContact = true
+                            lightPosition.value = Offset(contact.position.x.coerceIn(0f, size.width.toFloat()),
+                                contact.position.y.coerceIn(0f, size.height.toFloat()))
+                        }
                         pressed = contact != null
-                        if (contact != null) lightPosition.value = contact.position
                     }
                 } finally { pressed = false }
             }
@@ -106,18 +128,22 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
             }
             drawContent()
             val outline = shape.createOutline(size, layoutDirection, this)
-            val stroke = 1.dp.toPx()
-            // Directional rim, not a uniform neon border. No autonomous color animation.
-            drawOutline(outline, Brush.linearGradient(listOf(
-                Color.White.copy(alpha = if (dark) 0.30f else 0.76f),
-                Color.White.copy(alpha = 0.06f),
-                if (inputMaterial) Color.White.copy(alpha = if (dark) 0.22f else 0.32f)
-                else Color.Black.copy(alpha = if (dark) 0.32f else 0.12f)
-            ), start = Offset.Zero, end = Offset(size.width, size.height)), style = Stroke(stroke))
-            drawOutline(outline, Brush.radialGradient(
-                listOf(Color.White.copy(alpha = 0.22f + amount * 0.46f),
-                    accent.copy(alpha = 0.08f * amount), Color.Transparent),
-                center = point, radius = radius
-            ), style = Stroke((1.2f + amount * 0.6f).dp.toPx()))
+            // A fine, low-contrast directional edge instead of two bright concentric rims.
+            val rim = Brush.linearGradient(listOf(
+                Color.White.copy(alpha = if (dark) 0.14f else 0.28f),
+                Color.White.copy(alpha = 0.015f),
+                if (inputMaterial) Color.White.copy(alpha = if (dark) 0.10f else 0.12f)
+                else Color.Black.copy(alpha = if (dark) 0.10f else 0.045f)
+            ), start = Offset.Zero, end = Offset(size.width, size.height))
+            drawOutline(outline, rim, style = Stroke(0.65.dp.toPx()))
+            if (amount > 0f) {
+                // Feather the moving highlight into the centre; never leave a second ring at rest.
+                val contactRim = Brush.radialGradient(
+                    0f to Color.White.copy(alpha = amount * 0.36f),
+                    0.4f to Color.White.copy(alpha = amount * 0.14f),
+                    1f to Color.Transparent,
+                    center = point, radius = radius)
+                drawOutline(outline, contactRim, style = Stroke(0.9.dp.toPx()))
+            }
         }
 }

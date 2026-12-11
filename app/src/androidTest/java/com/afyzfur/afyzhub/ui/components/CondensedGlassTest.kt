@@ -655,4 +655,74 @@ class CondensedGlassTest {
         }
     }
 
+    @Test fun elasticContactCompressesReboundsAndResetsLight() {
+        var clicks = 0
+        compose.setContent { MaterialTheme {
+            val state = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                Box(Modifier.size(300.dp, 180.dp)) {
+                    Box(Modifier.fillMaxSize().glassSource(0f).background(Color(0xFF405570)))
+                    Box(Modifier.fillMaxSize().condensedGlass(RoundedCornerShape(24.dp), 1f, adjustable = true)
+                        .testTag("elastic").clickable { clicks++ })
+                }
+            }
+        } }
+        val node = compose.onNodeWithTag("elastic")
+        fun scale() = node.fetchSemanticsNode().config[GlassContactScale]
+        assertEquals(1f, scale(), 0.0001f)
+        compose.mainClock.autoAdvance = false
+        node.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(100)
+        assertTrue("Compression must be subtle and visible", scale() in 0.986f..0.998f)
+        compose.mainClock.advanceTimeBy(500)
+        node.performTouchInput { up() }
+        var bounced = false
+        repeat(24) {
+            compose.mainClock.advanceTimeBy(16)
+            val current = scale()
+            assertTrue("Never visibly stretch the editor", current in 0.986f..1.0031f)
+            if (current > 1.0001f) bounced = true
+        }
+        assertTrue("Release must gently overshoot before settling", bounced)
+        compose.mainClock.advanceTimeBy(1500)
+        assertEquals("No idle deformation", 1f, scale(), 0.0001f)
+        compose.mainClock.autoAdvance = true
+        compose.runOnIdle { assertEquals("Do not consume click", 1, clicks) }
+        node.performTouchInput { down(androidx.compose.ui.geometry.Offset(width*0.8f,height*0.7f)) }
+        compose.mainClock.advanceTimeBy(500)
+        val pixels = node.captureToImage().toPixelMap()
+        fun brightness(x: Float): Float {
+            val c=pixels[(pixels.width*x).toInt(),(pixels.height*0.7f).toInt()]
+            return c.red+c.green+c.blue
+        }
+        assertTrue("New contact starts near new finger, not old origin", brightness(0.8f)>brightness(0.2f)+0.03f)
+        node.performTouchInput { up() }
+    }
+
+    @Test fun idleRimIsSubtleInBothThemesAndHasNoSecondRing() {
+        var dark by mutableStateOf(false)
+        val background = Color(0xFF405570)
+        compose.setContent {
+            MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+                val state = remember { HazeState() }
+                CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                    Box(Modifier.size(280.dp,180.dp).testTag("soft-rim")) {
+                        Box(Modifier.fillMaxSize().background(background).glassSource(0f))
+                        Box(Modifier.fillMaxSize().condensedGlass(RoundedCornerShape(24.dp),1f,adjustable=true))
+                    }
+                }
+            }
+        }
+        repeat(2) {
+            val pixels=compose.onNodeWithTag("soft-rim").captureToImage().toPixelMap()
+            for (y in 0..2) for (x in pixels.width/3 until pixels.width*2/3) {
+                val c=pixels[x,y]
+                assertTrue("Idle edge is not an opaque white band", kotlin.math.abs(c.red-background.red)<0.25f)
+            }
+            val centre=pixels[pixels.width/2,pixels.height/2]
+            assertEquals("Keep the fully transparent idle centre",background,centre)
+            compose.runOnIdle { dark = true }
+        }
+    }
+
 }
