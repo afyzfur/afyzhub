@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.afyzfur.afyzhub.data.settings.AvatarMode
@@ -208,12 +210,7 @@ fun AppearanceSectionSettingsScreen(
                 }
             }
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState()).testTag("appearance-controls-scroll")
-            ) {
+            AppearanceControlsViewport(Modifier.weight(1f).navigationBarsPadding()) {
                 if (section == AppearanceSection.COLORS) {
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_5ef29a57bcc9))
                 SettingsGroup {
@@ -457,7 +454,8 @@ fun AppearanceSectionSettingsScreen(
                         SettingsItemDivider()
                         AppearancePercentSlider(
                             title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_c5e26944beba),
-                            value = stored.inputBarSeeThrough,
+                            value = percentStep(stored.inputBarSeeThrough),
+                            snapToPercent = true,
                             hint = if (appearance.condensedGlass && appearance.inputBarDeepSeeThrough) {
                                 androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.glass_deep_strength)
                             } else if (appearance.inputBarDeepSeeThrough) {
@@ -699,7 +697,6 @@ internal fun AppearancePercentSlider(
     // thumb 得等写盘完成才跟上，于是不跟手、要划好几次；0% 时更明显，
     // 因为相邻几帧的值相同、DataStore 去重不发新值，thumb 干脆不动。
     var local by remember { mutableFloatStateOf(if (snapToPercent) percentStep(value) else value) }
-    val displayValue = if (snapToPercent) percentStep(local) else local
 
     // pending 表示「本地有改动还没落盘回来」，而非「手指还在滑块上」。
     // 用后者会让抬手瞬间就把显示权交回外部值，而那时落盘尚未完成，
@@ -711,8 +708,8 @@ internal fun AppearancePercentSlider(
         local = value
     }
     val shown = sliderDisplayValue(external = value, local = local, pending = pending)
+    val displayValue = if (snapToPercent) percentStep(shown) else shown
 
-    // 落盘完成
     // 落盘完成后才撤掉预览覆盖，把渲染交回落盘值。
     // 放在这里而非 onValueChangeFinished：那一刻落盘还没回来，
     // 撤掉会让预览先闪回旧值
@@ -720,8 +717,8 @@ internal fun AppearancePercentSlider(
         if (!pending) onPreview(null)
     }
 
-    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
@@ -735,7 +732,7 @@ internal fun AppearancePercentSlider(
             )
         }
         Slider(
-            modifier = Modifier.testTag("appearance-slider-$title"),
+            modifier = Modifier.fillMaxWidth().testTag("appearance-slider-$title"),
             value = displayValue,
             onValueChange = {
                 // 拖动期间只更新本地状态并向上报，不写磁盘。
@@ -755,4 +752,11 @@ internal fun AppearancePercentSlider(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+/** Clip before scrolling: children must never paint over the pinned preview. */
+@Composable
+internal fun AppearanceControlsViewport(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().clipToBounds().verticalScroll(rememberScrollState())
+        .testTag("appearance-controls-scroll"), content = content)
 }

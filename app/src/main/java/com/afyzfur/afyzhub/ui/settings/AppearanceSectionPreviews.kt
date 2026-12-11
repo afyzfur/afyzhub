@@ -13,12 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
@@ -29,13 +26,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.ui.Alignment
 import com.afyzfur.afyzhub.ui.components.glassSource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.graphics.TransformOrigin
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -77,7 +77,7 @@ internal fun AppearanceLivePreview(section: AppearanceSection, appearance: ChatA
                                     .selectable(selected = selected, onClick = { onTargetChange(index) }, role = Role.Tab)
                                     .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
                                     .testTag("preview-target-$index")
-                                    .padding(horizontal = 4.dp, vertical = 10.dp),
+                                    .padding(horizontal = 4.dp, vertical = 8.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -86,12 +86,13 @@ internal fun AppearanceLivePreview(section: AppearanceSection, appearance: ChatA
                             }
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
                     if (target == 0) InputPreview(appearance, fallback)
                     else FloatingPanelsPreview(appearance, initialThinking = target == 2, embedded = true)
                 }
                 else -> Unit
             }
-            Text(if (section == AppearanceSection.INPUT) "拖动即预览，松手保存 · 示例不修改聊天配置" else stringResource(R.string.appearance_preview_live_hint), style = MaterialTheme.typography.bodySmall,
+            Text(if (section == AppearanceSection.INPUT) "实时预览 · 松手保存" else stringResource(R.string.appearance_preview_live_hint), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
     }
@@ -135,34 +136,51 @@ internal fun AvatarPreview(appearance: ChatAppearance, brush: Brush = Brush.line
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Measure the full sample first, then scale both its drawing and its occupied space.
+ * Never squeeze the real input's text/button rows into a smaller height constraint. */
 @Composable
-internal fun InputPreview(appearance: ChatAppearance, brush: Brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer))) {
-    PreviewCanvas(appearance, brush, height = 148.dp) {
-        if (appearance.inputBarDeepSeeThrough) {
-            Column(Modifier.fillMaxSize().glassSource(1f).padding(horizontal = 18.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.Bottom) {
-                Text(stringResource(R.string.appearance_preview_answer), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.alpha(0.45f))
+private fun CompactPreview(content: @Composable () -> Unit) {
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    Layout(content = content, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
+        val scale = 0.76f / fontScale
+        val logicalWidth = (constraints.maxWidth / scale).roundToInt()
+        val sample = measurables.single().measure(Constraints.fixedWidth(logicalWidth))
+        layout(constraints.maxWidth, (sample.height * scale).roundToInt()) {
+            sample.placeWithLayer(0, 0) {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(0f, 0f)
             }
         }
-        Column(Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().height(48.dp).background(
-                    if (appearance.transparentTopBar) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
-                ).padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Default.Menu, contentDescription = null, modifier = Modifier.size(40.dp).padding(8.dp))
-                Column(Modifier.padding(start = 8.dp)) {
-                    Text(stringResource(R.string.appearance_preview_title), style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(stringResource(R.string.appearance_preview_subtitle), style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+internal fun InputPreview(appearance: ChatAppearance, brush: Brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.tertiaryContainer))) {
+    CompactPreview {
+        PreviewCanvas(appearance, brush, height = 208.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
+            if (appearance.inputBarDeepSeeThrough) {
+                Column(Modifier.fillMaxSize().glassSource(1f).padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.Bottom) {
+                    Text(stringResource(R.string.appearance_preview_answer), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.alpha(0.25f))
                 }
             }
-            Spacer(Modifier.weight(1f))
-            Box(Modifier.fillMaxWidth().height(96.dp), contentAlignment = Alignment.BottomCenter) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("preview-top-bar").background(
+                        if (appearance.transparentTopBar) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
+                    ).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Menu, contentDescription = null, modifier = Modifier.size(40.dp).padding(8.dp))
+                    Column(Modifier.padding(start = 8.dp)) {
+                        Text(stringResource(R.string.appearance_preview_title), style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.appearance_preview_subtitle), style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
                 ChatInputBar(
                     value = stringResource(R.string.appearance_preview_input), onValueChange = {}, onSend = {}, onStop = {},
                     providerLabel = "", modelName = "gpt-4o", isLoading = false, thinkingEnabled = true,
@@ -170,7 +188,7 @@ internal fun InputPreview(appearance: ChatAppearance, brush: Brush = Brush.linea
                     transparent = appearance.transparentInputBar, seeThrough = appearance.inputBarSeeThrough,
                     deepSeeThrough = appearance.inputBarDeepSeeThrough, previewOnly = true,
                     applyWindowInsets = false,
-                    modifier = Modifier.fillMaxWidth().height(118.dp).testTag("preview-input-bar")
+                    modifier = Modifier.fillMaxWidth().testTag("preview-input-bar")
                 )
             }
         }
@@ -195,7 +213,8 @@ internal fun FloatingPanelsPreview(appearance: ChatAppearance, modifier: Modifie
                     Text("思考设置")
                 })
             }
-            PreviewCanvas(appearance, brush, height = 132.dp) {
+            CompactPreview {
+            PreviewCanvas(appearance, brush, height = 208.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
                 Column(Modifier.fillMaxSize().glassSource(1f).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.18f),
@@ -220,6 +239,7 @@ internal fun FloatingPanelsPreview(appearance: ChatAppearance, modifier: Modifie
                         }
                     }
                 }
+            }
             }
             if (!embedded) Text("拖动即预览，松手保存 · 示例不修改聊天配置",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

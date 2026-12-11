@@ -566,4 +566,93 @@ class CondensedGlassTest {
         compose.onNodeWithTag("preview-input-bar").assertIsDisplayed()
         compose.onNodeWithTag("preview-floating-plate").assertDoesNotExist()
     }
+    @Test fun compactPreviewHasNoCroppedControlsLight() = checkCompactPreview(false, 1f)
+    @Test fun compactPreviewHasNoCroppedControlsDarkLargeFont() = checkCompactPreview(true, 1.5f)
+
+    private fun checkCompactPreview(dark: Boolean, fontScale: Float) {
+        var target by mutableStateOf(0)
+        var floating by mutableStateOf(true)
+        compose.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
+                androidx.compose.ui.unit.Density(density.density, fontScale)) {
+                MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+                    Column(Modifier.width(320.dp).height(600.dp)) {
+                        com.afyzfur.afyzhub.ui.settings.AppearanceLivePreview(
+                            com.afyzfur.afyzhub.ui.settings.AppearanceSection.INPUT,
+                            com.afyzfur.afyzhub.data.settings.ChatAppearance(inputBarFloating = floating,
+                                condensedGlass = true, inputBarDeepSeeThrough = true),
+                            target = target, onTargetChange = { target = it })
+                        com.afyzfur.afyzhub.ui.settings.AppearanceControlsViewport(Modifier.weight(1f)) {
+                            Box(Modifier.fillMaxWidth().height(700.dp).background(Color.Magenta))
+                        }
+                    }
+                }
+            }
+        }
+        fun bounds(tag: String): androidx.compose.ui.geometry.Rect {
+            val node = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+            val c = node.layoutInfo.coordinates
+            return androidx.compose.ui.geometry.Rect(c.localToRoot(androidx.compose.ui.geometry.Offset.Zero),
+                c.localToRoot(androidx.compose.ui.geometry.Offset(c.size.width.toFloat(), c.size.height.toFloat())))
+        }
+        fun inside(parent: String, child: String) {
+            val p = bounds(parent); val c = bounds(child)
+            assertTrue("$child must fit entirely in $parent: $c vs $p",
+                c.left >= p.left - 1 && c.right <= p.right + 1 && c.top >= p.top - 1 && c.bottom <= p.bottom + 1)
+        }
+        repeat(2) {
+            inside("preview-input-bar", "thinking-effort-button")
+            inside("preview-input-bar", "send-button")
+            inside("appearance-preview-card", "preview-input-bar")
+            assertTrue("Toolbar and editor must not overlap", bounds("preview-top-bar").bottom <= bounds("preview-input-bar").top + 1)
+            compose.runOnIdle { floating = false }
+        }
+        val before = compose.onNodeWithTag("appearance-preview-card").captureToImage().toPixelMap()
+        compose.onNodeWithTag("appearance-controls-scroll").performTouchInput { swipeUp() }
+        val after = compose.onNodeWithTag("appearance-preview-card").captureToImage().toPixelMap()
+        assertEquals(before.width, after.width)
+        for (y in 0 until before.height step 8) for (x in 0 until before.width step 8) {
+            assertEquals("Scrolled settings must not paint over preview", before[x,y], after[x,y])
+        }
+        for (choice in 1..2) {
+            compose.onNodeWithTag("preview-target-$choice").performClick()
+            inside("appearance-preview-card", "preview-floating-plate")
+            if (choice == 2) inside("preview-floating-plate", "effort-track")
+        }
+    }
+
+    @Test fun threeContinuousSlidersShareBoundsAndDisplayedPercent() {
+        var saved = -1f
+        compose.setContent {
+            MaterialTheme {
+                Column(Modifier.width(320.dp)) {
+                    listOf("Model", "Thinking", "Input").forEach { title ->
+                        com.afyzfur.afyzhub.ui.settings.AppearancePercentSlider(
+                            title = title, value = 0.3f, hint = title, snapToPercent = true,
+                            onChange = { saved = it })
+                    }
+                }
+            }
+        }
+        val tags = listOf("Model", "Thinking", "Input").map { "appearance-slider-$it" }
+        val first = compose.onNodeWithTag(tags[0]).fetchSemanticsNode().boundsInRoot
+        tags.forEach {
+            val node = compose.onNodeWithTag(it)
+            val b = node.fetchSemanticsNode().boundsInRoot
+            assertEquals(first.left, b.left, 0.5f)
+            assertEquals(first.right, b.right, 0.5f)
+            val range = node.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo]
+            assertEquals("Original continuous slider, no ticks", 0, range.steps)
+            assertEquals(0.3f, range.current, 0.001f)
+        }
+        compose.onNodeWithTag(tags[0]).performTouchInput {
+            down(center); moveTo(androidx.compose.ui.geometry.Offset(width * 0.61f, center.y)); up()
+        }
+        compose.runOnIdle {
+            assertTrue(saved > 0.3f)
+            assertEquals("Saved percent must match thumb", saved * 100, kotlin.math.round(saved * 100), 0.001f)
+        }
+    }
+
 }
