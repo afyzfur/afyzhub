@@ -18,6 +18,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import dev.chrisbanes.haze.ExperimentalHazeApi
@@ -46,23 +47,27 @@ fun Modifier.glassSource(z: Float): Modifier {
 @OptIn(ExperimentalHazeApi::class)
 @Composable
 fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
-    enhanced: Boolean = false, sourceLimit: Float? = null, adjustable: Boolean = false): Modifier {
+    enhanced: Boolean = false, sourceLimit: Float? = null, adjustable: Boolean = false,
+    tintColor: Color? = null, dragLimit: Dp = 20.dp, interactionEnabled: Boolean = true,
+    dragSuppressed: Boolean = false, onContactChange: (Boolean) -> Unit = {}): Modifier {
     val state = LocalGlassState.current
     if (!LocalGlassEnabled.current || state == null) return this
-    val plate = MaterialTheme.colorScheme.surfaceContainerHigh
+    val plate = tintColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.45f
     val accent = MaterialTheme.colorScheme.primary
     var pressed by remember { mutableStateOf(false) }
     val lightPosition = remember { mutableStateOf(Offset.Unspecified) }
     var dragTarget by remember { mutableStateOf(Offset.Zero) }
-    val limit = with(LocalDensity.current) { 20.dp.toPx() }
-    val displacement = animateOffsetAsState(dragTarget,
-        spring(dampingRatio = if (pressed) 1f else 0.68f,
-            stiffness = if (pressed) 1400f else 360f), label = "glass-drag-return")
-    val deformation = animateFloatAsState(if (pressed) 1f else 0f,
+    val limit = with(LocalDensity.current) { dragLimit.toPx().coerceAtLeast(1f) }
+    val contactCallback by rememberUpdatedState(onContactChange)
+    val moving = pressed && !dragSuppressed
+    val displacement = animateOffsetAsState(if (dragSuppressed) Offset.Zero else dragTarget,
+        spring(dampingRatio = if (moving) 1f else 0.68f,
+            stiffness = if (moving) 1400f else 360f), label = "glass-drag-return")
+    val deformation = animateFloatAsState(if (moving) 1f else 0f,
         spring(dampingRatio = 0.62f, stiffness = 420f), label = "glass-elastic-contact")
     val contactScale = 1f - deformation.value.coerceIn(-0.25f, 1f) * 0.012f
-    val response = animateFloatAsState(if (pressed) 1f else 0f,
+    val response = animateFloatAsState(if (moving) 1f else 0f,
         spring(dampingRatio = 0.85f, stiffness = 480f), label = "glass-contact")
     val supported = Build.VERSION.SDK_INT >= 32
     val strength = transparency.coerceIn(0f, 1f)
@@ -86,7 +91,7 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     // Observe in the stationary layout space, BEFORE the moving visual layer.
     // Otherwise translating the surface changes the next event's local position and
     // creates feedback/jitter. Never consume: text selection and child scroll keep working.
-    return pointerInput(state, limit) {
+    return pointerInput(state, limit, interactionEnabled) {
         var active: PointerId? = null
         var origin = Offset.Zero
         awaitPointerEventScope {
@@ -98,8 +103,10 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
                         if (down != null) { active = down.id; origin = down.position }
                     }
                     val contact = event.changes.firstOrNull { it.id == active && it.pressed }
-                    pressed = contact != null
-                    if (contact != null) {
+                    val activeContact = contact != null && interactionEnabled
+                    if (pressed != activeContact) contactCallback(activeContact)
+                    pressed = activeContact
+                    if (contact != null && interactionEnabled) {
                         val delta = contact.position - origin
                         fun rubber(value: Float) = limit * value / (abs(value) + limit / 0.22f)
                         dragTarget = Offset(rubber(delta.x), rubber(delta.y))
@@ -111,7 +118,7 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
                         if (event.changes.none { it.pressed }) active = null
                     }
                 }
-            } finally { pressed = false; dragTarget = Offset.Zero }
+            } finally { pressed = false; dragTarget = Offset.Zero; contactCallback(false) }
         }
     }.semantics {
         this[GlassPressed] = pressed

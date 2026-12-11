@@ -798,4 +798,81 @@ class CondensedGlassTest {
         compose.runOnIdle { assertEquals("Child click survives drag observer",1,clicks) }
     }
 
+    @Test fun threeInputButtonsAndContentsDragIndependentlyLight() = checkInputButtons(false)
+    @Test fun threeInputButtonsAndContentsDragIndependentlyDark() = checkInputButtons(true)
+
+    private fun checkInputButtons(dark: Boolean) {
+        var loading by mutableStateOf(false)
+        var preview by mutableStateOf(false)
+        var glass by mutableStateOf(true)
+        var picks=0; var thinks=0; var sends=0; var stops=0
+        compose.setContent {
+            MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+                val state=remember { HazeState() }
+                CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides glass) {
+                    Box(Modifier.width(320.dp).height(220.dp)) {
+                        Box(Modifier.fillMaxSize().glassSource(0f).background(Color(0xFF405570)))
+                        com.afyzfur.afyzhub.ui.chat.ChatInputBar(
+                            value="Hello",onValueChange={},onSend={sends++},onStop={stops++},
+                            providerLabel="Provider",isLoading=loading,modelName="gpt-4o",
+                            onPickModel={picks++},onOpenThinkingSettings={thinks++},
+                            floating=true,previewOnly=preview,applyWindowInsets=false,
+                            modifier=Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+                    }
+                }
+            }
+        }
+        val buttons=listOf("model-picker-button","thinking-effort-button","send-button")
+        val contents=listOf("model-button-content","thinking-button-content","send-button-content")
+        val parent=compose.onNodeWithTag("chat-input-surface",useUnmergedTree=true)
+        fun offset(node: SemanticsNodeInteraction)=node.fetchSemanticsNode().config[GlassDragOffset]
+        buttons.forEachIndexed { index, tag ->
+            val node=compose.onNodeWithTag(tag,useUnmergedTree=true)
+            val child=compose.onNodeWithTag(contents[index],useUnmergedTree=true)
+            val before=child.fetchSemanticsNode().boundsInRoot.center
+            compose.mainClock.autoAdvance=false
+            node.performTouchInput { down(center) }
+            repeat(8) { n ->
+                node.performTouchInput { moveTo(center+androidx.compose.ui.geometry.Offset((n+1)*1.5f,-(n+1)*2f),16) }
+                compose.mainClock.advanceTimeBy(16)
+            }
+            compose.mainClock.advanceTimeBy(160)
+            val delta=offset(node)
+            assertTrue("Each button moves right/up",delta.x>0.5f && delta.y < -0.5f)
+            assertEquals("Input plate must not double-drag",0f,offset(parent).getDistance(),0.1f)
+            val after=child.fetchSemanticsNode().boundsInRoot.center
+            assertEquals("Icon/text travels WITH the button",delta.x,after.x-before.x,1.2f)
+            assertEquals(delta.y,after.y-before.y,1.2f)
+            buttons.filter { it!=tag }.forEach {
+                assertEquals("Other buttons remain still",0f,offset(compose.onNodeWithTag(it,useUnmergedTree=true)).getDistance(),0.1f)
+            }
+            node.performTouchInput { up() }
+            compose.mainClock.advanceTimeBy(1500)
+            assertEquals("Button springs to its original position",0f,offset(node).getDistance(),0.1f)
+            compose.mainClock.autoAdvance=true
+        }
+        // Drags cross slop, so none of them sends or opens a sheet by mistake.
+        compose.runOnIdle { assertEquals(listOf(0,0,0),listOf(picks,thinks,sends)) }
+        buttons.forEach { compose.onNodeWithTag(it,useUnmergedTree=true).performTouchInput { click() } }
+        compose.runOnIdle { assertEquals(listOf(1,1,1),listOf(picks,thinks,sends)); loading=true }
+        compose.onNodeWithTag("model-picker-button",useUnmergedTree=true).assertIsNotEnabled()
+        compose.onNodeWithTag("thinking-effort-button",useUnmergedTree=true).assertIsNotEnabled()
+        compose.onNodeWithTag("stop-button-content",useUnmergedTree=true).assertIsDisplayed()
+        compose.onNodeWithTag("send-button",useUnmergedTree=true).performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1,stops);loading=false;preview=true }
+        buttons.forEach { tag ->
+            val node=compose.onNodeWithTag(tag,useUnmergedTree=true)
+            node.performTouchInput { down(center);moveTo(center+androidx.compose.ui.geometry.Offset(0f,-12f)) }
+            compose.mainClock.advanceTimeBy(200)
+            assertEquals("Preview buttons do not animate as active controls",0f,offset(node).getDistance(),0.1f)
+            node.performTouchInput { up() }
+        }
+        compose.runOnIdle { glass=false;preview=false }
+        buttons.forEach { tag ->
+            compose.onNodeWithTag(tag,useUnmergedTree=true).assert(SemanticsMatcher("Old style has no glass") {
+                !it.config.contains(GlassDragOffset)
+            })
+        }
+    }
+
 }
