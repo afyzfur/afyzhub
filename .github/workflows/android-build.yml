@@ -92,13 +92,17 @@ jobs:
           # Cross-window/IME tests use a second instrumentation process, without dropping coverage.
           script: |
             ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.StartupThemeTest,com.afyzfur.afyzhub.StartupLaunchTest,com.afyzfur.afyzhub.StartupLoadingViewTest,com.afyzfur.afyzhub.ui.components.CondensedGlassTest --stacktrace
+            mkdir -p verification-reports
+            cp -R app/build/outputs/androidTest-results verification-reports/startup
             ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.ui.components.GlassWindowHandoffTest --stacktrace
+            cp -R app/build/outputs/androidTest-results verification-reports/window-handoff
       - name: Upload startup reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: startup-results
           path: |
+            verification-reports/
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
   build:
