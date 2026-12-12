@@ -91,11 +91,13 @@ jobs:
           disable-animations: false
           # Cross-window/IME tests use a second instrumentation process, without dropping coverage.
           script: |
-            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.StartupThemeTest,com.afyzfur.afyzhub.StartupLaunchTest,com.afyzfur.afyzhub.StartupLoadingViewTest,com.afyzfur.afyzhub.ui.components.CondensedGlassTest,com.afyzfur.afyzhub.ui.chat.ChatBubbleTopBarTest --stacktrace
+            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.StartupThemeTest,com.afyzfur.afyzhub.StartupLaunchTest,com.afyzfur.afyzhub.StartupLoadingViewTest,com.afyzfur.afyzhub.ui.components.CondensedGlassTest --stacktrace
             mkdir -p verification-reports
             cp -R app/build/outputs/androidTest-results verification-reports/startup
             ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.ui.components.GlassWindowHandoffTest --stacktrace
             cp -R app/build/outputs/androidTest-results verification-reports/window-handoff
+            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.ui.chat.ChatBubbleTopBarTest --stacktrace
+            cp -R app/build/outputs/androidTest-results verification-reports/top-bubbles
       - name: Upload startup reports
         if: always()
         uses: actions/upload-artifact@v4
