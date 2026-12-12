@@ -1033,7 +1033,7 @@ class CondensedGlassTest {
             button.fetchSemanticsNode().boundsInRoot.width / send.fetchSemanticsNode().boundsInRoot.width, 0.02f)
         button.performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(96)
-        assertTrue("Local button still responds", button.fetchSemanticsNode().config[GlassContactScale] < 1f)
+        assertEquals("A simple button tap must not start the drag deformation", 1f, button.fetchSemanticsNode().config[GlassContactScale], 0.0001f)
         assertEquals("Button press never flashes the parent", 1f, scale(), 0.0001f)
         button.performTouchInput { up() }
         compose.mainClock.advanceTimeBy(1200)
@@ -1150,6 +1150,79 @@ class CondensedGlassTest {
         check()
         assertEquals("Stop keeps the send circle's size", before.height, bounds("send-button").height, 1f)
         compose.onNodeWithTag("stop-button-content", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test fun toolbarTapsNeverFlashBeforeOrAfterReleaseLight() = checkToolbarTapFrames(false)
+    @Test fun toolbarTapsNeverFlashBeforeOrAfterReleaseDark() = checkToolbarTapFrames(true)
+
+    private fun checkToolbarTapFrames(dark: Boolean) {
+        var value by mutableStateOf("Hello")
+        var loading by mutableStateOf(false)
+        var picks = 0; var thinks = 0; var sends = 0; var stops = 0
+        compose.setContent {
+            MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+                val state = remember { HazeState() }
+                CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                    Box(Modifier.width(320.dp).height(220.dp)) {
+                        Box(Modifier.fillMaxSize().glassSource(0f).background(Color(0xFF405570)))
+                        com.afyzfur.afyzhub.ui.chat.ChatInputBar(value, {}, { sends++ }, { stops++ }, "Provider", loading,
+                            modelName = "gpt-4o", onPickModel = { picks++ }, onOpenThinkingSettings = { thinks++ },
+                            floating = true, applyWindowInsets = false,
+                            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+                    }
+                }
+            }
+        }
+        val parent = compose.onNodeWithTag("chat-input-surface", useUnmergedTree = true)
+        val tags = listOf("model-picker-button", "thinking-effort-button", "send-button")
+        fun image(node: SemanticsNodeInteraction) = node.captureToImage().toPixelMap()
+        fun assertStable(node: SemanticsNodeInteraction, before: androidx.compose.ui.graphics.PixelMap) {
+            val config = node.fetchSemanticsNode().config
+            assertEquals("Tap does not shrink a surface", 1f, config[GlassContactScale], 0.0001f)
+            assertEquals("Tap does not translate a surface", 0f, config[GlassDragOffset].getDistance(), 0.001f)
+            val after = image(node)
+            assertEquals(before.width, after.width); assertEquals(before.height, after.height)
+            var different = 0
+            for (y in 0 until before.height step 2) for (x in 0 until before.width step 2) {
+                if (before[x,y] != after[x,y]) different++
+            }
+            assertEquals("No bright/dark flash in actual rendered pixels, including release frames", 0, different)
+        }
+        fun tapFrames(tag: String) {
+            val node = compose.onNodeWithTag(tag, useUnmergedTree = true)
+            val baseline = image(node)
+            val plateBaseline = image(parent)
+            compose.mainClock.autoAdvance = false
+            repeat(2) {
+                node.performTouchInput { down(center) }
+                repeat(3) { compose.mainClock.advanceTimeBy(16); assertStable(node, baseline); assertStable(parent, plateBaseline) }
+                // Small hand jitter is still a tap, not a drag.
+                node.performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(1f, 1f),16) }
+                compose.mainClock.advanceTimeBy(16)
+                assertStable(node, baseline)
+                node.performTouchInput { up() }
+                repeat(4) { compose.mainClock.advanceTimeBy(16); assertStable(node, baseline); assertStable(parent, plateBaseline) }
+            }
+            compose.mainClock.autoAdvance = true
+        }
+        tags.forEach { tapFrames(it) }
+        compose.runOnIdle { assertEquals(listOf(2,2,2,0),listOf(picks,thinks,sends,stops)); value = "" }
+        tapFrames("send-button")
+        compose.runOnIdle { assertEquals("Disabled empty action does not send",2,sends); loading = true }
+        tapFrames("send-button")
+        compose.runOnIdle { assertEquals("Stop click still works exactly once per tap",2,stops) }
+        // Dragging the SAME button still activates light/deformation and returns, without stopping.
+        val stop = compose.onNodeWithTag("send-button", useUnmergedTree = true)
+        compose.mainClock.autoAdvance = false
+        stop.performTouchInput { down(center); moveBy(androidx.compose.ui.geometry.Offset(0f,-28f),80) }
+        compose.mainClock.advanceTimeBy(120)
+        assertTrue(stop.fetchSemanticsNode().config[GlassDragOffset].y < -1f)
+        assertTrue(stop.fetchSemanticsNode().config[GlassContactScale] < 1f)
+        stop.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1500)
+        assertEquals(0f,stop.fetchSemanticsNode().config[GlassDragOffset].getDistance(),0.1f)
+        compose.mainClock.autoAdvance = true
+        compose.runOnIdle { assertEquals("Drag release must not activate stop",2,stops) }
     }
 
 }

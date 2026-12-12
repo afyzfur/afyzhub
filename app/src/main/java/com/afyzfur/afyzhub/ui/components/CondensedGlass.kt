@@ -198,10 +198,10 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
 @Composable
 internal fun Modifier.glassControl(shape: Shape, tint: Color, enabled: Boolean = true,
     onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {}, dragLimit: Dp = 10.dp, horizontalDrag: Boolean = true,
-    quiet: Boolean = false, selected: Boolean = false, paintSurface: Boolean = true): Modifier {
+    quiet: Boolean = false, selected: Boolean = false, paintSurface: Boolean = true, activateOnDrag: Boolean = false): Modifier {
     val parentContact = LocalGlassChildContact.current
     return condensedGlass(shape, transparency = 0.52f, sourceLimit = 1f, adjustable = true,
-        tintColor = tint, dragLimit = dragLimit, interactionEnabled = enabled,
+        tintColor = tint, dragLimit = dragLimit, interactionEnabled = enabled, activateOnDrag = activateOnDrag,
         controlSurface = true, quietControl = quiet, selectedControl = selected, paintControl = paintSurface, horizontalDrag = horizontalDrag, dragResistance = 0.52f,
         onContactChange = { parentContact(it); onContactChange(it) }, onDrag = onDrag)
 }

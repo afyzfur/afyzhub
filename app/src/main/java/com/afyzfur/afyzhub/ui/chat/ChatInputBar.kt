@@ -474,7 +474,7 @@ private fun SendButton(
 @Composable
 private fun Modifier.inputControlGlass(shape: androidx.compose.ui.graphics.Shape,
     tint: Color, enabled: Boolean, onContactChange: (Boolean) -> Unit, onDrag: () -> Unit = {}): Modifier =
-    glassControl(shape, tint, enabled, onContactChange, onDrag)
+    glassControl(shape, tint, enabled, onContactChange, onDrag, activateOnDrag = true)
 
 /** Shared visible height keeps the model circle and effort capsule on one rhythm.
  * Respect enlarged text instead of forcing its line box into a clipped fixed height. */
