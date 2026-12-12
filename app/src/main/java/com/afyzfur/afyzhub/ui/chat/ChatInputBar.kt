@@ -281,7 +281,7 @@ fun ChatInputBar(
                         .padding(horizontal = 4.dp, vertical = 2.dp)
                 ) {
                     Box(Modifier.testTag("model-button-content"), contentAlignment = Alignment.Center) {
-                        ModelIcon(modelName = modelName, size = if (glass) 18.dp else 18.dp)
+                        ModelIcon(modelName = modelName, size = 18.dp)
                     }
                 }
 
@@ -322,6 +322,7 @@ fun ChatInputBar(
                 SendButton(
                     canSend = canSend && !previewOnly,
                     isLoading = isLoading,
+                    feedbackEnabled = !previewOnly,
                     onSend = onSend,
                     onStop = onStop,
                     onContactChange = { controlContact = it }
@@ -405,6 +406,7 @@ private fun ThinkingEffortButton(
 private fun SendButton(
     canSend: Boolean,
     isLoading: Boolean,
+    feedbackEnabled: Boolean,
     onSend: () -> Unit,
     onStop: () -> Unit,
     onContactChange: (Boolean) -> Unit = {}
@@ -427,11 +429,11 @@ private fun SendButton(
         shape = AppShapeTokens.CircleButton,
         modifier = Modifier.size(if (glass) 40.dp else 44.dp).testTag("send-button")
             // Drag feedback stays enabled on the disabled-empty send action; only click remains gated.
-            .inputControlGlass(AppShapeTokens.CircleButton, container, !previewOnly,
+            .inputControlGlass(AppShapeTokens.CircleButton, container, feedbackEnabled,
                 { onContactChange(it); if (it) dragged = false }, { dragged = true })
     ) {
-        // 用 IconButton 承接点击，以获得涟漪反馈与无障碍语义。
-        // 若改用 Modifier.clickable 需自行处理这两点
+        // Click availability is independent of decorative drag; empty input stays unsendable.
+        // Use the exact visual circle for feedback instead of a second, larger ripple layer.
         Box(Modifier.size(if (glass) 40.dp else 44.dp).clip(AppShapeTokens.CircleButton)
             .clickable(interactionSource = remember { MutableInteractionSource() },
                 indication = if (glass) null else androidx.compose.material3.ripple(),

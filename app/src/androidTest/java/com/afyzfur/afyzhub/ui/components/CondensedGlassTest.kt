@@ -991,13 +991,14 @@ class CondensedGlassTest {
 
     private fun checkTapFit(dark: Boolean) {
         var clicks = 0
+        var sends = 0
         compose.setContent {
             MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
                 val state = remember { HazeState() }
                 CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
                     Box(Modifier.width(320.dp).height(220.dp)) {
                         Box(Modifier.fillMaxSize().glassSource(0f).background(Color(0xFF405570)))
-                        com.afyzfur.afyzhub.ui.chat.ChatInputBar("", {}, {}, {}, "Provider", false,
+                        com.afyzfur.afyzhub.ui.chat.ChatInputBar("", {}, { sends++ }, {}, "Provider", false,
                             modelName = "deepseek-chat", onPickModel = { clicks++ }, floating = true,
                             applyWindowInsets = false, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
                     }
@@ -1045,7 +1046,6 @@ class CondensedGlassTest {
         parent.performTouchInput { up() }
         compose.mainClock.advanceTimeBy(1500)
         assertEquals(0f, offset().getDistance(), 0.1f)
-        var sends = 0
         val emptySend = compose.onNodeWithTag("send-button", useUnmergedTree = true)
         emptySend.performTouchInput { down(center); moveTo(center + androidx.compose.ui.geometry.Offset(0f, 24f), 80) }
         compose.mainClock.advanceTimeBy(120)
@@ -1075,6 +1075,9 @@ class CondensedGlassTest {
         val touch = compose.onNodeWithTag("effort-track", useUnmergedTree = true)
         val labels = ThinkingEffort.entries.map { compose.onNodeWithTag("effort-${it.id}", useUnmergedTree = true) }
         val labelTop = labels.minOf { it.fetchSemanticsNode().boundsInRoot.top }
+        val density = compose.activity.resources.displayMetrics.density
+        val idleGap = labelTop - track.fetchSemanticsNode().boundsInRoot.bottom
+        assertEquals("Layout reserves a compact 10dp instead of the former 20dp", 10f * density, idleGap, 1.5f)
         fun separated() {
             val bottom = track.fetchSemanticsNode().boundsInRoot.bottom
             assertTrue("Track touch/visual bounds must stay above ALL labels, including during return", bottom < labelTop - 1f)
