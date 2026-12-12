@@ -91,7 +91,7 @@ import org.koin.androidx.compose.koinViewModel
  * 聊天页主体内容，与抽屉解耦。
  *
  * 阶段 3 改动：
- * - 顶栏改为双行，主标题为会话名，副标题为模型与提供商
+ * - 顶栏为分离的抽屉圆泡与双行标题胶囊，副标题为模型与提供商
  * - 空会话交给 EmptyChatContent，不再是一行灰字
  * - 消息渲染交给 MessageBlock，助手消息全宽
  * - 输入区交给 ChatInputBar，单一圆角容器
@@ -168,43 +168,12 @@ internal fun ChatContent(
                 WindowInsetsSides.Top + WindowInsetsSides.Horizontal
             ),
             topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        // 顶栏透明由设置决定：铺色会在背景图上方切出一条色带，
-                    // 但不透明时文字对比度更稳定，取舍交给用户
-                    containerColor = if (appearance.transparentTopBar) {
-                        Color.Transparent
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    }
-                    ),
-                    title = {
-                        Column {
-                            // 空会话时省略会话名，避免与首屏问候语重复占位
-                            if (title != null) {
-                                Text(
-                                    text = com.afyzfur.afyzhub.domain.usecase.limitConversationText(title, 15),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Clip,
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()).clickable { readingTitle = true }
-                                )
-                            }
-                            Text(
-                                text = modelLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onOpenDrawer) {
-                            Icon(Icons.Default.Menu, contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_0bb4ba2d2e46))
-                        }
-                    }
+                ChatBubbleTopBar(
+                    title = title,
+                    modelLabel = modelLabel,
+                    transparent = appearance.transparentTopBar,
+                    onOpenDrawer = onOpenDrawer,
+                    onReadTitle = { readingTitle = true }
                 )
             }
         ) { paddingValues ->

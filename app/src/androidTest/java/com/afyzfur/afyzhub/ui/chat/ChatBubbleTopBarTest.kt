@@ -1,0 +1,142 @@
+package com.afyzfur.afyzhub.ui.chat
+
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.afyzfur.afyzhub.ui.components.*
+import dev.chrisbanes.haze.HazeState
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+class ChatBubbleTopBarTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun lightTwoSurfacesKeepActionsAndFullTitle() = checkBubbles(false)
+    @Test fun darkTwoSurfacesKeepActionsAndFullTitle() = checkBubbles(true)
+
+    private fun checkBubbles(dark: Boolean) {
+        var glass by mutableStateOf(true)
+        var transparent by mutableStateOf(true)
+        var color by mutableStateOf(Color.Red)
+        var title by mutableStateOf<String?>("测试标题与保留历史完整标题内容")
+        var drawer = 0
+        var reading = 0
+        compose.setContent {
+            MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+                val state = remember { HazeState() }
+                CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides glass) {
+                    Box(Modifier.fillMaxWidth().testTag("top-test-root")) {
+                        Box(Modifier.matchParentSize().glassSource(0f).background(color))
+                        ChatBubbleTopBar(title, "gemini-2.5-pro · My API", transparent,
+                            { drawer++ }, { reading++ }, applyWindowInsets = false)
+                    }
+                }
+            }
+        }
+        val menu = compose.onNodeWithTag("chat-drawer-bubble")
+        val pill = compose.onNodeWithTag("chat-title-bubble")
+        val a = menu.fetchSemanticsNode().boundsInRoot
+        val b = pill.fetchSemanticsNode().boundsInRoot
+        assertEquals(a.width, a.height, 1f)
+        assertEquals(a.height, b.height, 1f)
+        assertEquals(a.top, b.top, 1f)
+        assertTrue("Separate bubbles need a visible wallpaper gap", b.left > a.right)
+        assertTrue("Title capsule occupies remaining width", b.width > a.width * 2)
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(GlassBlurSupported)).assertCountEquals(2)
+        compose.onNodeWithTag("chat-top-title", useUnmergedTree = true).assertTextEquals(title.orEmpty())
+        compose.onNodeWithTag("chat-top-subtitle", useUnmergedTree = true).assertTextEquals("gemini-2.5-pro · My API")
+        menu.performClick()
+        pill.performClick()
+        compose.runOnIdle { assertEquals(1, drawer); assertEquals(1, reading) }
+        // A plain press must not light/scale either plate, including its release frame.
+        val before = menu.captureToImage().toPixelMap()
+        menu.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(96)
+        menu.assert(SemanticsMatcher.expectValue(GlassContactScale, 1f))
+        val down = menu.captureToImage().toPixelMap()
+        for (y in 6 until before.height - 6 step 7) for (x in 6 until before.width - 6 step 7) {
+            assertEquals(before[x,y], down[x,y])
+        }
+        menu.performTouchInput { up() }
+        compose.waitForIdle()
+        // Actual backdrop changes must reach the plate, not a mock gradient.
+        val red = pill.captureToImage().toPixelMap()
+        compose.runOnIdle { color = Color.Blue }
+        val blue = pill.captureToImage().toPixelMap()
+        if (Build.VERSION.SDK_INT >= 32) {
+            val x = red.width - 30
+            val y = red.height / 2
+            assertTrue("Uses real wallpaper", red[x,y].red > blue[x,y].red + 0.04f)
+            assertTrue("Uses updated wallpaper", blue[x,y].blue > red[x,y].blue + 0.04f)
+        }
+        menu.performTouchInput { down(center); moveTo(center + Offset(45f, 35f), 100) }
+        compose.mainClock.advanceTimeBy(160)
+        val moved = menu.fetchSemanticsNode().config[GlassDragOffset]
+        assertTrue("Top bubble follows drag", moved.x > 0 && moved.y > 0)
+        menu.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1600)
+        menu.assert(SemanticsMatcher("returns to rest") { it.config[GlassDragOffset].getDistance() < 0.5f })
+        compose.runOnIdle { transparent = false; glass = false }
+        menu.assert(SemanticsMatcher("material disabled") { !it.config.contains(GlassBlurSupported) })
+        menu.performClick()
+        compose.runOnIdle { assertEquals(3, drawer); title = null }
+        compose.onNodeWithTag("chat-top-title", useUnmergedTree = true).assertTextEquals("AfyzHub")
+        pill.assertIsNotEnabled()
+    }
+
+    @Test fun narrowLargeFontKeepsBothLinesInsideAndAligned() {
+        compose.setContent { MaterialTheme {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, 2f)) {
+                Box(Modifier.width(320.dp)) {
+                    ChatBubbleTopBar("很长很长的历史对话标题", "long-model · long-provider", true,
+                        {}, {}, applyWindowInsets = false)
+                }
+            }
+        } }
+        val menu = compose.onNodeWithTag("chat-drawer-bubble").fetchSemanticsNode().boundsInRoot
+        val bubble = compose.onNodeWithTag("chat-title-bubble").fetchSemanticsNode().boundsInRoot
+        val title = compose.onNodeWithTag("chat-top-title", true).fetchSemanticsNode().boundsInRoot
+        val subtitle = compose.onNodeWithTag("chat-top-subtitle", true).fetchSemanticsNode().boundsInRoot
+        assertEquals(menu.height, bubble.height, 1f)
+        assertTrue(title.top >= bubble.top && subtitle.bottom <= bubble.bottom)
+        assertTrue(subtitle.top >= title.bottom - 1)
+        assertTrue(title.width > 0 && subtitle.width > 0)
+    }
+
+    @Test fun previewDisablesActionsAndTransparencyOnlyChangesPlates() {
+        var transparent by mutableStateOf(false)
+        var clicks = 0
+        compose.setContent { MaterialTheme {
+            Box(Modifier.fillMaxWidth().testTag("preview-root").background(Color.Magenta)) {
+                ChatBubbleTopBar("预览标题", "Preview API", transparent, { clicks++ }, { clicks++ },
+                    applyWindowInsets = false, previewOnly = true)
+            }
+        } }
+        val menu = compose.onNodeWithTag("chat-drawer-bubble")
+        val pill = compose.onNodeWithTag("chat-title-bubble")
+        menu.assertIsNotEnabled(); pill.assertIsNotEnabled()
+        val before = menu.captureToImage().toPixelMap()
+        compose.runOnIdle { transparent = true }
+        val after = menu.captureToImage().toPixelMap()
+        assertNotEquals(before[before.width/2, before.height/4], after[after.width/2, after.height/4])
+        val root = compose.onNodeWithTag("preview-root").captureToImage().toPixelMap()
+        val a = menu.fetchSemanticsNode().boundsInRoot
+        val b = pill.fetchSemanticsNode().boundsInRoot
+        assertEquals(Color.Magenta, root[((a.right + b.left)/2).toInt(), a.center.y.toInt()])
+        compose.runOnIdle { assertEquals(0, clicks) }
+    }
+}

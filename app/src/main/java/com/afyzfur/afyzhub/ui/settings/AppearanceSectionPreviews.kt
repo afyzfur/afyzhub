@@ -169,19 +169,13 @@ internal fun InputPreview(appearance: ChatAppearance, brush: Brush = Brush.linea
                 }
             }
             Column(Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("preview-top-bar").background(
-                        if (appearance.transparentTopBar) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
-                    ).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.Menu, contentDescription = null, modifier = Modifier.size(40.dp).padding(8.dp))
-                    Column(Modifier.padding(start = 8.dp)) {
-                        Text(stringResource(R.string.appearance_preview_title), style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(stringResource(R.string.appearance_preview_subtitle), style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
+                com.afyzfur.afyzhub.ui.chat.ChatBubbleTopBar(
+                    title = stringResource(R.string.appearance_preview_title),
+                    modelLabel = stringResource(R.string.appearance_preview_subtitle),
+                    transparent = appearance.transparentTopBar,
+                    onOpenDrawer = {}, onReadTitle = {}, applyWindowInsets = false,
+                    previewOnly = true, modifier = Modifier.testTag("preview-top-bar")
+                )
                 Spacer(Modifier.weight(1f))
                 ChatInputBar(
                     value = stringResource(R.string.appearance_preview_input), onValueChange = {}, onSend = {}, onStop = {},
