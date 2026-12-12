@@ -45,18 +45,18 @@ internal fun ChatBubbleTopBar(
 ) {
     val glass = LocalGlassEnabled.current
     val colors = MaterialTheme.colorScheme
-    val primaryStyle = MaterialTheme.typography.titleMedium
-    val secondaryStyle = MaterialTheme.typography.labelMedium
+    val primaryStyle = MaterialTheme.typography.titleSmall
+    val secondaryStyle = MaterialTheme.typography.labelSmall
     val height = with(LocalDensity.current) {
-        maxOf(56.dp, primaryStyle.lineHeight.toDp() + secondaryStyle.lineHeight.toDp() + 16.dp)
+        maxOf(48.dp, primaryStyle.lineHeight.toDp() + secondaryStyle.lineHeight.toDp() + 12.dp)
     }
     Row(
         modifier.fillMaxWidth()
             .then(if (applyWindowInsets) Modifier.windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)) else Modifier)
             .testTag("chat-top-bubbles")
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         var drawerDragged by remember { mutableStateOf(false) }
@@ -75,7 +75,7 @@ internal fun ChatBubbleTopBar(
             contentAlignment = Alignment.Center
         ) {
             Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.ui_0bb4ba2d2e46),
-                tint = colors.onSurface, modifier = Modifier.size(24.dp))
+                tint = colors.onSurface, modifier = Modifier.size(22.dp))
         }
         var titleDragged by remember { mutableStateOf(false) }
         Column(
@@ -90,7 +90,7 @@ internal fun ChatBubbleTopBar(
                 .clickable(interactionSource = remember { MutableInteractionSource() },
                     indication = if (glass) null else ripple(), enabled = !previewOnly && !title.isNullOrBlank(),
                     role = Role.Button) { if (!glass || !titleDragged) onReadTitle() }
-                .padding(horizontal = 18.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.Center
         ) {
             Text(title?.takeIf { it.isNotBlank() } ?: "AfyzHub",

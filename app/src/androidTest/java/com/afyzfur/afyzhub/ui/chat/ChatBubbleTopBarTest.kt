@@ -48,6 +48,8 @@ class ChatBubbleTopBarTest {
         }
         val menu = compose.onNodeWithTag("chat-drawer-bubble")
         val pill = compose.onNodeWithTag("chat-title-bubble")
+        menu.assertHeightIsEqualTo(48.dp)
+        pill.assertHeightIsEqualTo(48.dp)
         val a = menu.fetchSemanticsNode().boundsInRoot
         val b = pill.fetchSemanticsNode().boundsInRoot
         assertEquals(a.width, a.height, 1f)
