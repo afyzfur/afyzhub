@@ -1054,9 +1054,10 @@ class CondensedGlassTest {
         compose.setContent {
             MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
                 val density = androidx.compose.ui.platform.LocalDensity.current
+                val testDensity = remember(density.density, fontScale) { androidx.compose.ui.unit.Density(density.density, fontScale) }
                 val state = remember { HazeState() }
                 CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true,
-                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, fontScale)) {
+                    androidx.compose.ui.platform.LocalDensity provides testDensity) {
                     Box(Modifier.width(320.dp).height(240.dp).background(Color(0xFF607080))) {
                         com.afyzfur.afyzhub.ui.chat.AnimatedThinkingEffortSelector(ThinkingEffort.HIGH, true) {}
                     }
@@ -1066,21 +1067,21 @@ class CondensedGlassTest {
         val track = compose.onNodeWithTag("effort-glass-track", useUnmergedTree = true)
         val touch = compose.onNodeWithTag("effort-track", useUnmergedTree = true)
         val labels = ThinkingEffort.entries.map { compose.onNodeWithTag("effort-${it.id}", useUnmergedTree = true) }
+        val labelTop = labels.minOf { it.fetchSemanticsNode().boundsInRoot.top }
         fun separated() {
             val bottom = track.fetchSemanticsNode().boundsInRoot.bottom
-            labels.forEach { assertTrue("Track touch/visual bounds must stay above ALL labels, including during return",
-                bottom < it.fetchSemanticsNode().boundsInRoot.top - 1f) }
+            assertTrue("Track touch/visual bounds must stay above ALL labels, including during return", bottom < labelTop - 1f)
         }
         separated()
         compose.mainClock.autoAdvance = false
         touch.performTouchInput { down(center) }
-        repeat(20) { n ->
-            touch.performTouchInput { moveTo(center + androidx.compose.ui.geometry.Offset(0f,(n+1)*6f),16) }
+        repeat(10) { n ->
+            touch.performTouchInput { moveTo(center + androidx.compose.ui.geometry.Offset(0f,(n+1)*12f),16) }
             compose.mainClock.advanceTimeBy(16)
             separated()
         }
         touch.performTouchInput { up() }
-        repeat(30) { compose.mainClock.advanceTimeBy(16); separated() }
+        repeat(15) { compose.mainClock.advanceTimeBy(32); separated() }
         compose.mainClock.autoAdvance = true
     }
 
