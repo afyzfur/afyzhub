@@ -1234,6 +1234,7 @@ class CondensedGlassTest {
         var opened by mutableStateOf<String?>(null)
         var simulatedIme by mutableStateOf(false)
         var hides = 0
+        android.util.Log.i("BackdropRegression", "before-content")
         compose.setContent {
             MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
                 CompositionLocalProvider(LocalGlassState provides haze, LocalGlassEnabled provides true) {
@@ -1255,16 +1256,21 @@ class CondensedGlassTest {
                 }
             }
         }
+        android.util.Log.i("BackdropRegression", "after-content")
         val plate = compose.onNodeWithTag("chat-input-surface", useUnmergedTree = true)
+        android.util.Log.i("BackdropRegression", "before-idle")
         compose.waitForIdle()
+        android.util.Log.i("BackdropRegression", "after-idle")
         val source = haze.areas.first { it.zIndex == 0f }
         val layer = source.contentLayer
         assertNotNull("Backdrop is recorded before user input", layer)
+        android.util.Log.i("BackdropRegression", "before-focus")
         compose.onNodeWithText("Editable focus").performClick()
         compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithText("Editable focus").assertIsFocused()
         assertSame("Acquiring focus cannot detach or recreate the background source", source, haze.areas.first { it.zIndex == 0f })
         assertSame("Keyboard/focus recomposition retains the recorded layer", layer, source.contentLayer)
+        android.util.Log.i("BackdropRegression", "before-panels")
         repeat(2) { index ->
             compose.runOnIdle { simulatedIme = true }
             val tag = if (index == 0) "thinking-effort-button" else "model-picker-button"
