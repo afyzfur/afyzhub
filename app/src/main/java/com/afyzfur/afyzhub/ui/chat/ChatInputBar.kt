@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -158,6 +159,7 @@ fun ChatInputBar(
         it.copy(alpha = alpha)
     }
     val glass = LocalGlassEnabled.current
+    val secondaryControlHeight = secondaryInputControlHeight()
     var controlContact by remember { mutableStateOf(false) }
     var modelDragged by remember { mutableStateOf(false) }
     // A small glyph-local shadow protects text against busy wallpaper without fogging the plate.
@@ -274,7 +276,7 @@ fun ChatInputBar(
                             !isLoading && !previewOnly,
                             onContactChange = { controlContact = it; if (it) modelDragged = false },
                             onDrag = { modelDragged = true })
-                        .then(if (glass) Modifier.size(36.dp) else Modifier.clip(AppShapeTokens.CircleButton))
+                        .then(if (glass) Modifier.size(secondaryControlHeight) else Modifier.clip(AppShapeTokens.CircleButton))
                         .clip(AppShapeTokens.CircleButton)
                         .clickable(interactionSource = remember { MutableInteractionSource() },
                             indication = if (glass) null else androidx.compose.material3.ripple(), enabled = !isLoading && !previewOnly, onClick = { if (!modelDragged) onPickModel() })
@@ -291,6 +293,7 @@ fun ChatInputBar(
                     enabled = !isLoading && !previewOnly,
                     thinkingEnabled = thinkingEnabled,
                     effort = thinkingEffort,
+                    controlHeight = secondaryControlHeight,
                     // 生成中不允许改：这次请求已经发出，改了会让人
                     // 以为对当前回复生效
                     onClick = onOpenThinkingSettings,
@@ -344,6 +347,7 @@ private fun ThinkingEffortButton(
     enabled: Boolean,
     thinkingEnabled: Boolean,
     effort: ThinkingEffort,
+    controlHeight: Dp,
     onClick: () -> Unit,
     onContactChange: (Boolean) -> Unit = {}
 ) {
@@ -364,6 +368,7 @@ private fun ThinkingEffortButton(
         border = null,
         modifier = Modifier
             .testTag("thinking-effort-button")
+            .then(if (glass) Modifier.height(controlHeight) else Modifier)
             .inputControlGlass(AppShapeTokens.Pill, activeColor, enabled,
                 { onContactChange(it); if (it) dragged = false }, { dragged = true })
             .alpha(if (enabled) 1f else 0.5f)
@@ -374,7 +379,7 @@ private fun ThinkingEffortButton(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier                .testTag("thinking-button-content")
+            modifier = Modifier.testTag("thinking-button-content")
                 .padding(horizontal = if (glass) 8.dp else 10.dp, vertical = if (glass) 5.dp else 6.dp)
         ) {
             Icon(
@@ -424,17 +429,18 @@ private fun SendButton(
     }
 
     val glass = LocalGlassEnabled.current
+    val buttonSize = if (glass) maxOf(42.dp, secondaryInputControlHeight() + 8.dp) else 44.dp
     Surface(
         color = if (glass) Color.Transparent else container,
         shape = AppShapeTokens.CircleButton,
-        modifier = Modifier.size(if (glass) 40.dp else 44.dp).testTag("send-button")
+        modifier = Modifier.size(buttonSize).testTag("send-button")
             // Drag feedback stays enabled on the disabled-empty send action; only click remains gated.
             .inputControlGlass(AppShapeTokens.CircleButton, container, feedbackEnabled,
                 { onContactChange(it); if (it) dragged = false }, { dragged = true })
     ) {
         // Click availability is independent of decorative drag; empty input stays unsendable.
         // Use the exact visual circle for feedback instead of a second, larger ripple layer.
-        Box(Modifier.size(if (glass) 40.dp else 44.dp).clip(AppShapeTokens.CircleButton)
+        Box(Modifier.size(buttonSize).clip(AppShapeTokens.CircleButton)
             .clickable(interactionSource = remember { MutableInteractionSource() },
                 indication = if (glass) null else androidx.compose.material3.ripple(),
                 enabled = isLoading || canSend, role = androidx.compose.ui.semantics.Role.Button) {
@@ -446,7 +452,7 @@ private fun SendButton(
                 Box(
                     modifier = Modifier
                         .testTag("stop-button-content")
-                        .size(if (glass) 12.dp else 14.dp)
+                        .size(if (glass) 13.dp else 14.dp)
                         .background(content, AppShapeTokens.StopSquare)
                 )
             } else {
@@ -454,7 +460,7 @@ private fun SendButton(
                     Icons.AutoMirrored.Filled.Send,
                     contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_1214d633a448),
                     tint = content,
-                    modifier = Modifier.testTag("send-button-content").size(if (glass) 18.dp else 20.dp)
+                    modifier = Modifier.testTag("send-button-content").size(if (glass) 19.dp else 20.dp)
                 )
             }
         }
@@ -469,3 +475,11 @@ private fun SendButton(
 private fun Modifier.inputControlGlass(shape: androidx.compose.ui.graphics.Shape,
     tint: Color, enabled: Boolean, onContactChange: (Boolean) -> Unit, onDrag: () -> Unit = {}): Modifier =
     glassControl(shape, tint, enabled, onContactChange, onDrag)
+
+/** Shared visible height keeps the model circle and effort capsule on one rhythm.
+ * Respect enlarged text instead of forcing its line box into a clipped fixed height. */
+@Composable
+private fun secondaryInputControlHeight(): Dp {
+    val lineHeight = MaterialTheme.typography.labelMedium.lineHeight
+    return with(LocalDensity.current) { maxOf(34.dp, lineHeight.toDp() + 10.dp) }
+}

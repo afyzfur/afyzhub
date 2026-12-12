@@ -1029,7 +1029,7 @@ class CondensedGlassTest {
         }
         val button = compose.onNodeWithTag("model-picker-button", useUnmergedTree = true)
         val send = compose.onNodeWithTag("send-button", useUnmergedTree = true)
-        assertEquals("Model button remains close in size to the send button", 0.9f,
+        assertEquals("Model and effort use the smaller tier, send is slightly larger", 34f / 42f,
             button.fetchSemanticsNode().boundsInRoot.width / send.fetchSemanticsNode().boundsInRoot.width, 0.02f)
         button.performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(96)
@@ -1093,6 +1093,63 @@ class CondensedGlassTest {
         touch.performTouchInput { up() }
         repeat(15) { compose.mainClock.advanceTimeBy(32); separated() }
         compose.mainClock.autoAdvance = true
+    }
+
+    @Test fun toolbarControlsShareHeightAndSendIsLargerLight() = checkToolbarHeights(false, 1f)
+    @Test fun toolbarControlsShareHeightAndSendIsLargerDarkLargeFont() = checkToolbarHeights(true, 2f)
+
+    private fun checkToolbarHeights(dark: Boolean, fontScale: Float) {
+        var effort by mutableStateOf(ThinkingEffort.LOW)
+        var thinking by mutableStateOf(false)
+        var loading by mutableStateOf(false)
+        var unitPx = 1f
+        var expectedHeight = 34f
+        compose.setContent {
+            MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val testDensity = remember(density.density, fontScale) { androidx.compose.ui.unit.Density(density.density, fontScale) }
+                val state = remember { HazeState() }
+                CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true,
+                    androidx.compose.ui.platform.LocalDensity provides testDensity) {
+                    unitPx = testDensity.density
+                    expectedHeight = with(testDensity) { maxOf(34.dp, MaterialTheme.typography.labelMedium.lineHeight.toDp() + 10.dp).toPx() }
+                    Box(Modifier.width(360.dp).height(240.dp)) {
+                        Box(Modifier.fillMaxSize().glassSource(0f).background(Color(0xFF405570)))
+                        com.afyzfur.afyzhub.ui.chat.ChatInputBar("Hello", {}, {}, {}, "Provider", loading,
+                            modelName = "gpt-4o", thinkingEnabled = thinking, thinkingEffort = effort,
+                            floating = true, applyWindowInsets = false,
+                            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+                    }
+                }
+            }
+        }
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        fun check() {
+            val model = bounds("model-picker-button")
+            val capsule = bounds("thinking-effort-button")
+            val send = bounds("send-button")
+            assertEquals("Model circle follows shared height", expectedHeight, model.height, 1.5f)
+            assertEquals("Effort capsule and model circle must have equal visible heights", model.height, capsule.height, 1f)
+            assertEquals("All controls share a vertical centre", model.center.y, capsule.center.y, 1f)
+            assertEquals(model.center.y, send.center.y, 1f)
+            assertEquals("Send is only one small size tier larger", 8f * unitPx, send.height - model.height, 1.5f)
+            assertTrue("Capsule does not overlap the model", capsule.left > model.right)
+            assertTrue("Send does not overlap the capsule", send.left > capsule.right)
+            val content = bounds("thinking-button-content")
+            assertTrue("Enlarged label content must not escape capsule", content.top >= capsule.top - 1f && content.bottom <= capsule.bottom + 1f)
+        }
+        check() // OFF
+        ThinkingEffort.entries.forEach { value ->
+            compose.runOnIdle { effort = value; thinking = true }
+            compose.mainClock.advanceTimeBy(200)
+            check()
+            compose.onNodeWithText(value.id.uppercase()).assertIsDisplayed()
+        }
+        val before = bounds("send-button")
+        compose.runOnIdle { loading = true }
+        check()
+        assertEquals("Stop keeps the send circle's size", before.height, bounds("send-button").height, 1f)
+        compose.onNodeWithTag("stop-button-content", useUnmergedTree = true).assertIsDisplayed()
     }
 
 }
