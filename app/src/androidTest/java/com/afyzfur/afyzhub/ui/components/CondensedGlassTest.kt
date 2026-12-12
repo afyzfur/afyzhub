@@ -1279,7 +1279,8 @@ class CondensedGlassTest {
             android.util.Log.i("BackdropRegression", "before-button-$index")
             val tag = if (index == 0) "thinking-effort-button" else "model-picker-button"
             compose.onNodeWithTag(tag, useUnmergedTree = true).performTouchInput { click() }
-            compose.runOnIdle { assertNull("Do not open while keyboard is still visible", opened); assertTrue(hides > index) }
+            compose.mainClock.advanceTimeBy(32)
+            compose.runOnIdle { assertNull("Do not open while keyboard is still visible", opened); assertTrue("Hide request delivered before opening", hides > index) }
             compose.runOnIdle { simulatedIme = false }
             android.util.Log.i("BackdropRegression", "before-launch-$index")
             compose.mainClock.advanceTimeBy(500)
