@@ -1075,7 +1075,7 @@ class CondensedGlassTest {
         val touch = compose.onNodeWithTag("effort-track", useUnmergedTree = true)
         val labels = ThinkingEffort.entries.map { compose.onNodeWithTag("effort-${it.id}", useUnmergedTree = true) }
         val labelTop = labels.minOf { it.fetchSemanticsNode().boundsInRoot.top }
-        val density = compose.activity.resources.displayMetrics.density
+        val density = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
         val idleGap = labelTop - track.fetchSemanticsNode().boundsInRoot.bottom
         assertEquals("Layout reserves a compact 10dp instead of the former 20dp", 10f * density, idleGap, 1.5f)
         fun separated() {
