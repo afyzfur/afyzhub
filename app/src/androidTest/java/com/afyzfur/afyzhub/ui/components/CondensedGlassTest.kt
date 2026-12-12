@@ -1058,9 +1058,8 @@ class CondensedGlassTest {
                 val state = remember { HazeState() }
                 CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true,
                     androidx.compose.ui.platform.LocalDensity provides testDensity) {
-                    Box(Modifier.width(320.dp).height(240.dp).background(Color(0xFF607080))) {
-                        com.afyzfur.afyzhub.ui.chat.AnimatedThinkingEffortSelector(ThinkingEffort.HIGH, true) {}
-                    }
+                    Box(Modifier.fillMaxSize().glassSource(0f).background(Color(0xFF607080)))
+                    com.afyzfur.afyzhub.ui.chat.ThinkingEffortSheet(true, ThinkingEffort.HIGH, false, {}, {}, {}, {})
                 }
             }
         }
