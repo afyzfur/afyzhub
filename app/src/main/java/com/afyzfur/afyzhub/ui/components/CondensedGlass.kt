@@ -42,7 +42,11 @@ internal val GlassBlurSupported = SemanticsPropertyKey<Boolean>("GlassBlurSuppor
 @Composable
 fun Modifier.glassSource(z: Float): Modifier {
     val state = LocalGlassState.current
-    return if (LocalGlassEnabled.current && state != null) hazeSource(state, zIndex = z) else this
+    val enabled = LocalGlassEnabled.current
+    val source = remember(state, enabled, z) {
+        if (enabled && state != null) Modifier.hazeSource(state, zIndex = z) else Modifier
+    }
+    return then(source)
 }
 
 /** Backdrop blur is rendered BEFORE the children; text, caret and icons are never blurred. */
@@ -58,7 +62,8 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.45f
     val accent = MaterialTheme.colorScheme.primary
     val neutralControl = MaterialTheme.colorScheme.onSurface
-    var pressed by remember { mutableStateOf(false) }
+    val pressedState = remember { mutableStateOf(false) }
+    val pressed by pressedState
     val lightPosition = remember { mutableStateOf(Offset.Unspecified) }
     var dragStarted by remember { mutableStateOf(false) }
     var dragTarget by remember { mutableStateOf(Offset.Zero) }
@@ -66,7 +71,11 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     val contactCallback by rememberUpdatedState(onContactChange)
     val dragCallback by rememberUpdatedState(onDrag)
     val dragThreshold = with(LocalDensity.current) { 6.dp.toPx() }
-    val moving = pressed && !dragSuppressed && (!activateOnDrag || dragStarted)
+    // A non-drag tap is observed for child coordination, not read by composition.
+    // Do not rebuild Haze/source layers just because down/up toggles raw contact.
+    val moving by remember(pressedState, dragSuppressed, activateOnDrag) {
+        derivedStateOf { pressedState.value && !dragSuppressed && (!activateOnDrag || dragStarted) }
+    }
     val displacement = animateOffsetAsState(if (dragSuppressed) Offset.Zero else dragTarget,
         spring(dampingRatio = if (moving) 1f else 0.68f,
             stiffness = if (moving) 1400f else 360f), label = "glass-drag-return")
@@ -91,9 +100,14 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     ) }
     // Fully clear means no offscreen Haze pass either: on supported GPUs its
     // zero-radius edge can still leave a bright sampling seam at the plate boundary.
-    val material = if (controlSurface || (adjustableMaterial && strength == 1f)) Modifier else Modifier.hazeEffect(state, style = style) {
-        blurEnabled = supported
-        canDrawArea = sourceLimit?.let { limit -> { area -> area.zIndex < limit } }
+    // Pointer/focus/IME recompositions must not replace the backdrop filter lambda.
+    // Haze observes its filter identity; replacing it reselects sources during a tap.
+    val material = remember(state, style, supported, sourceLimit, controlSurface, adjustableMaterial, strength) {
+        if (controlSurface || (adjustableMaterial && strength == 1f)) Modifier
+        else Modifier.hazeEffect(state, style = style) {
+            blurEnabled = supported
+            canDrawArea = sourceLimit?.let { limit -> { area -> area.zIndex < limit } }
+        }
     }
     // Observe in the stationary layout space, BEFORE the moving visual layer.
     // Otherwise translating the surface changes the next event's local position and
@@ -112,7 +126,7 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
                     val contact = event.changes.firstOrNull { it.id == active && it.pressed }
                     val activeContact = contact != null && interactionEnabled
                     if (pressed != activeContact) contactCallback(activeContact)
-                    pressed = activeContact
+                    pressedState.value = activeContact
                     if (contact != null && interactionEnabled) {
                         val delta = contact.position - origin
                         if (delta.getDistance() > dragThreshold) { dragStarted = true; dragCallback() }
@@ -127,7 +141,7 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
                         if (event.changes.none { it.pressed }) active = null
                     }
                 }
-            } finally { pressed = false; dragTarget = Offset.Zero; contactCallback(false) }
+            } finally { pressedState.value = false; dragTarget = Offset.Zero; contactCallback(false) }
         }
     }.semantics {
         this[GlassPressed] = pressed

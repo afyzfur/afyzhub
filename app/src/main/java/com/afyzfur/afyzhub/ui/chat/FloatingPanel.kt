@@ -196,3 +196,19 @@ internal fun FloatingPanelPlate(glass: Boolean, transparency: Float, modifier: M
             }
     }
 }
+
+/** Shared sequencing: never launch a focusable window on the keyboard collapse frame. */
+@Composable
+internal fun InputPanelLaunchEffect(pending: String?, imeVisible: Boolean,
+    hideKeyboard: () -> Unit, onReady: (String) -> Unit) {
+    val hide by rememberUpdatedState(hideKeyboard)
+    val ready by rememberUpdatedState(onReady)
+    LaunchedEffect(pending, imeVisible) {
+        val target = pending ?: return@LaunchedEffect
+        if (imeVisible) hide()
+        else {
+            withFrameNanos { }
+            ready(target)
+        }
+    }
+}

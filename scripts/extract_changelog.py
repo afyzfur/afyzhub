@@ -11,6 +11,7 @@ import io
 import os
 import re
 import sys
+from compact_changelog import compact
 
 CHANGELOG = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -47,7 +48,7 @@ def main() -> int:
 
     version = sys.argv[1]
     with io.open(CHANGELOG, encoding="utf-8") as f:
-        text = f.read()
+        text = compact(f.read())
 
     body = extract(version, text)
     if not body:

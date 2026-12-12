@@ -144,7 +144,16 @@ dependencies {
  * 用构建任务而非手工复制：手工维护两份必然会漏，届时应用内显示的
  * 是过期内容，而这类错误不会被编译或测试发现。
  */
+val compactChangelog by tasks.registering(Exec::class) {
+    workingDir(rootProject.projectDir)
+    commandLine("python3", "scripts/compact_changelog.py", "--write")
+    inputs.file(rootProject.file("scripts/compact_changelog.py"))
+    // Always normalize before copying; do not skip changed notes through a cache hit.
+    outputs.upToDateWhen { false }
+}
+
 val syncChangelog by tasks.registering(Copy::class) {
+    dependsOn(compactChangelog)
     from(rootProject.file("CHANGELOG.md"))
     into(layout.projectDirectory.dir("src/main/assets"))
 }

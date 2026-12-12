@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Android-green.svg)](https://www.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1.21-purple.svg)](https://kotlinlang.org)
-[![Release](https://img.shields.io/badge/version-v0.3.9--dev-orange.svg)](https://github.com/afyzfur/afyzhub/releases)
+[![Release](https://img.shields.io/badge/version-v0.4.0--dev-orange.svg)](https://github.com/afyzfur/afyzhub/releases)
 
 [下载 APK](https://github.com/afyzfur/afyzhub/releases) · [更新日志](CHANGELOG.md)
 
@@ -29,11 +29,15 @@
 
 ### 对话
 
-流式输出逐字呈现（SSE，可关闭），任何阶段可暂停且保留已生成内容。支持 Markdown 渲染、思考过程展示、失败重试、编辑重发、消息回滚（内容自动放回输入栏）、删除撤回。消息元信息（模型、token 用量、耗时）可分项开关。
+流式输出逐字呈现（SSE，可关闭），任何阶段可暂停且保留已生成内容。支持 Markdown、实际返回的思考内容、失败重试、编辑重发、消息回滚和删除撤回。消息元信息（模型、token 用量、耗时）可分项显示。
 
 ### 模型与配置
 
-OpenAI、Anthropic Claude、Google Gemini 三家，各家密钥与地址独立。支持任意多组配置同存——不同额度、不同中转、测试与生产互不覆盖。模型列表从服务端拉取并缓存，可筛选只显示常用的；输入栏左下角点一下即弹出半屏选择器，选模型的同时切好配置组。Claude 与 Gemini 的思考程度（token 预算）也已接入，输入栏按钮对三家同样有效。
+兼容 OpenAI、Anthropic Claude、Google Gemini 协议，可配置多组密钥和服务地址。模型列表可从服务端拉取并筛选；聊天输入栏可快速切换模型、思考开关与强度。思考过程仅在服务实际返回时展示。
+
+### 参数、提示词与记忆
+
+生成长度、采样、惩罚和自定义 JSON 参数按 API 配置独立保存；支持角色卡导入、提示词分组与多种注入方式。AI 优化先预览再应用，可撤销。长期记忆可查看、编辑和整理，按设置参与上下文。
 
 ### 会话管理
 
@@ -41,7 +45,7 @@ OpenAI、Anthropic Claude、Google Gemini 三家，各家密钥与地址独立�
 
 ### 外观
 
-六套预设配色（石墨为默认，品牌橙只留在图标上）加 Material You 动态取色。深色模式、消息气泡样式、双侧头像、聊天背景均可自定义；背景支持遮罩与模糊叠加、四边裁剪，设置页预览与聊天页所见一致。输入栏透视分两档，增强档连文字一起半透，能看见压在下面的消息。
+多套预设配色、Material You 动态取色、深色模式、消息气泡、头像与聊天背景均可自定义。支持输入栏凝光材质与跟手回弹；背景、输入栏及模型/思考浮层可设置透视效果，增强透视可显示下层消息。
 
 ### 联网与日志
 
@@ -58,7 +62,7 @@ API Key 和长期记忆内容使用 Android Keystore 支持的 AES-GCM 加密后
 3. 填入任一服务的 Key（自定义地址支持中转）
 4. 拉取模型列表并选择，返回聊天
 
-无需注册，无需服务器。
+客户端无需注册或自建后端；使用模型或联网服务仍需对应的 API 配置与服务权限。
 
 ## 技术栈
 
@@ -94,11 +98,11 @@ cd afyzhub
 
 Windows PowerShell 使用 `./gradlew.bat assembleDebug`；Linux/macOS 使用上面的命令。
 
-需要 JDK 17+、Android SDK 35。产物在 `app/build/outputs/apk/`。
+需要 Python 3、JDK 17 和 Android SDK 35。构建会自动整理本版日志并同步到应用内；产物在 `app/build/outputs/apk/`。详见 [发布规范](docs/releasing.md)。
 
 ## 版本说明
 
-1.0.0 之前均为开发版（`-dev` 后缀，语义化版本），以预发行版形式发布。完整更新记录见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本为 **v0.4.0-dev**，属于开发预览版。下载与完整版本记录见 [GitHub Releases](https://github.com/afyzfur/afyzhub/releases) 和 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 协议与贡献
 
@@ -113,10 +117,10 @@ Windows PowerShell 使用 `./gradlew.bat assembleDebug`；Linux/macOS 使用上�
 </div>
 
 ## 开发与验证
-- PR：Debug 构建、单元测试、Android Lint、Detekt；不读取签名 Secrets。Room 模拟器迁移默认仅在 main 或带 ci-migration 标签时运行。 测试源码也纳入 Detekt，但保留 Compose 命名约定。
-- Room 1→6：CI 模拟器运行迁移链和历史消息保留断言，schema 位于 `app/schemas/`。
-- `applicationId=com.afyzhub.chat` 是已发布安装标识，`namespace=com.afyzhub.chat` 与其保持一致；不修改 applicationId，以保持已有安装的升级路径。
-- [UI 设计稿](docs/ui-redesign.md) 仅记录设计意图，不代表已实现功能。
-- HTML 搜索依赖上游页面结构，可选择结构化 Tavily API；遵守服务方条款和使用限制。
-
-[21 项审查记录](docs/audit-21-items.md)。浏览器默认禁用 JavaScript，可按网页需要临时开启。
+- `checks`：Debug 构建、单元测试、Android Lint、Detekt 与日志脚本测试；PR 不读取签名凭据。
+- `migrations`：Android 10 全量设备测试，包含 Room 历史迁移及数据保留；schema 位于 `app/schemas/`。
+- `startup`：Android 15 启动、主题及凝光交互回归。视觉效果仍需真机验收。
+- main 的三项验证成功后构建签名 APK，并以仓库所有者身份更新开发预览 Release。
+- 安装标识及 namespace 保持 `com.afyzhub.chat`，以保留升级路径。
+- [版本状态](docs/v0.4.0-plan.md) · [发布规范](docs/releasing.md) · [审查记录](docs/audit-21-items.md)。
+- [UI 设计稿](docs/ui-redesign.md) 只记录设计意图；HTML 搜索与浏览器兼容性仍依赖上游页面和系统 WebView。浏览器 JavaScript 默认关闭，可按需临时开启。

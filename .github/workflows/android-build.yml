@@ -22,6 +22,10 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew
+      - name: Validate concise release notes
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+          python3 scripts/compact_changelog.py --check
       - name: Debug, unit tests, Android Lint and Detekt
         run: ./gradlew assembleDebug testDebugUnitTest lintDebug detekt --stacktrace
       - name: Upload test reports and exported schema

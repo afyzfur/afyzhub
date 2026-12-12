@@ -146,10 +146,18 @@ fun ChatScreen(
 
     /** 模型选择半屏选择器开关 */
     var showModelPicker by remember { mutableStateOf(false) }
+    var pendingInputPanel by remember { mutableStateOf<String?>(null) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     var focusRequestToken by remember { mutableIntStateOf(0) }
     val imeVisible = WindowInsets.isImeVisible
+    InputPanelLaunchEffect(pendingInputPanel, imeVisible,
+        hideKeyboard = { keyboardController?.hide() },
+        onReady = { pending ->
+            showEffortSheet = pending == "thinking"
+            showModelPicker = pending == "model"
+            pendingInputPanel = null
+        })
 
     val undoable by viewModel.undoable.collectAsState()
 
@@ -364,8 +372,7 @@ fun ChatScreen(
             thinkingEnabled = settings.thinkingEnabled,
             thinkingEffort = settings.thinkingEffort,
             onOpenThinkingSettings = {
-                keyboardController?.hide()
-                showEffortSheet = true
+                pendingInputPanel = "thinking"
             },
             appearance = uiPreferences.chatAppearance,
             quickPrompts = uiPreferences.quickPrompts,
@@ -404,8 +411,7 @@ listState = listState,
             },
             onStop = { viewModel.stopGenerating() },
             onPickModel = {
-                keyboardController?.hide()
-                showModelPicker = true
+                pendingInputPanel = "model"
             },
             onOpenBrowser = onOpenBrowser,
             undoable = undoable,
