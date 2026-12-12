@@ -274,14 +274,14 @@ fun ChatInputBar(
                             !isLoading && !previewOnly,
                             onContactChange = { controlContact = it; if (it) modelDragged = false },
                             onDrag = { modelDragged = true })
-                        .then(if (glass) Modifier.size(32.dp) else Modifier.clip(AppShapeTokens.CircleButton))
+                        .then(if (glass) Modifier.size(36.dp) else Modifier.clip(AppShapeTokens.CircleButton))
                         .clip(AppShapeTokens.CircleButton)
                         .clickable(interactionSource = remember { MutableInteractionSource() },
                             indication = if (glass) null else androidx.compose.material3.ripple(), enabled = !isLoading && !previewOnly, onClick = { if (!modelDragged) onPickModel() })
                         .padding(horizontal = 4.dp, vertical = 2.dp)
                 ) {
                     Box(Modifier.testTag("model-button-content"), contentAlignment = Alignment.Center) {
-                        ModelIcon(modelName = modelName, size = if (glass) 16.dp else 18.dp)
+                        ModelIcon(modelName = modelName, size = if (glass) 18.dp else 18.dp)
                     }
                 }
 
@@ -426,7 +426,8 @@ private fun SendButton(
         color = if (glass) Color.Transparent else container,
         shape = AppShapeTokens.CircleButton,
         modifier = Modifier.size(if (glass) 40.dp else 44.dp).testTag("send-button")
-            .inputControlGlass(AppShapeTokens.CircleButton, container, isLoading || canSend,
+            // Drag feedback stays enabled on the disabled-empty send action; only click remains gated.
+            .inputControlGlass(AppShapeTokens.CircleButton, container, !previewOnly,
                 { onContactChange(it); if (it) dragged = false }, { dragged = true })
     ) {
         // 用 IconButton 承接点击，以获得涟漪反馈与无障碍语义。

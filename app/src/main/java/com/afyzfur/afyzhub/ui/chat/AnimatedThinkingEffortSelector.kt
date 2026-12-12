@@ -133,7 +133,7 @@ internal fun AnimatedThinkingEffortSelector(
     }
 
     Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().testTag("effort-glass-track").then(if (glass) Modifier.glassControl(AppShapeTokens.Pill, inactive, enabled, dragLimit = 8.dp, horizontalDrag = false, paintSurface = false) else Modifier)) {
+        Box(Modifier.fillMaxWidth().testTag("effort-glass-track").then(if (glass) Modifier.glassControl(AppShapeTokens.Pill, inactive, enabled, dragLimit = 4.dp, horizontalDrag = false, paintSurface = false) else Modifier)) {
             Canvas(
                 Modifier.fillMaxWidth().height(60.dp).testTag("effort-track")
                     .semantics {
@@ -221,8 +221,8 @@ internal fun AnimatedThinkingEffortSelector(
                 drawCircle(outline.copy(alpha = 0.2f * alpha), knobRadius, Offset(centre, y), style = Stroke(0.5.dp.toPx()))
             }
         }
-        // Reserve travel for BOTH track (+8dp) and label (-8dp), plus spring overshoot.
-        if (glass) Spacer(Modifier.height(20.dp))
+        // Compact clearance covers the reduced 4dp track/label travel and spring overshoot.
+        if (glass) Spacer(Modifier.height(10.dp))
             Layout(modifier = Modifier.fillMaxWidth(), content = {
                 ThinkingEffort.entries.forEach { effort ->
 
@@ -232,7 +232,7 @@ internal fun AnimatedThinkingEffortSelector(
                             Modifier.height(40.dp).testTag("effort-${effort.id}")
                                 .then(if (glass) Modifier.glassControl(AppShapeTokens.Pill,
                                     if (state.selected == effort) MaterialTheme.colorScheme.primaryContainer else inactive,
-                                    enabled, { if (it) dragged = false }, { dragged = true }, dragLimit = 8.dp, quiet = true, selected = state.selected == effort) else Modifier)
+                                    enabled, { if (it) dragged = false }, { dragged = true }, dragLimit = 4.dp, quiet = true, selected = state.selected == effort) else Modifier)
                                 .clip(AppShapeTokens.Pill)
                                                                 .clickable(
                                     interactionSource = interaction,

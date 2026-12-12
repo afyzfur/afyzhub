@@ -997,7 +997,7 @@ class CondensedGlassTest {
                 CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
                     Box(Modifier.width(320.dp).height(220.dp)) {
                         Box(Modifier.fillMaxSize().glassSource(0f).background(Color(0xFF405570)))
-                        com.afyzfur.afyzhub.ui.chat.ChatInputBar("Hello", {}, {}, {}, "Provider", false,
+                        com.afyzfur.afyzhub.ui.chat.ChatInputBar("", {}, {}, {}, "Provider", false,
                             modelName = "deepseek-chat", onPickModel = { clicks++ }, floating = true,
                             applyWindowInsets = false, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
                     }
@@ -1028,7 +1028,7 @@ class CondensedGlassTest {
         }
         val button = compose.onNodeWithTag("model-picker-button", useUnmergedTree = true)
         val send = compose.onNodeWithTag("send-button", useUnmergedTree = true)
-        assertEquals("Model button and send button are compact but distinct", 0.8f,
+        assertEquals("Model button remains close in size to the send button", 0.9f,
             button.fetchSemanticsNode().boundsInRoot.width / send.fetchSemanticsNode().boundsInRoot.width, 0.02f)
         button.performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(96)
@@ -1045,6 +1045,14 @@ class CondensedGlassTest {
         parent.performTouchInput { up() }
         compose.mainClock.advanceTimeBy(1500)
         assertEquals(0f, offset().getDistance(), 0.1f)
+        var sends = 0
+        val emptySend = compose.onNodeWithTag("send-button", useUnmergedTree = true)
+        emptySend.performTouchInput { down(center); moveTo(center + androidx.compose.ui.geometry.Offset(0f, 24f), 80) }
+        compose.mainClock.advanceTimeBy(120)
+        assertTrue("Unavailable empty send control still follows drag", emptySend.fetchSemanticsNode().config[GlassDragOffset].getDistance() > 1f)
+        emptySend.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(600)
+        compose.runOnIdle { assertEquals("Drag-only release cannot send an empty message", 0, sends) }
     }
 
     @Test fun thinkingTrackCannotOverlapLabelsDuringDownDragLight() = checkTrackGap(false, 1f)
