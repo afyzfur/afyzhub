@@ -51,7 +51,7 @@ fun Modifier.glassSource(z: Float): Modifier {
 fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     enhanced: Boolean = false, sourceLimit: Float? = null, adjustable: Boolean = false,
     tintColor: Color? = null, dragLimit: Dp = 20.dp, interactionEnabled: Boolean = true,
-    dragSuppressed: Boolean = false, controlSurface: Boolean = false, quietControl: Boolean = false, selectedControl: Boolean = false, paintControl: Boolean = true, horizontalDrag: Boolean = true, dragResistance: Float = 0.22f, onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {}): Modifier {
+    dragSuppressed: Boolean = false, activateOnDrag: Boolean = false, controlSurface: Boolean = false, quietControl: Boolean = false, selectedControl: Boolean = false, paintControl: Boolean = true, horizontalDrag: Boolean = true, dragResistance: Float = 0.22f, onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {}): Modifier {
     val state = LocalGlassState.current
     if (!LocalGlassEnabled.current || state == null) return this
     val plate = tintColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
@@ -60,12 +60,13 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     val neutralControl = MaterialTheme.colorScheme.onSurface
     var pressed by remember { mutableStateOf(false) }
     val lightPosition = remember { mutableStateOf(Offset.Unspecified) }
+    var dragStarted by remember { mutableStateOf(false) }
     var dragTarget by remember { mutableStateOf(Offset.Zero) }
     val limit = with(LocalDensity.current) { dragLimit.toPx().coerceAtLeast(1f) }
     val contactCallback by rememberUpdatedState(onContactChange)
     val dragCallback by rememberUpdatedState(onDrag)
     val dragThreshold = with(LocalDensity.current) { 6.dp.toPx() }
-    val moving = pressed && !dragSuppressed
+    val moving = pressed && !dragSuppressed && (!activateOnDrag || dragStarted)
     val displacement = animateOffsetAsState(if (dragSuppressed) Offset.Zero else dragTarget,
         spring(dampingRatio = if (moving) 1f else 0.68f,
             stiffness = if (moving) 1400f else 360f), label = "glass-drag-return")
@@ -97,7 +98,7 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     // Observe in the stationary layout space, BEFORE the moving visual layer.
     // Otherwise translating the surface changes the next event's local position and
     // creates feedback/jitter. Never consume: text selection and child scroll keep working.
-    return pointerInput(state, limit, interactionEnabled, dragResistance, horizontalDrag) {
+    return pointerInput(state, limit, interactionEnabled, dragResistance, horizontalDrag, activateOnDrag) {
         var active: PointerId? = null
         var origin = Offset.Zero
         awaitPointerEventScope {
@@ -106,7 +107,7 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     if (active == null) {
                         val down = event.changes.firstOrNull { it.pressed && !it.previousPressed }
-                        if (down != null) { active = down.id; origin = down.position }
+                        if (down != null) { active = down.id; origin = down.position; dragStarted = false }
                     }
                     val contact = event.changes.firstOrNull { it.id == active && it.pressed }
                     val activeContact = contact != null && interactionEnabled
@@ -114,9 +115,10 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
                     pressed = activeContact
                     if (contact != null && interactionEnabled) {
                         val delta = contact.position - origin
-                        if (delta.getDistance() > dragThreshold) dragCallback()
+                        if (delta.getDistance() > dragThreshold) { dragStarted = true; dragCallback() }
                         fun rubber(value: Float) = limit * value / (abs(value) + limit / dragResistance.coerceIn(0.05f, 1f))
-                        dragTarget = Offset(if (horizontalDrag) rubber(delta.x) else 0f, rubber(delta.y))
+                        dragTarget = if (!activateOnDrag || dragStarted)
+                            Offset(if (horizontalDrag) rubber(delta.x) else 0f, rubber(delta.y)) else Offset.Zero
                         // No per-move cancellable animation. Every delivered move is visible
                         // on the very next frame, including long uninterrupted swipes.
                         lightPosition.value = contact.position
@@ -140,13 +142,13 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
         scaleY = contactScale
     }.clip(shape).then(material)
         .drawWithContent {
-            val amount = response.value.coerceIn(0f, 1f)
+            val amount = response.value.coerceIn(0f, 1f) * if (controlSurface) 0.55f else 1f
             val point = if (lightPosition.value != Offset.Unspecified)
                 (lightPosition.value - displacement.value).let {
                     Offset(it.x.coerceIn(0f, size.width), it.y.coerceIn(0f, size.height))
                 }
                 else Offset(size.width * 0.25f, 0f)
-            val radius = size.maxDimension.coerceAtLeast(1f) * 0.85f
+            val radius = (if (controlSurface) size.minDimension * 0.75f else size.maxDimension * 0.85f).coerceAtLeast(1f)
             // Haze has already drawn the backdrop. Paint contact light underneath children,
             // using the rim's centre/radius/envelope so no separate inner plate edge appears.
             // Zero at rest: do not compromise the user's fully clear transparency endpoint.

@@ -10,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import com.afyzfur.afyzhub.ui.components.IconThinking
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
@@ -199,7 +200,7 @@ fun ChatInputBar(
                 .glassSource(2f)
                 .condensedGlass(containerShape, if (transparent || deepSeeThrough) seeThrough else 0.35f,
                     enhanced = deepSeeThrough, sourceLimit = if (deepSeeThrough) 2f else 1f,
-                    dragSuppressed = controlContact)
+                    dragSuppressed = controlContact, activateOnDrag = true)
                 .background(if (glass) Color.Transparent else surfaceColor, containerShape)
         ) {
         // 导航栏内边距加在容器内部，使容器背景延伸到屏幕底边，
@@ -273,12 +274,14 @@ fun ChatInputBar(
                             !isLoading && !previewOnly,
                             onContactChange = { controlContact = it; if (it) modelDragged = false },
                             onDrag = { modelDragged = true })
-                        .then(if (glass) Modifier.size(36.dp) else Modifier.clip(AppShapeTokens.CircleButton))
-                        .clickable(enabled = !isLoading && !previewOnly, onClick = { if (!modelDragged) onPickModel() })
+                        .then(if (glass) Modifier.size(32.dp) else Modifier.clip(AppShapeTokens.CircleButton))
+                        .clip(AppShapeTokens.CircleButton)
+                        .clickable(interactionSource = remember { MutableInteractionSource() },
+                            indication = if (glass) null else androidx.compose.material3.ripple(), enabled = !isLoading && !previewOnly, onClick = { if (!modelDragged) onPickModel() })
                         .padding(horizontal = 4.dp, vertical = 2.dp)
                 ) {
                     Box(Modifier.testTag("model-button-content"), contentAlignment = Alignment.Center) {
-                        ModelIcon(modelName = modelName, size = 18.dp)
+                        ModelIcon(modelName = modelName, size = if (glass) 16.dp else 18.dp)
                     }
                 }
 
@@ -358,29 +361,32 @@ private fun ThinkingEffortButton(
         contentColor = activeContentColor,
         shape = AppShapeTokens.Pill,
         border = null,
-        onClick = { if (!dragged) onClick() },
-        enabled = enabled,
         modifier = Modifier
             .testTag("thinking-effort-button")
             .inputControlGlass(AppShapeTokens.Pill, activeColor, enabled,
                 { onContactChange(it); if (it) dragged = false }, { dragged = true })
             .alpha(if (enabled) 1f else 0.5f)
+            .clip(AppShapeTokens.Pill)
+            .clickable(interactionSource = remember { MutableInteractionSource() },
+                indication = if (glass) null else androidx.compose.material3.ripple(), enabled = enabled,
+                role = androidx.compose.ui.semantics.Role.Button) { if (!dragged) onClick() }
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.testTag("thinking-button-content").padding(horizontal = 10.dp, vertical = 6.dp)
+            modifier = Modifier                .testTag("thinking-button-content")
+                .padding(horizontal = if (glass) 8.dp else 10.dp, vertical = if (glass) 5.dp else 6.dp)
         ) {
             Icon(
                 imageVector = IconThinking,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(if (glass) 16.dp else 18.dp)
             )
             // 档名始终显示，包括关闭时。此前关闭态只有一个图标，
             // 既看不出当前是什么状态，点击区域也小得容易点偏
             Spacer(Modifier.width(5.dp))
             Crossfade(targetState = if (thinkingEnabled) effort.id.uppercase() else "OFF",
                 animationSpec = tween(150), label = "thinking-label") { label ->
-                Text(text = label, style = MaterialTheme.typography.labelLarge,
+                Text(text = label, style = if (glass) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
             }
         }
@@ -419,23 +425,25 @@ private fun SendButton(
     Surface(
         color = if (glass) Color.Transparent else container,
         shape = AppShapeTokens.CircleButton,
-        modifier = Modifier.size(44.dp).testTag("send-button")
+        modifier = Modifier.size(if (glass) 40.dp else 44.dp).testTag("send-button")
             .inputControlGlass(AppShapeTokens.CircleButton, container, isLoading || canSend,
                 { onContactChange(it); if (it) dragged = false }, { dragged = true })
     ) {
         // 用 IconButton 承接点击，以获得涟漪反馈与无障碍语义。
         // 若改用 Modifier.clickable 需自行处理这两点
-        IconButton(
-            onClick = { if (!dragged) { if (isLoading) onStop() else onSend() } },
-            enabled = isLoading || canSend
-        ) {
+        Box(Modifier.size(if (glass) 40.dp else 44.dp).clip(AppShapeTokens.CircleButton)
+            .clickable(interactionSource = remember { MutableInteractionSource() },
+                indication = if (glass) null else androidx.compose.material3.ripple(),
+                enabled = isLoading || canSend, role = androidx.compose.ui.semantics.Role.Button) {
+                if (!dragged) { if (isLoading) onStop() else onSend() }
+            }, contentAlignment = Alignment.Center) {
             if (isLoading) {
                 // 方块而非图标：material-icons-core 里没有 stop 图标，
                 // 而实心方块是停止的通用表意，也不需要额外依赖
                 Box(
                     modifier = Modifier
                         .testTag("stop-button-content")
-                        .size(14.dp)
+                        .size(if (glass) 12.dp else 14.dp)
                         .background(content, AppShapeTokens.StopSquare)
                 )
             } else {
@@ -443,7 +451,7 @@ private fun SendButton(
                     Icons.AutoMirrored.Filled.Send,
                     contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_1214d633a448),
                     tint = content,
-                    modifier = Modifier.testTag("send-button-content").size(20.dp)
+                    modifier = Modifier.testTag("send-button-content").size(if (glass) 18.dp else 20.dp)
                 )
             }
         }

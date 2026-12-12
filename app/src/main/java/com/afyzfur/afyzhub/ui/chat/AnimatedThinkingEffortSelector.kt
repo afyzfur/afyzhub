@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -220,6 +221,8 @@ internal fun AnimatedThinkingEffortSelector(
                 drawCircle(outline.copy(alpha = 0.2f * alpha), knobRadius, Offset(centre, y), style = Stroke(0.5.dp.toPx()))
             }
         }
+        // Reserve travel for BOTH track (+8dp) and label (-8dp), plus spring overshoot.
+        if (glass) Spacer(Modifier.height(20.dp))
             Layout(modifier = Modifier.fillMaxWidth(), content = {
                 ThinkingEffort.entries.forEach { effort ->
 

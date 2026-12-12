@@ -986,4 +986,102 @@ class CondensedGlassTest {
         assertEquals("Toolbar tone is independent of raw wallpaper", tonal[x,y], afterTonal[x,y])
     }
 
+    @Test fun inputTapDoesNotFlashAndCompactControlsKeepOwnFeedbackLight() = checkTapFit(false)
+    @Test fun inputTapDoesNotFlashAndCompactControlsKeepOwnFeedbackDark() = checkTapFit(true)
+
+    private fun checkTapFit(dark: Boolean) {
+        var clicks = 0
+        compose.setContent {
+            MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+                val state = remember { HazeState() }
+                CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                    Box(Modifier.width(320.dp).height(220.dp)) {
+                        Box(Modifier.fillMaxSize().glassSource(0f).background(Color(0xFF405570)))
+                        com.afyzfur.afyzhub.ui.chat.ChatInputBar("Hello", {}, {}, {}, "Provider", false,
+                            modelName = "deepseek-chat", onPickModel = { clicks++ }, floating = true,
+                            applyWindowInsets = false, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+                    }
+                }
+            }
+        }
+        val parent = compose.onNodeWithTag("chat-input-surface", useUnmergedTree = true)
+        fun scale() = parent.fetchSemanticsNode().config[GlassContactScale]
+        fun offset() = parent.fetchSemanticsNode().config[GlassDragOffset]
+        val idle = parent.captureToImage().toPixelMap()
+        compose.mainClock.autoAdvance = false
+        repeat(2) {
+            parent.performTouchInput { down(androidx.compose.ui.geometry.Offset(width * 0.8f, height * 0.5f)) }
+            repeat(5) {
+                compose.mainClock.advanceTimeBy(16)
+                assertEquals("Tap must never compress the entire input bar", 1f, scale(), 0.0001f)
+                assertEquals(0f, offset().getDistance(), 0.001f)
+            }
+            val held = parent.captureToImage().toPixelMap()
+            // A clear background patch away from text/caret must not flash brighter on down.
+            for (x in (idle.width*0.6f).toInt() until (idle.width*0.9f).toInt() step 5) {
+                val y = (idle.height*0.45f).toInt()
+                assertEquals("No tap-induced material brightness flash", idle[x,y], held[x,y])
+            }
+            parent.performTouchInput { up() }
+            compose.mainClock.advanceTimeBy(200)
+            assertEquals(1f, scale(), 0.0001f)
+        }
+        val button = compose.onNodeWithTag("model-picker-button", useUnmergedTree = true)
+        val send = compose.onNodeWithTag("send-button", useUnmergedTree = true)
+        assertEquals("Model button and send button are compact but distinct", 0.8f,
+            button.fetchSemanticsNode().boundsInRoot.width / send.fetchSemanticsNode().boundsInRoot.width, 0.02f)
+        button.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(96)
+        assertTrue("Local button still responds", button.fetchSemanticsNode().config[GlassContactScale] < 1f)
+        assertEquals("Button press never flashes the parent", 1f, scale(), 0.0001f)
+        button.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1200)
+        compose.mainClock.autoAdvance = true
+        compose.runOnIdle { assertEquals(1, clicks) }
+        // Crossing threshold still starts real input drag, rather than disabling feedback entirely.
+        parent.performTouchInput { down(androidx.compose.ui.geometry.Offset(width*0.75f,height*0.5f)); moveTo(androidx.compose.ui.geometry.Offset(width*0.75f,height*0.5f-40f)) }
+        compose.mainClock.advanceTimeBy(200)
+        assertTrue("Intentional drag retains elastic displacement", offset().y < -1f)
+        parent.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1500)
+        assertEquals(0f, offset().getDistance(), 0.1f)
+    }
+
+    @Test fun thinkingTrackCannotOverlapLabelsDuringDownDragLight() = checkTrackGap(false, 1f)
+    @Test fun thinkingTrackCannotOverlapLabelsDuringDownDragDarkLargeFont() = checkTrackGap(true, 1.5f)
+
+    private fun checkTrackGap(dark: Boolean, fontScale: Float) {
+        compose.setContent {
+            MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val state = remember { HazeState() }
+                CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true,
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, fontScale)) {
+                    Box(Modifier.width(320.dp).height(240.dp).background(Color(0xFF607080))) {
+                        com.afyzfur.afyzhub.ui.chat.AnimatedThinkingEffortSelector(ThinkingEffort.HIGH, true) {}
+                    }
+                }
+            }
+        }
+        val track = compose.onNodeWithTag("effort-glass-track", useUnmergedTree = true)
+        val touch = compose.onNodeWithTag("effort-track", useUnmergedTree = true)
+        val labels = ThinkingEffort.entries.map { compose.onNodeWithTag("effort-${it.id}", useUnmergedTree = true) }
+        fun separated() {
+            val bottom = track.fetchSemanticsNode().boundsInRoot.bottom
+            labels.forEach { assertTrue("Track touch/visual bounds must stay above ALL labels, including during return",
+                bottom < it.fetchSemanticsNode().boundsInRoot.top - 1f) }
+        }
+        separated()
+        compose.mainClock.autoAdvance = false
+        touch.performTouchInput { down(center) }
+        repeat(20) { n ->
+            touch.performTouchInput { moveTo(center + androidx.compose.ui.geometry.Offset(0f,(n+1)*6f),16) }
+            compose.mainClock.advanceTimeBy(16)
+            separated()
+        }
+        touch.performTouchInput { up() }
+        repeat(30) { compose.mainClock.advanceTimeBy(16); separated() }
+        compose.mainClock.autoAdvance = true
+    }
+
 }
