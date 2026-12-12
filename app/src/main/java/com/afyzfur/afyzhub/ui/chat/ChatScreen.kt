@@ -372,6 +372,7 @@ fun ChatScreen(
             thinkingEnabled = settings.thinkingEnabled,
             thinkingEffort = settings.thinkingEffort,
             onOpenThinkingSettings = {
+                focusManager.clearFocus()
                 pendingInputPanel = "thinking"
             },
             appearance = uiPreferences.chatAppearance,
@@ -411,6 +412,7 @@ listState = listState,
             },
             onStop = { viewModel.stopGenerating() },
             onPickModel = {
+                focusManager.clearFocus()
                 pendingInputPanel = "model"
             },
             onOpenBrowser = onOpenBrowser,

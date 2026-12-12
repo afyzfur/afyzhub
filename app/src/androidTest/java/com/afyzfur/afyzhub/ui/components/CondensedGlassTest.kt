@@ -1237,6 +1237,8 @@ class CondensedGlassTest {
         android.util.Log.i("BackdropRegression", "before-content")
         compose.setContent {
             MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+                val focus = androidx.compose.ui.platform.LocalFocusManager.current
+                val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
                 CompositionLocalProvider(LocalGlassState provides haze, LocalGlassEnabled provides true) {
                     Box(Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxSize().glassSource(0f).background(Color(0xFF304860)))
@@ -1246,7 +1248,7 @@ class CondensedGlassTest {
                             applyWindowInsets = false, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
                     }
                     com.afyzfur.afyzhub.ui.chat.InputPanelLaunchEffect(pending, simulatedIme,
-                        { hides++ }, { opened = it; pending = null })
+                        { focus.clearFocus(); keyboard?.hide(); hides++ }, { opened = it; pending = null })
                     if (opened == "thinking") com.afyzfur.afyzhub.ui.chat.ThinkingEffortSheet(
                         true, ThinkingEffort.HIGH, false, {}, {}, {}, { opened = null })
                     if (opened == "model") com.afyzfur.afyzhub.ui.chat.FloatingPanel(
@@ -1271,14 +1273,18 @@ class CondensedGlassTest {
         assertSame("Acquiring focus cannot detach or recreate the background source", source, haze.areas.first { it.zIndex == 0f })
         assertSame("Keyboard/focus recomposition retains the recorded layer", layer, source.contentLayer)
         android.util.Log.i("BackdropRegression", "before-panels")
+        compose.mainClock.autoAdvance = false
         repeat(2) { index ->
             compose.runOnIdle { simulatedIme = true }
+            android.util.Log.i("BackdropRegression", "before-button-$index")
             val tag = if (index == 0) "thinking-effort-button" else "model-picker-button"
             compose.onNodeWithTag(tag, useUnmergedTree = true).performTouchInput { click() }
             compose.runOnIdle { assertNull("Do not open while keyboard is still visible", opened); assertTrue(hides > index) }
             compose.runOnIdle { simulatedIme = false }
+            android.util.Log.i("BackdropRegression", "before-launch-$index")
             compose.mainClock.advanceTimeBy(500)
             compose.onNodeWithTag(if (index == 0) "thinking-sheet" else "model-picker-popup").assertIsDisplayed()
+            android.util.Log.i("BackdropRegression", "after-launch-$index")
             assertSame("Real HazeDialog launch retains source layer", layer, source.contentLayer)
             compose.runOnIdle { opened = null }
             compose.mainClock.advanceTimeBy(200)
@@ -1288,6 +1294,7 @@ class CondensedGlassTest {
             assertTrue("Input material never clears to a transparent/black frame after window handoff", patch.alpha > 0.99f)
             assertSame(layer, source.contentLayer)
         }
+        compose.mainClock.autoAdvance = true
     }
 
 }
