@@ -72,6 +72,7 @@ class ChatBubbleTopBarTest {
         }
         menu.performTouchInput { up() }
         compose.waitForIdle()
+        compose.runOnIdle { assertEquals("Plain physical tap opens drawer", 2, drawer) }
         // Actual backdrop changes must reach the plate, not a mock gradient.
         val red = pill.captureToImage().toPixelMap()
         compose.runOnIdle { color = Color.Blue }
@@ -89,7 +90,7 @@ class ChatBubbleTopBarTest {
         menu.performTouchInput { up() }
         compose.mainClock.advanceTimeBy(1600)
         menu.assert(SemanticsMatcher("returns to rest") { it.config[GlassDragOffset].getDistance() < 0.5f })
-        compose.runOnIdle { transparent = false; glass = false }
+        compose.runOnIdle { assertEquals("Drag does not open drawer", 2, drawer); transparent = false; glass = false }
         menu.assert(SemanticsMatcher("material disabled") { !it.config.contains(GlassBlurSupported) })
         menu.performClick()
         compose.runOnIdle { assertEquals(3, drawer); title = null }

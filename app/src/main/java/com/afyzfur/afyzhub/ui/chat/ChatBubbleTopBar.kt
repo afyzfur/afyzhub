@@ -71,7 +71,7 @@ internal fun ChatBubbleTopBar(
                 .clip(AppShapeTokens.CircleButton)
                 .clickable(interactionSource = remember { MutableInteractionSource() },
                     indication = if (glass) null else ripple(), enabled = !previewOnly,
-                    role = Role.Button) { if (!drawerDragged) onOpenDrawer() },
+                    role = Role.Button) { if (!glass || !drawerDragged) onOpenDrawer() },
             contentAlignment = Alignment.Center
         ) {
             Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.ui_0bb4ba2d2e46),
@@ -89,7 +89,7 @@ internal fun ChatBubbleTopBar(
                 .clip(AppShapeTokens.Pill)
                 .clickable(interactionSource = remember { MutableInteractionSource() },
                     indication = if (glass) null else ripple(), enabled = !previewOnly && !title.isNullOrBlank(),
-                    role = Role.Button) { if (!titleDragged) onReadTitle() }
+                    role = Role.Button) { if (!glass || !titleDragged) onReadTitle() }
                 .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.Center
         ) {
