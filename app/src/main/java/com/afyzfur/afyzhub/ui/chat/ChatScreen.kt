@@ -629,9 +629,9 @@ private fun ModelPickerSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 3.dp)
-                                .glassControl(AppShapeTokens.SettingsGroup,
+                                .glassControl(androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                                     if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    onContactChange = { if (it) optionDragged = false }, onDrag = { optionDragged = true })
+                                    onContactChange = { if (it) optionDragged = false }, onDrag = { optionDragged = true }, quiet = true, selected = isSelected)
                                 .clip(AppShapeTokens.SettingsGroup)
                                 .clickable {
                                     if (!optionDragged) viewModel.selectModelAndProfile(profile.id, model, onDismiss)

@@ -51,12 +51,13 @@ fun Modifier.glassSource(z: Float): Modifier {
 fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     enhanced: Boolean = false, sourceLimit: Float? = null, adjustable: Boolean = false,
     tintColor: Color? = null, dragLimit: Dp = 20.dp, interactionEnabled: Boolean = true,
-    dragSuppressed: Boolean = false, controlSurface: Boolean = false, horizontalDrag: Boolean = true, dragResistance: Float = 0.22f, onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {}): Modifier {
+    dragSuppressed: Boolean = false, controlSurface: Boolean = false, quietControl: Boolean = false, selectedControl: Boolean = false, paintControl: Boolean = true, horizontalDrag: Boolean = true, dragResistance: Float = 0.22f, onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {}): Modifier {
     val state = LocalGlassState.current
     if (!LocalGlassEnabled.current || state == null) return this
     val plate = tintColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.45f
     val accent = MaterialTheme.colorScheme.primary
+    val neutralControl = MaterialTheme.colorScheme.onSurface
     var pressed by remember { mutableStateOf(false) }
     val lightPosition = remember { mutableStateOf(Offset.Unspecified) }
     var dragTarget by remember { mutableStateOf(Offset.Zero) }
@@ -89,7 +90,7 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
     ) }
     // Fully clear means no offscreen Haze pass either: on supported GPUs its
     // zero-radius edge can still leave a bright sampling seam at the plate boundary.
-    val material = if (adjustableMaterial && strength == 1f) Modifier else Modifier.hazeEffect(state, style = style) {
+    val material = if (controlSurface || (adjustableMaterial && strength == 1f)) Modifier else Modifier.hazeEffect(state, style = style) {
         blurEnabled = supported
         canDrawArea = sourceLimit?.let { limit -> { area -> area.zIndex < limit } }
     }
@@ -149,6 +150,17 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
             // Haze has already drawn the backdrop. Paint contact light underneath children,
             // using the rim's centre/radius/envelope so no separate inner plate edge appears.
             // Zero at rest: do not compromise the user's fully clear transparency endpoint.
+            if (controlSurface && paintControl) {
+                // Children are a tonal skin ON the parent glass, never a second wallpaper
+                // blur. Re-sampling raw wallpaper per button created the dirty bubble look.
+                val opacity = if (quietControl) {
+                    if (selectedControl) (if (dark) 0.16f else 0.11f) else 0f
+                } else 1f
+                val tone = if (quietControl) neutralControl else plate
+                drawOutline(shape.createOutline(size, layoutDirection, this), tone.copy(alpha = opacity))
+                if (!quietControl) drawOutline(shape.createOutline(size, layoutDirection, this),
+                    Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) 0.055f else 0.12f), Color.Transparent)))
+            }
             if (amount > 0f) {
                 drawOutline(shape.createOutline(size, layoutDirection, this), Brush.radialGradient(
                     0f to Color.White.copy(alpha = amount * if (dark) 0.10f else 0.18f),
@@ -157,13 +169,6 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
                     1f to Color.Transparent,
                     center = point, radius = radius
                 ))
-            }
-            if (controlSurface) {
-                // Visible lenticular depth without a second hard outline or a looping effect.
-                drawOutline(shape.createOutline(size, layoutDirection, this), Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = if (dark) 0.16f else 0.38f),
-                        Color.White.copy(alpha = 0.025f), accent.copy(alpha = if (dark) 0.16f else 0.10f)),
-                    start = Offset.Zero, end = Offset(size.width * 0.35f, size.height)))
             }
             drawContent()
             val outline = shape.createOutline(size, layoutDirection, this)
@@ -174,7 +179,7 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
                 if (inputMaterial) Color.White.copy(alpha = if (dark) 0.10f else 0.12f)
                 else Color.Black.copy(alpha = if (dark) 0.10f else 0.045f)
             ), start = Offset.Zero, end = Offset(size.width, size.height))
-            drawOutline(outline, rim, style = Stroke(0.65.dp.toPx()))
+            if (!controlSurface) drawOutline(outline, rim, style = Stroke(0.65.dp.toPx()))
             if (amount > 0f) {
                 // Feather the moving highlight into the centre; never leave a second ring at rest.
                 val contactRim = Brush.radialGradient(
@@ -190,10 +195,11 @@ fun Modifier.condensedGlass(shape: Shape, transparency: Float = 0.35f,
 /** One visible small-control material shared by toolbar, popup options and switches. */
 @Composable
 internal fun Modifier.glassControl(shape: Shape, tint: Color, enabled: Boolean = true,
-    onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {}, dragLimit: Dp = 10.dp, horizontalDrag: Boolean = true): Modifier {
+    onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {}, dragLimit: Dp = 10.dp, horizontalDrag: Boolean = true,
+    quiet: Boolean = false, selected: Boolean = false, paintSurface: Boolean = true): Modifier {
     val parentContact = LocalGlassChildContact.current
     return condensedGlass(shape, transparency = 0.52f, sourceLimit = 1f, adjustable = true,
         tintColor = tint, dragLimit = dragLimit, interactionEnabled = enabled,
-        controlSurface = true, horizontalDrag = horizontalDrag, dragResistance = 0.52f,
+        controlSurface = true, quietControl = quiet, selectedControl = selected, paintControl = paintSurface, horizontalDrag = horizontalDrag, dragResistance = 0.52f,
         onContactChange = { parentContact(it); onContactChange(it) }, onDrag = onDrag)
 }

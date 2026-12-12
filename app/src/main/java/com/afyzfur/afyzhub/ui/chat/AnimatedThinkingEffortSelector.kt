@@ -121,6 +121,8 @@ internal fun AnimatedThinkingEffortSelector(
     val thumb = lerp(primary, Color.White, 0.9f)
     val dot = MaterialTheme.colorScheme.onSurfaceVariant
     val onFill = MaterialTheme.colorScheme.onPrimary
+    val neutral = MaterialTheme.colorScheme.onSurface
+    val lightThumb = lerp(MaterialTheme.colorScheme.surfaceContainerLowest, Color.White, 0.9f)
     val alpha = if (enabled) 1f else 0.38f
     LaunchedEffect(current) { state.acceptExternal(current) }
     LaunchedEffect(enabled) { if (!enabled) state.cancel() }
@@ -130,7 +132,7 @@ internal fun AnimatedThinkingEffortSelector(
     }
 
     Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().testTag("effort-glass-track").then(if (glass) Modifier.glassControl(AppShapeTokens.Pill, inactive, enabled, dragLimit = 8.dp, horizontalDrag = false) else Modifier)) {
+        Box(Modifier.fillMaxWidth().testTag("effort-glass-track").then(if (glass) Modifier.glassControl(AppShapeTokens.Pill, inactive, enabled, dragLimit = 8.dp, horizontalDrag = false, paintSurface = false) else Modifier)) {
             Canvas(
                 Modifier.fillMaxWidth().height(60.dp).testTag("effort-track")
                     .semantics {
@@ -187,36 +189,35 @@ internal fun AnimatedThinkingEffortSelector(
                     val logical = start + length * value / 4f
                     return if (rtl) size.width - logical else logical
                 }
-                val outerHeight = 44.dp.toPx()
+                val outerHeight = (if (glass) 32.dp else 44.dp).toPx()
                 val top = (size.height - outerHeight) / 2f
                 val inset = 5.dp.toPx()
                 val innerHeight = outerHeight - 2f * inset
                 val radius = minOf(innerHeight / 2f, start - inset)
                 val centre = x(displayed.floatValue)
+                if (glass) drawRoundRect(neutral.copy(alpha = 0.065f * alpha), Offset(0f, top),
+                    Size(size.width, outerHeight), CornerRadius(outerHeight / 2f))
                 if (!glass) drawRoundRect(inactive.copy(alpha = alpha), Offset(0f, top), Size(size.width, outerHeight), CornerRadius(outerHeight / 2f))
                 if (!glass) drawRoundRect(outline.copy(alpha = 0.5f * alpha), Offset(0.5.dp.toPx(), top + 0.5.dp.toPx()),
                     Size(size.width - 1.dp.toPx(), outerHeight - 1.dp.toPx()), CornerRadius(outerHeight / 2f), style = Stroke(1.dp.toPx()))
                 val fillLeft = if (rtl) centre - radius else inset
                 val fillRight = if (rtl) size.width - inset else centre + radius
-                val fillBrush = Brush.verticalGradient(listOf(
-                    lerp(primary, Color.White, if (glass) 0.28f else 0f).copy(alpha = alpha),
-                    primary.copy(alpha = alpha),
-                    lerp(primary, Color.Black, if (glass) 0.12f else 0f).copy(alpha = alpha)),
-                    startY = top + inset, endY = top + outerHeight - inset)
-                drawRoundRect(fillBrush, Offset(fillLeft, top + inset),
-                    Size((fillRight - fillLeft).coerceAtLeast(innerHeight), innerHeight), CornerRadius(radius))
+                if (glass) {
+                    drawRoundRect(neutral.copy(alpha = 0.16f * alpha), Offset(fillLeft, top + inset),
+                        Size((fillRight - fillLeft).coerceAtLeast(innerHeight), innerHeight), CornerRadius(radius))
+                } else {
+                    drawRoundRect(primary.copy(alpha = alpha), Offset(fillLeft, top + inset),
+                        Size((fillRight - fillLeft).coerceAtLeast(innerHeight), innerHeight), CornerRadius(radius))
+                }
                 repeat(5) { index ->
                     val covered = index <= displayed.floatValue
-                    val tickColor = if (covered) onFill else dot
+                    val tickColor = if (glass) neutral else if (covered) onFill else dot
                     drawCircle(tickColor.copy(alpha = (if (covered) 0.5f else 0.38f) * alpha), 3.dp.toPx(), Offset(x(index.toFloat()), y))
                 }
-                drawCircle(Color.Black.copy(alpha = 0.08f * alpha), 13.dp.toPx(), Offset(centre, y + 1.dp.toPx()))
-                if (glass) drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = alpha),
-                    thumb.copy(alpha = alpha), lerp(thumb, primary, 0.22f).copy(alpha = alpha)),
-                    center = Offset(centre - 3.dp.toPx(), y - 4.dp.toPx()), radius = 28.dp.toPx()),
-                    12.5.dp.toPx(), Offset(centre, y))
-                else drawCircle(thumb.copy(alpha = alpha), 12.5.dp.toPx(), Offset(centre, y))
-                drawCircle(outline.copy(alpha = 0.4f * alpha), 12.5.dp.toPx(), Offset(centre, y), style = Stroke(0.5.dp.toPx()))
+                val knobRadius = (if (glass) 11.dp else 12.5.dp).toPx()
+                drawCircle(Color.Black.copy(alpha = 0.08f * alpha), knobRadius, Offset(centre, y + 1.dp.toPx()))
+                drawCircle((if (glass) lightThumb else thumb).copy(alpha = alpha), knobRadius, Offset(centre, y))
+                drawCircle(outline.copy(alpha = 0.2f * alpha), knobRadius, Offset(centre, y), style = Stroke(0.5.dp.toPx()))
             }
         }
             Layout(modifier = Modifier.fillMaxWidth(), content = {
@@ -228,7 +229,7 @@ internal fun AnimatedThinkingEffortSelector(
                             Modifier.height(40.dp).testTag("effort-${effort.id}")
                                 .then(if (glass) Modifier.glassControl(AppShapeTokens.Pill,
                                     if (state.selected == effort) MaterialTheme.colorScheme.primaryContainer else inactive,
-                                    enabled, { if (it) dragged = false }, { dragged = true }, dragLimit = 8.dp) else Modifier)
+                                    enabled, { if (it) dragged = false }, { dragged = true }, dragLimit = 8.dp, quiet = true, selected = state.selected == effort) else Modifier)
                                 .clip(AppShapeTokens.Pill)
                                                                 .clickable(
                                     interactionSource = interaction,
@@ -247,7 +248,7 @@ internal fun AnimatedThinkingEffortSelector(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (state.selected == effort) FontWeight.Bold else FontWeight.Medium,
                                 color = if (state.selected == effort && enabled) MaterialTheme.colorScheme.onSurface
-                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 0.65f else 0.38f)
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 0.78f else 0.38f)
                             )
 
                         }

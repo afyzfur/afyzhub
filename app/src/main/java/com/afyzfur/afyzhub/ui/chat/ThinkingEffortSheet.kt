@@ -80,7 +80,7 @@ fun ThinkingEffortSheet(
                 ThinkingGlassSwitch(thinkingEnabled, onThinkingEnabledChange, "thinking-mode-switch")
             }
             Spacer(Modifier.height(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f))
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.thinking_effort), style = MaterialTheme.typography.titleSmall,
@@ -92,7 +92,7 @@ fun ThinkingEffortSheet(
                 IconButton(onClick = { if (!infoDragged) showEffortInfo = true },
                     modifier = Modifier.padding(start = 8.dp).size(36.dp)
                         .glassControl(AppShapeTokens.CircleButton, MaterialTheme.colorScheme.surfaceContainerHigh,
-                            onContactChange = { if (it) infoDragged = false }, onDrag = { infoDragged = true })
+                            onContactChange = { if (it) infoDragged = false }, onDrag = { infoDragged = true }, quiet = true)
                         .testTag("thinking-info-button")) {
                     Icon(Icons.Default.Info, contentDescription = stringResource(R.string.thinking_effort_info),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
@@ -100,7 +100,7 @@ fun ThinkingEffortSheet(
             }
             AnimatedThinkingEffortSelector(current, thinkingEnabled, onEffortChange)
             Spacer(Modifier.height(12.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f))
             Row(verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
@@ -112,8 +112,10 @@ fun ThinkingEffortSheet(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("thinking-guidance-summary"),
                 maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("思考开关按当前 API 配置保存。只有模型或中转实际返回可见思考时才显示思考块；部分模型仅内部推理，不公开过程。",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("按当前 API 保存 · 仅展示实际返回的思考内容",
+                modifier = Modifier.testTag("thinking-save-note"),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f))
             Spacer(Modifier.height(8.dp))
         }
     }
@@ -121,7 +123,7 @@ fun ThinkingEffortSheet(
         AlertDialog(
             onDismissRequest = { showEffortInfo = false },
             title = { Text(stringResource(R.string.thinking_effort)) },
-            text = { Text(stringResource(R.string.thinking_effort_info)) },
+            text = { Text(stringResource(R.string.thinking_effort_info) + "\n\n思考开关按当前 API 配置保存。只有模型或中转实际返回可见思考时才显示思考块；部分模型仅内部推理，不公开过程。") },
             confirmButton = { TextButton(onClick = { showEffortInfo = false }) { Text(stringResource(android.R.string.ok)) } }
         )
     }
@@ -137,17 +139,21 @@ private fun ThinkingGlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> 
     }
     var dragged by remember { mutableStateOf(false) }
     val thumbX by animateDpAsState(if (checked) 22.dp else 2.dp,
-        spring(dampingRatio = 0.72f, stiffness = 520f), label = "thinking-switch-thumb")
-    Box(Modifier.size(54.dp, 34.dp)
-        .glassControl(AppShapeTokens.Pill, if (checked) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surfaceContainerHighest,
-            onContactChange = { if (it) dragged = false }, onDrag = { dragged = true })
-        .testTag(tag)
+        spring(dampingRatio = 0.78f, stiffness = 520f), label = "thinking-switch-thumb")
+    // 48dp touch target surrounds a restrained 46x26dp visual track.
+    Box(Modifier.size(48.dp).testTag(tag)
         .toggleable(checked, interactionSource = remember { MutableInteractionSource() },
-            indication = null, role = Role.Switch, onValueChange = { if (!dragged) onCheckedChange(it) })) {
-        Box(Modifier.offset(x = thumbX, y = 2.dp).size(30.dp)
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.White,
-                MaterialTheme.colorScheme.primaryContainer)), AppShapeTokens.CircleButton)
-            .testTag("$tag-thumb"))
+            indication = null, role = Role.Switch, onValueChange = { if (!dragged) onCheckedChange(it) }),
+        contentAlignment = Alignment.Center) {
+        Box(Modifier.size(46.dp, 26.dp)
+            .glassControl(AppShapeTokens.Pill, MaterialTheme.colorScheme.surfaceContainerHigh,
+                onContactChange = { if (it) dragged = false }, onDrag = { dragged = true },
+                quiet = true, paintSurface = false)
+            .testTag("$tag-track")
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (checked) 0.25f else 0.09f), AppShapeTokens.Pill)) {
+            Box(Modifier.offset(x = thumbX, y = 2.dp).size(22.dp)
+                .background(androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceContainerLowest, Color.White, 0.9f), AppShapeTokens.CircleButton)
+                .testTag("$tag-thumb"))
+        }
     }
 }

@@ -894,7 +894,7 @@ class CondensedGlassTest {
                 }
             }
         }
-        val tags = listOf("thinking-mode-switch", "thinking-guidance-switch", "thinking-info-button",
+        val tags = listOf("thinking-mode-switch-track", "thinking-guidance-switch-track", "thinking-info-button",
             "effort-glass-track", "effort-low", "effort-medium", "effort-high", "effort-xhigh", "effort-max")
         tags.forEach { tag ->
             compose.onNodeWithTag(tag, useUnmergedTree = true).assertIsDisplayed()
@@ -929,6 +929,12 @@ class CondensedGlassTest {
         compose.onNodeWithTag("effort-max").assertIsNotEnabled()
         compose.onNodeWithTag("thinking-mode-switch").performClick().assertIsOn()
         compose.onNodeWithTag("thinking-guidance-switch").performClick().assertIsOn()
+        val touch = compose.onNodeWithTag("thinking-mode-switch").fetchSemanticsNode().boundsInRoot
+        val visual = compose.onNodeWithTag("thinking-mode-switch-track", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val knob = compose.onNodeWithTag("thinking-mode-switch-thumb", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("Visual switch is lighter than its accessible touch target", visual.height < touch.height * 0.65f)
+        assertTrue("Thumb is fully inside track", knob.left >= visual.left-1 && knob.right <= visual.right+1 && knob.top >= visual.top-1 && knob.bottom <= visual.bottom+1)
+        compose.onNodeWithTag("thinking-save-note").assertTextEquals("按当前 API 保存 · 仅展示实际返回的思考内容")
         val glassPixels = compose.onNodeWithTag("thinking-mode-switch").captureToImage().toPixelMap()
         compose.runOnIdle { enabled = false }
         compose.waitForIdle()
@@ -938,6 +944,46 @@ class CondensedGlassTest {
             for (x in 2 until minOf(glassPixels.width, plainPixels.width)-2 step 2)
                 if (glassPixels[x,y] != plainPixels[x,y]) difference++
         assertTrue("Glass ON/OFF must visibly change actual switch pixels", difference > 30)
+    }
+
+    @Test fun quietControlsDoNotResampleWallpaperOrPaintInactiveBubblesLight() = checkQuietControlSkin(false)
+    @Test fun quietControlsDoNotResampleWallpaperOrPaintInactiveBubblesDark() = checkQuietControlSkin(true)
+
+    private fun checkQuietControlSkin(dark: Boolean) {
+        var wallpaper by mutableStateOf(Color.Red)
+        val parentTone = Color(0xFF607080)
+        compose.setContent {
+            MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()) {
+                val state = remember { HazeState() }
+                CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                    Box(Modifier.width(240.dp).height(180.dp)) {
+                        Box(Modifier.fillMaxSize().glassSource(0f).background(wallpaper))
+                        Column(Modifier.fillMaxSize().background(parentTone)) {
+                            Box(Modifier.width(200.dp).height(44.dp).glassControl(androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                                MaterialTheme.colorScheme.primaryContainer, quiet = true).testTag("quiet-inactive"))
+                            Box(Modifier.width(200.dp).height(44.dp).glassControl(androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                                MaterialTheme.colorScheme.primaryContainer, quiet = true, selected = true).testTag("quiet-selected"))
+                            Box(Modifier.width(200.dp).height(44.dp).glassControl(androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                                MaterialTheme.colorScheme.primaryContainer).testTag("tonal-control"))
+                        }
+                    }
+                }
+            }
+        }
+        fun image(tag: String) = compose.onNodeWithTag(tag).captureToImage().toPixelMap()
+        val inactive = image("quiet-inactive")
+        val selected = image("quiet-selected")
+        val tonal = image("tonal-control")
+        val x = inactive.width / 2; val y = inactive.height / 2
+        assertEquals("Inactive options must merge into the SINGLE parent plate", parentTone, inactive[x,y])
+        assertTrue("Selected row remains distinguishable", selected[x,y] != inactive[x,y])
+        // Same shade throughout the inactive row: no bevel, capsule halo or extra sample.
+        assertEquals(inactive[x,y], inactive[x,y/2])
+        compose.runOnIdle { wallpaper = Color.Blue }
+        val afterInactive = image("quiet-inactive"); val afterSelected = image("quiet-selected"); val afterTonal = image("tonal-control")
+        assertEquals("Raw wallpaper must not leak through inactive row", inactive[x,y], afterInactive[x,y])
+        assertEquals("Selected row must not resample raw wallpaper", selected[x,y], afterSelected[x,y])
+        assertEquals("Toolbar tone is independent of raw wallpaper", tonal[x,y], afterTonal[x,y])
     }
 
 }
