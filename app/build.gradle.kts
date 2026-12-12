@@ -19,6 +19,7 @@ android {
         versionName = "0.4.0-dev"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["timeout_msec"] = "90000"
         vectorDrawables {
             useSupportLibrary = true
         }

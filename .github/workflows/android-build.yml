@@ -58,7 +58,7 @@ jobs:
           api-level: 29
           arch: x86_64
           disable-animations: true
-          script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.timeout_msec=90000 --stacktrace
+          script: ./gradlew connectedDebugAndroidTest --stacktrace
       - name: Upload migration results
         if: always()
         uses: actions/upload-artifact@v4
@@ -87,8 +87,12 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
+          ram-size: 2048
           disable-animations: false
-          script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.timeout_msec=90000 -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.StartupThemeTest,com.afyzfur.afyzhub.StartupLaunchTest,com.afyzfur.afyzhub.StartupLoadingViewTest,com.afyzfur.afyzhub.ui.components.CondensedGlassTest --stacktrace
+          # Cross-window/IME tests use a second instrumentation process, without dropping coverage.
+          script: |
+            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.StartupThemeTest,com.afyzfur.afyzhub.StartupLaunchTest,com.afyzfur.afyzhub.StartupLoadingViewTest,com.afyzfur.afyzhub.ui.components.CondensedGlassTest --stacktrace
+            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.ui.components.GlassWindowHandoffTest --stacktrace
       - name: Upload startup reports
         if: always()
         uses: actions/upload-artifact@v4
