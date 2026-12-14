@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.FilterChip
 import androidx.compose.ui.Alignment
 import com.afyzfur.afyzhub.ui.components.glassSource
+import com.afyzfur.afyzhub.ui.components.glassControl
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -230,8 +231,14 @@ internal fun FloatingPanelsPreview(appearance: ChatAppearance, modifier: Modifie
                         if (thinking) {
                             com.afyzfur.afyzhub.ui.chat.AnimatedThinkingEffortSelector(effort, true) { effort = it }
                         } else {
-                            Text("✓  GPT-4o", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                            Text("    Claude Sonnet", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                            listOf("✓  GPT-4o", "    Claude Sonnet").forEachIndexed { index, name ->
+                                val selected = index == 0
+                                Text(name, Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                                    .glassControl(androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                                        MaterialTheme.colorScheme.primaryContainer, enabled = false,
+                                        quiet = true, selected = selected)
+                                    .padding(horizontal = 8.dp, vertical = 8.dp))
+                            }
                         }
                     }
                 }

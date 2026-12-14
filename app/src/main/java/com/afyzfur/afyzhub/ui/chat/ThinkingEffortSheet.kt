@@ -3,6 +3,8 @@ package com.afyzfur.afyzhub.ui.chat
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.selection.toggleable
@@ -30,7 +32,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
@@ -89,11 +90,15 @@ fun ThinkingEffortSheet(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 var infoDragged by remember { mutableStateOf(false) }
-                IconButton(onClick = { if (!infoDragged) showEffortInfo = true },
-                    modifier = Modifier.padding(start = 8.dp).size(36.dp)
-                        .glassControl(AppShapeTokens.CircleButton, MaterialTheme.colorScheme.surfaceContainerHigh,
-                            onContactChange = { if (it) infoDragged = false }, onDrag = { infoDragged = true }, quiet = true)
-                        .testTag("thinking-info-button")) {
+                val glass = LocalGlassEnabled.current && LocalGlassState.current != null
+                Box(Modifier.padding(start = 8.dp).size(36.dp)
+                    .glassControl(AppShapeTokens.CircleButton, MaterialTheme.colorScheme.surfaceContainerHigh,
+                        onContactChange = { if (it) infoDragged = false }, onDrag = { infoDragged = true }, quiet = true)
+                    .testTag("thinking-info-button").clip(AppShapeTokens.CircleButton)
+                    .clickable(interactionSource = remember { MutableInteractionSource() },
+                        indication = if (glass) null else androidx.compose.material3.ripple(), role = Role.Button) {
+                        if (!glass || !infoDragged) showEffortInfo = true
+                    }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Info, contentDescription = stringResource(R.string.thinking_effort_info),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }

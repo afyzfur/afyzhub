@@ -592,6 +592,7 @@ private fun ModelPickerSheet(
 ) {
     val store by viewModel.store.collectAsState()
     val activeId = store.active?.id
+    val glass = com.afyzfur.afyzhub.ui.components.LocalGlassEnabled.current
 
     FloatingPanel(onDismiss = onDismiss, bottom = true, wide = true, tag = "model-picker-popup") {
         Row(
@@ -645,8 +646,9 @@ private fun ModelPickerSheet(
                                     if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                     onContactChange = { if (it) optionDragged = false }, onDrag = { optionDragged = true }, quiet = true, selected = isSelected)
                                 .clip(AppShapeTokens.SettingsGroup)
-                                .clickable {
-                                    if (!optionDragged) viewModel.selectModelAndProfile(profile.id, model, onDismiss)
+                                .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                    indication = if (glass) null else ripple()) {
+                                    if (!glass || !optionDragged) viewModel.selectModelAndProfile(profile.id, model, onDismiss)
                                 }
                                 .padding(horizontal = 12.dp, vertical = 12.dp)
                         ) {

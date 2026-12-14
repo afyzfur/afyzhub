@@ -1,12 +1,6 @@
 package com.afyzfur.afyzhub.ui.chat
 
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.ClipOp
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.foundation.background
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.foundation.clickable
@@ -17,7 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import com.afyzfur.afyzhub.ui.components.glassSource
-import com.afyzfur.afyzhub.ui.components.condensedGlass
+import com.afyzfur.afyzhub.ui.components.GlassPlate
 import com.afyzfur.afyzhub.ui.components.LocalGlassEnabled
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -157,31 +151,13 @@ internal fun FloatingPanelPlate(glass: Boolean, transparency: Float, modifier: M
     Box(modifier) {
             val panelShape = RoundedCornerShape(24.dp)
             if (glass) {
-                // The material must own the OUTER panel bounds. Do not attach haze to
-                // Surface's content node: Surface adds its own clipped/shadow graphics layer,
-                // which can expose an inset rectangular render-target boundary on device GPUs.
-                // A transparent glass plate must not show the rectangular/inner part of
-                // Android's elevation shadow. Draw that shadow outside the outline only.
-                Box {
-                    Box(Modifier.matchParentSize().drawWithCache {
-                        val outline = panelShape.createOutline(size, layoutDirection, this)
-                        val path = Path().apply {
-                            when (outline) {
-                                is Outline.Rounded -> addRoundRect(outline.roundRect)
-                                is Outline.Rectangle -> addRect(outline.rect)
-                                is Outline.Generic -> addPath(outline.path)
-                            }
-                        }
-                        onDrawWithContent { clipPath(path, ClipOp.Difference) { this@onDrawWithContent.drawContent() } }
-                    }.shadow(8.dp, panelShape, clip = false))
-                    Box(Modifier.condensedGlass(panelShape, transparency, adjustable = true, dragSuppressed = childContact)) {
+                GlassPlate(panelShape, transparency, dragSuppressed = childContact) {
                     CompositionLocalProvider(
                         androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
                         com.afyzfur.afyzhub.ui.components.LocalGlassChildContact provides { childContact = it },
                         LocalDismissFloatingPanel provides LocalDismissFloatingPanel.current
                     ) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
-                    }
+                        Column(Modifier.fillMaxWidth().clip(panelShape).padding(vertical = contentPadding), content = content)
                     }
                 }
             } else {

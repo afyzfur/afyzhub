@@ -41,7 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import com.afyzfur.afyzhub.ui.components.glassControl
 import com.afyzfur.afyzhub.ui.components.glassSource
-import com.afyzfur.afyzhub.ui.components.condensedGlass
+import com.afyzfur.afyzhub.ui.components.GlassPlate
 import com.afyzfur.afyzhub.ui.components.LocalGlassEnabled
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -184,7 +184,11 @@ fun ChatInputBar(
             else Modifier
         )
     ) {
-        Box(
+        GlassPlate(
+            shape = containerShape,
+            transparency = if (transparent || deepSeeThrough) seeThrough else 0.35f,
+            enhanced = deepSeeThrough, sourceLimit = if (deepSeeThrough) 2f else 1f,
+            dragSuppressed = controlContact, interactionEnabled = !previewOnly,
             modifier = Modifier.fillMaxWidth()
                 .testTag("chat-input-surface")
                 .onGloballyPositioned { coordinates ->
@@ -200,15 +204,13 @@ fun ChatInputBar(
                     clip = !glass
                 }
                 .glassSource(2f)
-                .condensedGlass(containerShape, if (transparent || deepSeeThrough) seeThrough else 0.35f,
-                    enhanced = deepSeeThrough, sourceLimit = if (deepSeeThrough) 2f else 1f,
-                    dragSuppressed = controlContact, activateOnDrag = true)
-                .background(if (glass) Color.Transparent else surfaceColor, containerShape)
+                .then(if (glass) Modifier else Modifier.background(surfaceColor, containerShape))
         ) {
         // 导航栏内边距加在容器内部，使容器背景延伸到屏幕底边，
         // 而内容不被系统手势区域压住
         Column(
             modifier = Modifier
+                .then(if (glass) Modifier.clip(containerShape) else Modifier)
                 .padding(top = 4.dp)
                 // 只测量输入栏本体，不把悬浮式外部留白计入列表让位。
                 .onSizeChanged { size ->
@@ -468,8 +470,7 @@ private fun SendButton(
 }
 
 /** Same material and finger response as the input plate, scaled to a small control.
- * The entire subtree (icon/label included) is transformed, never just the background.
- * Sample only wallpaper, not messages or the z2 input surface: no self-sampling recursion.
+ * The skin deforms, while icons and labels translate rigidly. No extra Haze sources.
  */
 @Composable
 private fun Modifier.inputControlGlass(shape: androidx.compose.ui.graphics.Shape,

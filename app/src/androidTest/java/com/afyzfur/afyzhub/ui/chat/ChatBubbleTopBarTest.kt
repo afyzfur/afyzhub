@@ -100,6 +100,33 @@ class ChatBubbleTopBarTest {
         pill.assertIsNotEnabled()
     }
 
+    @Test fun lensMovesActualSourcePixelsAtTheEdgeButNotInTheCentre() {
+        if (Build.VERSION.SDK_INT < 33) return
+        var stripe by mutableStateOf(Color.Blue)
+        compose.setContent {
+            val lens = if (Build.VERSION.SDK_INT >= 33) Modifier.edgeLens(
+                androidx.compose.foundation.shape.RoundedCornerShape(20.dp), false, 0.35f
+            ) else Modifier
+            androidx.compose.foundation.Canvas(Modifier.size(144.dp, 80.dp).testTag("edge-probe").then(lens)) {
+                drawRect(Color.Red)
+                // There is no blue directly underneath the probe at 1dp. A tint or
+                // outline alone cannot move the stripe into this red region.
+                drawRect(stripe, Offset(0f, 4.dp.toPx()),
+                    androidx.compose.ui.geometry.Size(size.width, 5.dp.toPx()))
+            }
+        }
+        val node = compose.onNodeWithTag("edge-probe")
+        val before = node.captureToImage().toPixelMap()
+        val x = before.width / 2
+        val y = compose.density.density.toInt().coerceAtLeast(1)
+        assertTrue("Edge must refract the blue stripe", before[x,y].blue > 0.8f)
+        assertEquals(Color.Red, before[x,before.height/2])
+        compose.runOnIdle { stripe = Color.Green }
+        val after = node.captureToImage().toPixelMap()
+        assertTrue("Refraction follows live source", after[x,y].green > 0.8f && after[x,y].blue < 0.2f)
+        assertEquals(Color.Red, after[x,after.height/2])
+    }
+
     @Test fun narrowLargeFontKeepsBothLinesInsideAndAligned() {
         compose.setContent { MaterialTheme {
             val density = LocalDensity.current.density

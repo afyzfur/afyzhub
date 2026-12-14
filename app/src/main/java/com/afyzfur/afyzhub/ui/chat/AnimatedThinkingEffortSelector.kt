@@ -218,6 +218,12 @@ internal fun AnimatedThinkingEffortSelector(
                 val knobRadius = (if (glass) 11.dp else 12.5.dp).toPx()
                 drawCircle(Color.Black.copy(alpha = 0.08f * alpha), knobRadius, Offset(centre, y + 1.dp.toPx()))
                 drawCircle((if (glass) lightThumb else thumb).copy(alpha = alpha), knobRadius, Offset(centre, y))
+                if (glass) {
+                    val gleam = Offset(centre - knobRadius * 0.32f, y - knobRadius * 0.40f)
+                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.44f * alpha),
+                        Color.Transparent, neutral.copy(alpha = 0.055f * alpha)), gleam, knobRadius * 1.42f),
+                        knobRadius, Offset(centre, y))
+                }
                 drawCircle(outline.copy(alpha = 0.2f * alpha), knobRadius, Offset(centre, y), style = Stroke(0.5.dp.toPx()))
             }
         }
@@ -236,7 +242,7 @@ internal fun AnimatedThinkingEffortSelector(
                                 .clip(AppShapeTokens.Pill)
                                                                 .clickable(
                                     interactionSource = interaction,
-                                    indication = ripple(bounded = true),
+                                    indication = if (glass) null else ripple(bounded = true),
                                     enabled = enabled,
                                     role = Role.RadioButton
                                 ) { if (!dragged) choose(effort.ordinal.toFloat()) }
