@@ -94,15 +94,22 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Compile instrumentation before allocating emulator memory
+        run: |
+          ./gradlew assembleDebug assembleDebugAndroidTest --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2048m -Dfile.encoding=UTF-8" --stacktrace
+          ./gradlew --stop
       - name: Android 12+ startup and theme regressions
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
           ram-size: 2048
+          # Use the current software renderer with Vulkan disabled. The deprecated
+          # indirect backend loses ColorBuffers and disconnects on repeated captures.
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -feature -Vulkan
           disable-animations: false
           # Each suite gets a fresh emulator, avoiding accumulated renderer state.
-          script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=${{ matrix.classes }} --stacktrace
+          script: ./gradlew connectedDebugAndroidTest --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2048m -Dfile.encoding=UTF-8" -Pandroid.testInstrumentationRunnerArguments.class=${{ matrix.classes }} --stacktrace
       - name: Upload startup reports
         if: always()
         uses: actions/upload-artifact@v4
