@@ -70,12 +70,17 @@ internal val effortEndpointInset = 22.dp
 internal fun AnimatedThinkingEffortSelector(
     current: ThinkingEffort,
     enabled: Boolean,
+    feedbackEnabled: Boolean = true,
     onEffortChange: (ThinkingEffort) -> Unit
 ) {
     val glass = LocalGlassEnabled.current && LocalGlassState.current != null
     val view = LocalView.current
     val state = remember { ThinkingEffortControlState(current) }
     val onChange by rememberUpdatedState(onEffortChange)
+    val canTick by rememberUpdatedState(feedbackEnabled)
+    val grip = androidx.compose.animation.core.animateFloatAsState(
+        if (enabled && state.followingDrag) 1f else 0f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 620f), label = "effort-grip")
     val displayed = remember { mutableFloatStateOf(current.ordinal.toFloat()) }
     // One frame loop owns motion. Retargeting a drag never cancels/restarts a coroutine.
     LaunchedEffect(state) {
@@ -104,7 +109,8 @@ internal fun AnimatedThinkingEffortSelector(
                         duration = (abs(target - clickStart) * 0.05f).coerceIn(0.04f, 0.12f)
                     }
                     val fraction = (elapsed / duration).coerceIn(0f, 1f)
-                    displayed.floatValue = clickStart + (target - clickStart) * fraction
+                    val eased = fraction * fraction * (3f - 2f * fraction)
+                    displayed.floatValue = clickStart + (target - clickStart) * eased
                 }
                 wasDragging = dragging
                 if (dragging ||
@@ -128,10 +134,15 @@ internal fun AnimatedThinkingEffortSelector(
     LaunchedEffect(current) { state.acceptExternal(current) }
     LaunchedEffect(enabled) { if (!enabled) state.cancel() }
 
-    fun choose(value: Float, fromDrag: Boolean = false) {
-        state.choose(value, fromDrag)?.let(onChange)
+    fun choose(value: Float, tick: Boolean = true) {
+        state.choose(value)?.let {
+            if (tick && canTick) view.selectionTick()
+            onChange(it)
+        }
     }
 
+    val highlighted = if (state.followingDrag) ThinkingEffort.entries[state.target.roundToInt().coerceIn(0, 4)]
+        else state.selected
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().testTag("effort-glass-track").then(if (glass) Modifier.glassControl(AppShapeTokens.Pill, inactive, enabled, dragLimit = 4.dp, horizontalDrag = false, paintSurface = false) else Modifier)) {
             Canvas(
@@ -157,7 +168,8 @@ internal fun AnimatedThinkingEffortSelector(
                                 }
                                 down.consume()
                                 var latest = valueAt(down.position.x)
-                                state.aim(latest.roundToInt().toFloat())
+                                var detent = latest.roundToInt()
+                                state.aim(detent.toFloat())
                                 var dragged = false
                                 var released = false
                                 while (true) {
@@ -174,11 +186,17 @@ internal fun AnimatedThinkingEffortSelector(
                                         dragged = true
                                     }
                                     if (dragged) {
+                                        // A small dead band prevents rapid repeated ticks
+                                        // when a fingertip rests on the half-step boundary.
+                                        if (abs(latest - detent) > 0.56f) {
+                                            detent = latest.roundToInt()
+                                            if (canTick) view.selectionTick()
+                                        }
                                         state.preview(latest)
                                         displayed.floatValue = latest
                                     }
                                 }
-                                if (released) choose(latest) else state.cancel()
+                                if (released) choose(latest, tick = !dragged || latest.roundToInt() != detent) else state.cancel()
                             }
                         }
                     }
@@ -190,47 +208,59 @@ internal fun AnimatedThinkingEffortSelector(
                     val logical = start + length * value / 4f
                     return if (rtl) size.width - logical else logical
                 }
-                // One continuous rail. Its centre, ticks and thumb share the
-                // original pointer mapping and 60dp touch area, including RTL.
-                val outerHeight = (if (glass) 32.dp else 44.dp).toPx()
-                val top = (size.height - outerHeight) / 2f
-                val inset = 5.dp.toPx()
-                val innerHeight = outerHeight - 2f * inset
-                val radius = minOf(innerHeight / 2f, start - inset)
                 val centre = x(displayed.floatValue)
                 if (glass) {
-                    drawRoundRect(neutral.copy(alpha = 0.085f * alpha), Offset(0f, top),
-                        Size(size.width, outerHeight), CornerRadius(outerHeight / 2f))
-                    val activeStart = x(0f)
-                    val rail = 6.dp.toPx()
-                    drawRoundRect(primary.copy(alpha = 0.62f * alpha),
-                        Offset(minOf(activeStart, centre) - rail / 2f, y - rail / 2f),
-                        Size(abs(centre - activeStart) + rail, rail), CornerRadius(rail / 2f))
-                }
-                if (!glass) drawRoundRect(inactive.copy(alpha = alpha), Offset(0f, top), Size(size.width, outerHeight), CornerRadius(outerHeight / 2f))
-                if (!glass) drawRoundRect(outline.copy(alpha = 0.5f * alpha), Offset(0.5.dp.toPx(), top + 0.5.dp.toPx()),
-                    Size(size.width - 1.dp.toPx(), outerHeight - 1.dp.toPx()), CornerRadius(outerHeight / 2f), style = Stroke(1.dp.toPx()))
-                val fillLeft = if (rtl) centre - radius else inset
-                val fillRight = if (rtl) size.width - inset else centre + radius
-                if (!glass) {
+                    // One rail, no second enclosing capsule. Draw both sections
+                    // to the same centre so there is never a gap under the thumb.
+                    val pressure = grip.value.coerceIn(0f, 1f)
+                    val height = (8f + pressure * 2f).dp.toPx()
+                    val cap = height / 2f
+                    val left = minOf(x(0f), x(4f))
+                    val railWidth = abs(x(4f) - x(0f)) + height
+                    drawRoundRect(neutral.copy(alpha = 0.16f * alpha), Offset(left - cap, y - cap),
+                        Size(railWidth, height), CornerRadius(cap))
+                    drawRoundRect(primary.copy(alpha = 0.84f * alpha),
+                        Offset(minOf(x(0f), centre) - cap, y - cap),
+                        Size(abs(centre - x(0f)) + height, height), CornerRadius(cap))
+                    repeat(5) { index ->
+                        val covered = index <= displayed.floatValue
+                        val tick = if (covered) onFill else neutral
+                        drawCircle(tick.copy(alpha = alpha * if (covered) 0.66f else 0.38f),
+                            1.6.dp.toPx(), Offset(x(index.toFloat()), y))
+                    }
+                    val rx = (12f + 3f * pressure).dp.toPx()
+                    val ry = (12f + pressure).dp.toPx()
+                    val origin = Offset(centre - rx, y - ry)
+                    val extent = Size(rx * 2f, ry * 2f)
+                    val round = CornerRadius(ry)
+                    drawRoundRect(Color.Black.copy(alpha = 0.12f * alpha), origin + Offset(0f, 1.5.dp.toPx()), extent, round)
+                    drawRoundRect(Brush.verticalGradient(listOf(Color.White, lerp(primary, lightThumb, 0.84f)),
+                        startY = y - ry, endY = y + ry), origin, extent, round, alpha = alpha)
+                    drawRoundRect(primary.copy(alpha = 0.32f * alpha), origin, extent, round,
+                        style = Stroke(0.8.dp.toPx()))
+                } else {
+                    val height = 44.dp.toPx()
+                    val top = y - height / 2f
+                    val inset = 5.dp.toPx()
+                    val innerHeight = height - 2f * inset
+                    val radius = minOf(innerHeight / 2f, start - inset)
+                    drawRoundRect(inactive.copy(alpha = alpha), Offset(0f, top), Size(size.width, height), CornerRadius(height / 2f))
+                    drawRoundRect(outline.copy(alpha = 0.5f * alpha), Offset(0.5.dp.toPx(), top + 0.5.dp.toPx()),
+                        Size(size.width - 1.dp.toPx(), height - 1.dp.toPx()), CornerRadius(height / 2f), style = Stroke(1.dp.toPx()))
+                    val fillLeft = if (rtl) centre - radius else inset
+                    val fillRight = if (rtl) size.width - inset else centre + radius
                     drawRoundRect(primary.copy(alpha = alpha), Offset(fillLeft, top + inset),
                         Size((fillRight - fillLeft).coerceAtLeast(innerHeight), innerHeight), CornerRadius(radius))
+                    repeat(5) { index ->
+                        val covered = index <= displayed.floatValue
+                        val tick = if (covered) onFill else dot
+                        drawCircle(tick.copy(alpha = (if (covered) 0.5f else 0.38f) * alpha), 3.dp.toPx(), Offset(x(index.toFloat()), y))
+                    }
+                    val knob = 12.5.dp.toPx()
+                    drawCircle(Color.Black.copy(alpha = 0.08f * alpha), knob, Offset(centre, y + 1.dp.toPx()))
+                    drawCircle(thumb.copy(alpha = alpha), knob, Offset(centre, y))
+                    drawCircle(outline.copy(alpha = 0.2f * alpha), knob, Offset(centre, y), style = Stroke(0.5.dp.toPx()))
                 }
-                repeat(5) { index ->
-                    val covered = index <= displayed.floatValue
-                    val tickColor = if (glass && covered) onFill else if (glass) neutral else if (covered) onFill else dot
-                    drawCircle(tickColor.copy(alpha = (if (covered) 0.5f else 0.38f) * alpha), (if (glass) 2.dp else 3.dp).toPx(), Offset(x(index.toFloat()), y))
-                }
-                val knobRadius = (if (glass) 11.dp else 12.5.dp).toPx()
-                drawCircle(Color.Black.copy(alpha = 0.08f * alpha), knobRadius, Offset(centre, y + 1.dp.toPx()))
-                drawCircle((if (glass) lerp(primary, lightThumb, 0.89f) else thumb).copy(alpha = alpha), knobRadius, Offset(centre, y))
-                if (glass) {
-                    val gleam = Offset(centre - knobRadius * 0.32f, y - knobRadius * 0.40f)
-                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.44f * alpha),
-                        Color.Transparent, neutral.copy(alpha = 0.055f * alpha)), gleam, knobRadius * 1.42f),
-                        knobRadius, Offset(centre, y))
-                }
-                drawCircle(outline.copy(alpha = 0.2f * alpha), knobRadius, Offset(centre, y), style = Stroke(0.5.dp.toPx()))
             }
         }
         // Compact clearance covers the reduced 4dp track/label travel and spring overshoot.
@@ -243,8 +273,8 @@ internal fun AnimatedThinkingEffortSelector(
                         Box(
                             Modifier.height(40.dp).testTag("effort-${effort.id}")
                                 .then(if (glass) Modifier.glassControl(AppShapeTokens.Pill,
-                                    if (state.selected == effort) MaterialTheme.colorScheme.primaryContainer else inactive,
-                                    enabled, { if (it) dragged = false }, { dragged = true }, dragLimit = 4.dp, quiet = true, selected = state.selected == effort) else Modifier)
+                                    if (highlighted == effort) MaterialTheme.colorScheme.primaryContainer else inactive,
+                                    enabled, { if (it) dragged = false }, { dragged = true }, dragLimit = 4.dp, quiet = true, selected = highlighted == effort) else Modifier)
                                 .clip(AppShapeTokens.Pill)
                                                                 .clickable(
                                     interactionSource = interaction,
@@ -252,7 +282,7 @@ internal fun AnimatedThinkingEffortSelector(
                                     enabled = enabled,
                                     role = Role.RadioButton
                                 ) { if (!dragged) choose(effort.ordinal.toFloat()) }
-                                .semantics { selected = state.selected == effort },
+                                .semantics { selected = highlighted == effort },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -261,8 +291,8 @@ internal fun AnimatedThinkingEffortSelector(
                                 maxLines = 1,
                                 softWrap = false,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (state.selected == effort) FontWeight.Bold else FontWeight.Medium,
-                                color = if (state.selected == effort && enabled) MaterialTheme.colorScheme.onSurface
+                                fontWeight = if (highlighted == effort) FontWeight.Bold else FontWeight.Medium,
+                                color = if (highlighted == effort && enabled) MaterialTheme.colorScheme.onSurface
                                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 0.78f else 0.38f)
                             )
 

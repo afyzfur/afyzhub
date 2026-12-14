@@ -251,12 +251,12 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         val amount = level * (if (controlSurface) 0.50f else 1f) * (1f + 0.22f * speed)
         val radius = (if (controlSurface) size.minDimension * 0.9f else
             minOf(size.maxDimension * 0.80f, size.minDimension * 1.75f)).coerceAtLeast(1f)
-        // The selector's 60dp touch target contains a 32dp track. Keep its light
-        // on that rail rather than painting a second pill over the whole target.
+        // Match the slider's visible rail, not its full 60dp touch target.
         val outline = if (controlSurface && !horizontalDrag && !paintControl) {
-            val half = minOf(16.dp.toPx(), size.height / 2f)
+            val half = minOf(5.dp.toPx(), size.height / 2f)
+            val edge = (22.dp.toPx() - half).coerceIn(0f, center.x)
             Outline.Rounded(androidx.compose.ui.geometry.RoundRect(
-                androidx.compose.ui.geometry.Rect(0f, center.y - half, size.width, center.y + half),
+                androidx.compose.ui.geometry.Rect(edge, center.y - half, size.width - edge, center.y + half),
                 androidx.compose.ui.geometry.CornerRadius(half)))
         } else shape.createOutline(size, layoutDirection, this)
         val stretch = if (controlSurface) glassStretch(travel, size, density, true) else Offset.Zero

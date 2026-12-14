@@ -103,7 +103,7 @@ fun ThinkingEffortSheet(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
             }
-            AnimatedThinkingEffortSelector(current, thinkingEnabled, onEffortChange)
+            AnimatedThinkingEffortSelector(current, thinkingEnabled, onEffortChange = onEffortChange)
             Spacer(Modifier.height(12.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f))
             Row(verticalAlignment = Alignment.CenterVertically,

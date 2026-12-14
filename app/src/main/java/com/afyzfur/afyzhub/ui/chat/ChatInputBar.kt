@@ -125,6 +125,7 @@ fun ChatInputBar(
     val reportBounds = LocalInputSurfaceBounds.current
     androidx.compose.runtime.DisposableEffect(reportBounds) { onDispose { reportBounds(null) } }
     val density = LocalDensity.current
+    val feedbackView = androidx.compose.ui.platform.LocalView.current
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     var hasFocus by remember { mutableStateOf(false) }
@@ -282,7 +283,10 @@ fun ChatInputBar(
                         .then(if (glass) Modifier.size(secondaryControlHeight) else Modifier.clip(AppShapeTokens.CircleButton))
                         .clip(AppShapeTokens.CircleButton)
                         .clickable(interactionSource = remember { MutableInteractionSource() },
-                            indication = if (glass) null else androidx.compose.material3.ripple(), enabled = !isLoading && !previewOnly, onClick = { if (!modelDragged) onPickModel() })
+                            indication = if (glass) null else androidx.compose.material3.ripple(), enabled = !isLoading && !previewOnly, onClick = { if (!glass || !modelDragged) {
+                                feedbackView.selectionTick()
+                                onPickModel()
+                            } })
                         .padding(horizontal = 4.dp, vertical = 2.dp)
                 ) {
                     Box(Modifier.testTag("model-button-content"), contentAlignment = Alignment.Center) {
@@ -290,7 +294,7 @@ fun ChatInputBar(
                     }
                 }
 
-                Spacer(Modifier.width(if (glass) 4.dp else 8.dp))
+                Spacer(Modifier.width(8.dp))
 
                 ThinkingEffortButton(
                     enabled = !isLoading && !previewOnly,
@@ -299,7 +303,7 @@ fun ChatInputBar(
                     controlHeight = secondaryControlHeight,
                     // 生成中不允许改：这次请求已经发出，改了会让人
                     // 以为对当前回复生效
-                    onClick = onOpenThinkingSettings,
+                    onClick = { feedbackView.selectionTick(); onOpenThinkingSettings() },
                     onContactChange = { controlContact = it }
                 )
 
@@ -488,4 +492,14 @@ private fun Modifier.inputControlGlass(shape: androidx.compose.ui.graphics.Shape
 private fun secondaryInputControlHeight(): Dp {
     val lineHeight = MaterialTheme.typography.labelMedium.lineHeight
     return with(LocalDensity.current) { maxOf(34.dp, lineHeight.toDp() + 10.dp) }
+}
+
+/** Let Android honour the user's system haptic settings. Only committed clicks
+ * or actual detent changes call this; no ripple, brightness pulse or raw vibration. */
+internal fun android.view.View.selectionTick() {
+    if (isAttachedToWindow && isHapticFeedbackEnabled) {
+        performHapticFeedback(if (android.os.Build.VERSION.SDK_INT >= 34)
+            android.view.HapticFeedbackConstants.SEGMENT_TICK
+        else android.view.HapticFeedbackConstants.CLOCK_TICK)
+    }
 }

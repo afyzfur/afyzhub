@@ -29,7 +29,7 @@ import com.afyzfur.afyzhub.ui.components.GlassPlate
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 
 /** Exactly two floating surfaces. The row/gap never paints a full-width app bar.
- * Sample wallpaper only: neither bubble becomes a source or samples its sibling.
+ * Transparent bubbles sample wallpaper and the scrolling list, never the editor or sibling.
  * The same component is used by the real chat and the non-interactive settings preview. */
 @Composable
 internal fun ChatBubbleTopBar(
@@ -44,6 +44,7 @@ internal fun ChatBubbleTopBar(
 ) {
     val glass = LocalGlassEnabled.current
     val colors = MaterialTheme.colorScheme
+    val backdropLimit = if (transparent) 2f else 1f
     val primaryStyle = MaterialTheme.typography.titleSmall
     val secondaryStyle = MaterialTheme.typography.labelSmall
     val height = with(LocalDensity.current) {
@@ -62,7 +63,7 @@ internal fun ChatBubbleTopBar(
         GlassPlate(
             shape = AppShapeTokens.CircleButton, transparency = if (transparent) 0.49f else 0f,
             modifier = Modifier.size(height).testTag("chat-drawer-bubble"),
-            compactTop = true, sourceLimit = 1f, interactionEnabled = !previewOnly, dragLimit = 8.dp,
+            compactTop = true, sourceLimit = backdropLimit, interactionEnabled = !previewOnly, dragLimit = 8.dp,
             onContactChange = { if (it) drawerDragged = false }, onDrag = { drawerDragged = true },
             action = Modifier.then(if (glass) Modifier else Modifier.clip(AppShapeTokens.CircleButton)
                 .background(colors.surfaceContainerHigh.copy(alpha = if (transparent) 0.82f else 1f)))
@@ -79,7 +80,7 @@ internal fun ChatBubbleTopBar(
         GlassPlate(
             shape = AppShapeTokens.Pill, transparency = if (transparent) 0.49f else 0f,
             modifier = Modifier.weight(1f, fill = false).height(height).widthIn(min = height).testTag("chat-title-bubble"),
-            compactTop = true, sourceLimit = 1f, interactionEnabled = !previewOnly, dragLimit = 8.dp,
+            compactTop = true, sourceLimit = backdropLimit, interactionEnabled = !previewOnly, dragLimit = 8.dp,
             onContactChange = { if (it) titleDragged = false }, onDrag = { titleDragged = true },
             action = Modifier.then(if (glass) Modifier else Modifier.clip(AppShapeTokens.Pill)
                 .background(colors.surfaceContainerHigh.copy(alpha = if (transparent) 0.82f else 1f)))

@@ -100,6 +100,103 @@ class ChatBubbleTopBarTest {
         pill.assertIsNotEnabled()
     }
 
+    @Test fun scrollViewportExtendsAboveTheBubblesButFirstRowStartsBelowThem() {
+        val appearance = com.afyzfur.afyzhub.data.settings.ChatAppearance(
+            inputBarFloating = true, transparentTopBar = true, showUserAvatar = false)
+        val rows = (1L..24L).map { id -> com.afyzfur.afyzhub.domain.model.Message(
+            id, 1, "Row $id", com.afyzfur.afyzhub.util.Constants.ROLE_USER, createdAt = 0L) }
+        compose.setContent { MaterialTheme {
+            val state = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                ChatContent(title = "Test", modelLabel = "Model", providerLabel = "Provider", modelName = "Model",
+                    searchEngine = "bing", thinkingEnabled = false,
+                    thinkingEffort = com.afyzfur.afyzhub.domain.model.ThinkingEffort.DEFAULT,
+                    onOpenThinkingSettings = {}, appearance = appearance, quickPrompts = emptyList(), shufflePrompts = false,
+                    displayOptions = com.afyzfur.afyzhub.data.settings.MessageDisplayOptions(showTimestamp = false),
+                    messages = rows, isLoading = false, sendPhase = com.afyzfur.afyzhub.domain.model.SendPhase.IDLE,
+                    error = null, listState = androidx.compose.foundation.lazy.rememberLazyListState(),
+                    focusRequestToken = 0, inputText = "", onInputChange = {}, onOpenDrawer = {},
+                    onSend = {}, onStop = {}, onPickModel = {}, onOpenBrowser = {}, onLongPress = {}, onRetry = {}, onClearError = {})
+            }
+        } }
+        val list = compose.onNodeWithTag("chat-message-viewport")
+        val top = compose.onNodeWithTag("chat-title-bubble").fetchSemanticsNode().boundsInRoot
+        assertTrue(list.fetchSemanticsNode().boundsInRoot.top < top.top)
+        val first = compose.onNodeWithText("Row 1", useUnmergedTree = true)
+        val before = first.fetchSemanticsNode().boundsInRoot
+        assertTrue(before.top >= top.bottom)
+        list.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) {
+            it(0f, before.center.y - top.center.y)
+        }
+        compose.waitForIdle()
+        val after = first.fetchSemanticsNode().boundsInRoot
+        assertTrue("List items can cross the former Scaffold cut line", after.center.y in top.top..top.bottom)
+        val model = compose.onNodeWithTag("model-picker-button", true).fetchSemanticsNode().boundsInRoot
+        val effort = compose.onNodeWithTag("thinking-effort-button", true).fetchSemanticsNode().boundsInRoot
+        assertEquals(8f * compose.density.density, effort.left - model.right, 1.5f)
+    }
+
+    @Test fun transparentBubblesSeeLiveMessagesButNotTheEditor() {
+        var message by mutableStateOf(Color.Red)
+        compose.setContent { MaterialTheme {
+            val state = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                Box(Modifier.fillMaxWidth()) {
+                    Box(Modifier.matchParentSize().glassSource(0f).background(Color.Black))
+                    Box(Modifier.matchParentSize().glassSource(1f).background(message))
+                    Box(Modifier.matchParentSize().glassSource(2f).background(Color.Green))
+                    ChatBubbleTopBar("Title", "Model", true, {}, {}, applyWindowInsets = false)
+                }
+            }
+        } }
+        val bubbles = listOf("chat-drawer-bubble", "chat-title-bubble").map { compose.onNodeWithTag(it) }
+        val before = bubbles.map { it.captureToImage().toPixelMap() }
+        compose.runOnIdle { message = Color.Blue }
+        bubbles.forEachIndexed { index, node ->
+            val after = node.captureToImage().toPixelMap()
+            val x = (8 * compose.density.density).toInt()
+            val y = after.height / 2
+            if (Build.VERSION.SDK_INT >= 32) {
+                assertTrue(before[index][x,y].red > after[x,y].red + 0.08f)
+                assertTrue(after[x,y].blue > before[index][x,y].blue + 0.08f)
+            }
+        }
+    }
+
+    @Test fun modelSelectionWaitsForSaveThenFadesExactlyOnce() {
+        val profile = com.afyzfur.afyzhub.domain.model.ApiProfile("id", "Test API",
+            model = "old-model", cachedModels = listOf("old-model", "new-model"))
+        val store = com.afyzfur.afyzhub.domain.model.ApiProfileStore(listOf(profile), profile.id)
+        var showing by mutableStateOf(true)
+        var complete: (() -> Unit)? = null
+        var writes = 0
+        var closes = 0
+        compose.setContent { MaterialTheme {
+            if (showing) ModelPickerSheet(store, onSelect = { _, _, done -> writes++; complete = done },
+                onDismiss = { closes++; showing = false }, onManageProfiles = {})
+        } }
+        compose.mainClock.advanceTimeBy(400)
+        val popup = compose.onNodeWithTag("model-picker-popup")
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("new-model").performClick()
+        compose.mainClock.advanceTimeBy(300)
+        compose.onNodeWithText("new-model").assertIsSelected()
+        compose.onNodeWithText("old-model").performClick()
+        assertEquals(1f, popup.fetchSemanticsNode().config[PanelOpacity], 0.001f)
+        compose.runOnIdle { assertEquals(1, writes); requireNotNull(complete).invoke() }
+        var fading = false
+        repeat(13) {
+            compose.mainClock.advanceTimeBy(16)
+            val opacity = popup.fetchSemanticsNode().config[PanelOpacity]
+            if (opacity > 0f && opacity < 1f) fading = true
+        }
+        assertTrue("Selection must not skip the dialog exit", fading)
+        compose.mainClock.advanceTimeBy(500)
+        compose.mainClock.autoAdvance = true
+        popup.assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, closes) }
+    }
+
     @Test fun lensMovesActualSourcePixelsAtTheEdgeButNotInTheCentre() {
         if (Build.VERSION.SDK_INT < 33) return
         var stripe by mutableStateOf(Color.Blue)

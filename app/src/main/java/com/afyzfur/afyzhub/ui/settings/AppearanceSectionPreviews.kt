@@ -229,7 +229,7 @@ internal fun FloatingPanelsPreview(appearance: ChatAppearance, modifier: Modifie
                         Text(if (thinking) "思考设置" else "模型选择", style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                         if (thinking) {
-                            com.afyzfur.afyzhub.ui.chat.AnimatedThinkingEffortSelector(effort, true) { effort = it }
+                            com.afyzfur.afyzhub.ui.chat.AnimatedThinkingEffortSelector(effort, true, feedbackEnabled = false) { effort = it }
                         } else {
                             listOf("✓  GPT-4o", "    Claude Sonnet").forEachIndexed { index, name ->
                                 val selected = index == 0

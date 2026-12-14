@@ -182,6 +182,10 @@ internal fun ChatContent(
                 )
             }
         ) { paddingValues ->
+            // Scaffold measures both bubbles and the safe top inset. Reserve that
+            // height ONCE in the scrollable content, never clip the viewport there.
+            val topSpace = paddingValues.calculateTopPadding()
+            val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
             var inputBarHeight by remember { mutableStateOf(0.dp) }
             val density = LocalDensity.current
             var inputSurfaceBounds by remember { mutableStateOf<Rect?>(null) }
@@ -192,7 +196,9 @@ internal fun ChatContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues)
+                    .padding(start = paddingValues.calculateStartPadding(direction),
+                        end = paddingValues.calculateEndPadding(direction),
+                        bottom = paddingValues.calculateBottomPadding())
                     // Read system IME insets in the layout phase, on the SAME container
                     // that anchors the input bar and message viewport.
                     .imePadding()
@@ -211,6 +217,7 @@ internal fun ChatContent(
                         memoryTopics = memoryTopics,
                         hasBackgroundImage = appearance.hasBackgroundImage,
                         modifier = Modifier.weight(1f).padding(
+                            top = topSpace,
                             bottom = if (overlayInput) inputBarHeight else 0.dp
                         )
                     )
@@ -252,7 +259,7 @@ internal fun ChatContent(
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,
-                            top = 12.dp,
+                            top = topSpace + 12.dp,
                             bottom = if (overlayInput) inputBarHeight + 24.dp else 24.dp
                         ),
                         // 间距比改版前放宽，助手消息取消容器后需要更多留白来分隔

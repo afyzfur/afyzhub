@@ -23,6 +23,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.translate
@@ -563,38 +565,44 @@ onSettingsClick = { animateDrawer(false) { onNavigateToSettings() } },
     }
 
     if (showModelPicker) {
+        val store by apiProfilesViewModel.store.collectAsState()
         ModelPickerSheet(
-            viewModel = apiProfilesViewModel,
+            store = store,
+            onSelect = apiProfilesViewModel::selectModelAndProfile,
             onDismiss = { showModelPicker = false },
-            onManageProfiles = {
-                showModelPicker = false
-                onNavigateToProvider()
-            }
+            onManageProfiles = onNavigateToProvider
         )
     }
     }
 }
 
-
-/**
- * 抽屉占屏幕宽度的比例。
- *
- * 0.82 留出约五分之一：足够看清背后是聊天页、也够点，同时抽屉本身
- * 仍有足够宽度容纳会话标题不至于频繁折行。
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Keep the actual dialog alive through confirmation and the shared scrim fade.
+ * The save callback never dismisses a host screen or a subsequently opened picker. */
 @Composable
-/* v0.3.5-dev: 输入栏模型选择由全屏页改为底部半屏选择器 */
-private fun ModelPickerSheet(
-    viewModel: ApiProfilesViewModel,
+internal fun ModelPickerSheet(
+    store: com.afyzfur.afyzhub.domain.model.ApiProfileStore,
+    onSelect: (String, String, () -> Unit) -> Unit,
     onDismiss: () -> Unit,
     onManageProfiles: () -> Unit
 ) {
-    val store by viewModel.store.collectAsState()
     val activeId = store.active?.id
     val glass = com.afyzfur.afyzhub.ui.components.LocalGlassEnabled.current
-
-    FloatingPanel(onDismiss = onDismiss, bottom = true, wide = true, tag = "model-picker-popup") {
+    var manage by remember { mutableStateOf(false) }
+    FloatingPanel(onDismiss = {
+        onDismiss()
+        if (manage) onManageProfiles()
+    }, bottom = true, wide = true, tag = "model-picker-popup") {
+        val close = LocalDismissFloatingPanel.current
+        val view = androidx.compose.ui.platform.LocalView.current
+        var pending by remember { mutableStateOf<Pair<String, String>?>(null) }
+        var saved by remember { mutableStateOf(false) }
+        LaunchedEffect(saved) {
+            if (saved) {
+                withFrameNanos { }
+                delay(100)
+                close()
+            }
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -607,7 +615,12 @@ private fun ModelPickerSheet(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = onManageProfiles) {
+            TextButton(onClick = {
+                if (pending == null && !manage) {
+                    manage = true
+                    close()
+                }
+            }) {
                 Icon(
                     Icons.Default.Settings,
                     contentDescription = null,
@@ -637,7 +650,9 @@ private fun ModelPickerSheet(
                         items = profile.effectiveSelectedModels,
                         key = { "${profile.id}-$it" }
                     ) { model ->
-                        val isSelected = profile.id == activeId && model == profile.effectiveModel
+                        val chosen = pending
+                        val isSelected = if (chosen == null) profile.id == activeId && model == profile.effectiveModel
+                            else profile.id == chosen.first && model == chosen.second
                         val rowShape = if (glass) androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
                             else AppShapeTokens.SettingsGroup
                         var optionDragged by remember { mutableStateOf(false) }
@@ -650,9 +665,15 @@ private fun ModelPickerSheet(
                                     if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                     onContactChange = { if (it) optionDragged = false }, onDrag = { optionDragged = true }, quiet = true, selected = isSelected)
                                 .clip(rowShape)
+                                .semantics { selected = isSelected }
                                 .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                     indication = if (glass) null else ripple()) {
-                                    if (!glass || !optionDragged) viewModel.selectModelAndProfile(profile.id, model, onDismiss)
+                                    if ((!glass || !optionDragged) && pending == null && !manage) {
+                                        pending = profile.id to model
+                                        view.selectionTick()
+                                        if (isSelected) saved = true
+                                        else onSelect(profile.id, model) { saved = true }
+                                    }
                                 }
                                 .padding(horizontal = 12.dp, vertical = 12.dp)
                         ) {
