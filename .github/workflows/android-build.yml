@@ -104,9 +104,9 @@ jobs:
           api-level: 35
           arch: x86_64
           ram-size: 2048
-          # Use the current software renderer with Vulkan disabled. The deprecated
-          # indirect backend loses ColorBuffers and disconnects on repeated captures.
-          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -feature -Vulkan
+          # Pin the emulator host, not the API 35 system image. Host 37.3.10
+          # repeatedly lost the device during Compose capture and drag tests.
+          emulator-build: '12414864'
           disable-animations: false
           # Each suite gets a fresh emulator, avoiding accumulated renderer state.
           script: ./gradlew connectedDebugAndroidTest --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2048m -Dfile.encoding=UTF-8" -Pandroid.testInstrumentationRunnerArguments.class=${{ matrix.classes }} --stacktrace
