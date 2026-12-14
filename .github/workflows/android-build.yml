@@ -89,11 +89,13 @@ jobs:
           arch: x86_64
           ram-size: 2048
           disable-animations: false
-          # Cross-window/IME tests use a second instrumentation process, without dropping coverage.
+          # Keep startup, glass, window and top-bar suites in separate processes; preserve coverage.
           script: |
-            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.StartupThemeTest,com.afyzfur.afyzhub.StartupLaunchTest,com.afyzfur.afyzhub.StartupLoadingViewTest,com.afyzfur.afyzhub.ui.components.CondensedGlassTest --stacktrace
+            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.StartupThemeTest,com.afyzfur.afyzhub.StartupLaunchTest,com.afyzfur.afyzhub.StartupLoadingViewTest --stacktrace
             mkdir -p verification-reports
             cp -R app/build/outputs/androidTest-results verification-reports/startup
+            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.ui.components.CondensedGlassTest --stacktrace
+            cp -R app/build/outputs/androidTest-results verification-reports/glass
             ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.ui.components.GlassWindowHandoffTest --stacktrace
             cp -R app/build/outputs/androidTest-results verification-reports/window-handoff
             ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.ui.chat.ChatBubbleTopBarTest --stacktrace
