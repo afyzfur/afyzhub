@@ -137,8 +137,10 @@ internal fun ChatContent(
     onDismissUndo: () -> Unit = {},
     onLongPress: (Message) -> Unit,
     onRetry: (Long) -> Unit,
-    onClearError: () -> Unit
+    onClearError: () -> Unit,
+    onTopBarBounds: (Rect?) -> Unit = {}
 ) {
+    DisposableEffect(onTopBarBounds) { onDispose { onTopBarBounds(null) } }
     var readingTitle by remember { mutableStateOf(false) }
     if (readingTitle && title != null) ConversationTextDialog(title, onDismiss = { readingTitle = false })
 
@@ -169,6 +171,9 @@ internal fun ChatContent(
             ),
             topBar = {
                 ChatBubbleTopBar(
+                    modifier = Modifier.onGloballyPositioned { coordinates ->
+                        onTopBarBounds(Rect(coordinates.positionOnScreen(), coordinates.size.toSize()))
+                    },
                     title = title,
                     modelLabel = modelLabel,
                     transparent = appearance.transparentTopBar,

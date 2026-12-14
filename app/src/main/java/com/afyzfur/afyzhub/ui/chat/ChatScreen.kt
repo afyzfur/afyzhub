@@ -98,6 +98,8 @@ fun ChatScreen(
     val uiPreferences by hostViewModel.uiPreferences.collectAsState()
     val inputSurfaceScreenBounds = remember { mutableStateOf<Rect?>(null) }
     val reportInputBounds: (Rect?) -> Unit = remember { { bounds -> inputSurfaceScreenBounds.value = bounds } }
+    val topBarScreenBounds = remember { mutableStateOf<Rect?>(null) }
+    val reportTopBarBounds: (Rect?) -> Unit = remember { { bounds -> topBarScreenBounds.value = bounds } }
     val glassState = remember { dev.chrisbanes.haze.HazeState() }
     var floatingPress by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }
     androidx.compose.runtime.CompositionLocalProvider(
@@ -316,7 +318,8 @@ fun ChatScreen(
                         // 主聊天页全屏横向唤出/收起；方向锁定后不与竖向键盘手势混用。
                         drawerEligible = drawerGestureEligible(openAtDown,
                             down.position.x >= drawerWidthState.value - with(density) { 24.dp.toPx() },
-                            inputSurfaceScreenBounds.value?.contains(down.position + rootScreenOrigin.value) == true),
+                            inputSurfaceScreenBounds.value?.contains(down.position + rootScreenOrigin.value) == true ||
+                                topBarScreenBounds.value?.contains(down.position + rootScreenOrigin.value) == true),
                         drawerInitiallyOpen = drawerTargetState.value
                     )
                     var lastScreen = down.position + rootScreenOrigin.value
@@ -365,6 +368,7 @@ fun ChatScreen(
 
         ChatContent(
             title = currentTitle,
+            onTopBarBounds = reportTopBarBounds,
             modelLabel = "${settings.model} · $profileName",
             providerLabel = profileName,
             modelName = settings.model,

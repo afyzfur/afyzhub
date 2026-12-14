@@ -79,6 +79,7 @@ internal class ChatGestureState(
         if (previous * delta < 0f) delta else previous + delta
 }
 
-/** Only a gesture STARTING inside the actual input plate is excluded from opening. */
+/** Gestures starting in input/top-bar interaction regions cannot open the drawer.
+ * Closing gestures keep the existing closing-region rule. */
 internal fun drawerGestureEligible(open: Boolean, inClosingRegion: Boolean, startsInsideInput: Boolean): Boolean =
     if (open) inClosingRegion else !startsInsideInput
