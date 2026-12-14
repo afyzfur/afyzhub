@@ -56,7 +56,7 @@ class ChatBubbleTopBarTest {
         assertEquals(a.height, b.height, 1f)
         assertEquals(a.top, b.top, 1f)
         assertTrue("Separate bubbles need a visible wallpaper gap", b.left > a.right)
-        assertTrue("Title capsule occupies remaining width", b.width > a.width * 2)
+        assertTrue("Long title can use the available width", b.width > a.width * 2)
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(GlassBlurSupported)).assertCountEquals(2)
         compose.onNodeWithTag("chat-top-title", useUnmergedTree = true).assertTextEquals(title.orEmpty())
         compose.onNodeWithTag("chat-top-subtitle", useUnmergedTree = true).assertTextEquals("gemini-2.5-pro · My API")
@@ -125,6 +125,30 @@ class ChatBubbleTopBarTest {
         val after = node.captureToImage().toPixelMap()
         assertTrue("Refraction follows live source", after[x,y].green > 0.8f && after[x,y].blue < 0.2f)
         assertEquals(Color.Red, after[x,after.height/2])
+    }
+
+    @Test fun topFitsWiderLineWithoutFillingTheRowAndRetainsTwoTargets() {
+        var subtitle by mutableStateOf("API")
+        compose.setContent { MaterialTheme {
+            val state = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                Box(Modifier.width(340.dp)) {
+                    Box(Modifier.matchParentSize().glassSource(0f).background(Color.DarkGray))
+                    ChatBubbleTopBar("问候交流", subtitle, true, {}, {}, applyWindowInsets = false)
+                }
+            }
+        } }
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val menu = bounds("chat-drawer-bubble")
+        val short = bounds("chat-title-bubble")
+        val dp = compose.density.density
+        assertEquals(2f * dp, short.left - menu.right, 1f)
+        assertEquals(bounds("chat-top-title").width + 28f * dp, short.width, 2f)
+        compose.runOnIdle { subtitle = "qwen4 · 测试配置组" }
+        val expanded = bounds("chat-title-bubble")
+        assertTrue(expanded.width > short.width)
+        assertEquals(bounds("chat-top-subtitle").width + 28f * dp, expanded.width, 2f)
+        assertTrue(expanded.right < bounds("chat-top-bubbles").right - 20f * dp)
     }
 
     @Test fun narrowLargeFontKeepsBothLinesInsideAndAligned() {

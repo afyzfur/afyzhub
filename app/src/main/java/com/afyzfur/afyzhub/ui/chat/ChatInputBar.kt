@@ -274,7 +274,8 @@ fun ChatInputBar(
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                     modifier = Modifier
                         .testTag("model-picker-button")
-                        .inputControlGlass(AppShapeTokens.CircleButton, MaterialTheme.colorScheme.surfaceContainerHigh,
+                        .inputControlGlass(AppShapeTokens.CircleButton, androidx.compose.ui.graphics.lerp(
+                            MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.primaryContainer, 0.32f),
                             !isLoading && !previewOnly,
                             onContactChange = { controlContact = it; if (it) modelDragged = false },
                             onDrag = { modelDragged = true })
@@ -289,7 +290,7 @@ fun ChatInputBar(
                     }
                 }
 
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(if (glass) 4.dp else 8.dp))
 
                 ThinkingEffortButton(
                     enabled = !isLoading && !previewOnly,
@@ -356,13 +357,17 @@ private fun ThinkingEffortButton(
     var dragged by remember { mutableStateOf(false) }
     val active = thinkingEnabled
 
-    val activeColor = MaterialTheme.colorScheme.primaryContainer
+    val glass = LocalGlassEnabled.current
+    val activeColor by animateColorAsState(
+        if (!glass || active) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.lerp(
+            MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surfaceContainerHigh, 0.40f),
+        animationSpec = tween(150), label = "thinking-surface-color")
     val activeContentColor by animateColorAsState(
         if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
         animationSpec = tween(150), label = "thinking-content-color"
     )
 
-    val glass = LocalGlassEnabled.current
+
     Surface(
         color = if (glass) Color.Transparent else activeColor,
         contentColor = activeContentColor,

@@ -599,11 +599,11 @@ private fun ModelPickerSheet(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 24.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
+                .padding(start = if (glass) 20.dp else 24.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
         ) {
             Text(
                 text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_4e769dd289db),
-                style = MaterialTheme.typography.titleLarge,
+                style = if (glass) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
@@ -619,16 +619,18 @@ private fun ModelPickerSheet(
         }
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)
+            contentPadding = if (glass) PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp)
+                else PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)
         ) {
             store.profiles.forEach { profile ->
                 if (profile.effectiveSelectedModels.isNotEmpty()) {
                     item(key = "header-${profile.id}") {
                         Text(
                             text = profile.displayName,
-                            style = MaterialTheme.typography.titleSmall,
+                            style = if (glass) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall,
+                            color = if (glass) MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = if (glass) 12.dp else 8.dp, vertical = 8.dp)
                         )
                     }
                     items(
@@ -636,16 +638,18 @@ private fun ModelPickerSheet(
                         key = { "${profile.id}-$it" }
                     ) { model ->
                         val isSelected = profile.id == activeId && model == profile.effectiveModel
+                        val rowShape = if (glass) androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+                            else AppShapeTokens.SettingsGroup
                         var optionDragged by remember { mutableStateOf(false) }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 3.dp)
-                                .glassControl(androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                                .padding(vertical = if (glass) 1.dp else 3.dp)
+                                .glassControl(rowShape,
                                     if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                     onContactChange = { if (it) optionDragged = false }, onDrag = { optionDragged = true }, quiet = true, selected = isSelected)
-                                .clip(AppShapeTokens.SettingsGroup)
+                                .clip(rowShape)
                                 .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                     indication = if (glass) null else ripple()) {
                                     if (!glass || !optionDragged) viewModel.selectModelAndProfile(profile.id, model, onDismiss)
@@ -657,6 +661,7 @@ private fun ModelPickerSheet(
                             Text(
                                 text = model,
                                 style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (glass && isSelected) FontWeight.SemiBold else null,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)

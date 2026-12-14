@@ -61,11 +61,11 @@ internal fun GlassPlate(
     enhanced: Boolean = false, sourceLimit: Float? = null, dragLimit: Dp = 20.dp,
     interactionEnabled: Boolean = true, dragSuppressed: Boolean = false,
     onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {},
-    action: Modifier = Modifier, content: @Composable BoxScope.() -> Unit
+    compactTop: Boolean = false, action: Modifier = Modifier, content: @Composable BoxScope.() -> Unit
 ) {
     val layers = glassLayers(shape, transparency, enhanced, sourceLimit, adjustable = true,
         dragLimit = dragLimit, interactionEnabled = interactionEnabled, dragSuppressed = dragSuppressed,
-        activateOnDrag = true, split = true, onContactChange = onContactChange, onDrag = onDrag)
+        activateOnDrag = true, split = true, compactTop = compactTop, onContactChange = onContactChange, onDrag = onDrag)
     Box(modifier.then(layers.frame).then(action)) {
         if (layers.skin != Modifier) Box(Modifier.matchParentSize().then(layers.skin))
         content()
@@ -96,7 +96,7 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     dragSuppressed: Boolean, activateOnDrag: Boolean, controlSurface: Boolean = false,
     quietControl: Boolean = false, selectedControl: Boolean = false, paintControl: Boolean = true,
     horizontalDrag: Boolean = true, dragResistance: Float = 0.22f,
-    onContactChange: (Boolean) -> Unit, onDrag: () -> Unit, split: Boolean = false): GlassLayers {
+    onContactChange: (Boolean) -> Unit, onDrag: () -> Unit, split: Boolean = false, compactTop: Boolean = false): GlassLayers {
     val state = LocalGlassState.current
     if (!LocalGlassEnabled.current || state == null) return GlassLayers(Modifier, Modifier)
     val plate = tintColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
@@ -129,15 +129,24 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     val adjustableMaterial = inputMaterial || adjustable
     val clear = adjustableMaterial && strength == 1f
     val lens = split && !clear && Build.VERSION.SDK_INT >= 33 && LocalView.current.isHardwareAccelerated
-    val blurDp = if (lens) (if (dragLimit <= 8.dp) 14f else 19f) else 24f
-    val style = remember(plate, dark, strength, enhanced, adjustableMaterial, blurDp) { HazeStyle(
+    // Keep a diffuse centre behind dialog labels but reveal more of the actual
+    // backdrop at intermediate strengths. Do not change the input bar or endpoints.
+    val panel = split && sourceLimit == null
+    val transmission = if (panel) strength + 0.44f * strength * (1f - strength) else strength
+    val blurDp = when {
+        compactTop -> 10f
+        panel -> 15f
+        lens -> 19f
+        else -> 24f
+    }
+    val style = remember(plate, dark, transmission, enhanced, adjustableMaterial, blurDp, tintColor) { HazeStyle(
         backgroundColor = plate,
-        tint = HazeTint(plate.copy(alpha = if (adjustableMaterial) (1f - strength) * (if (enhanced) 0.72f else 0.88f)
-            else (if (dark) 0.88f else 0.82f) - 0.55f * strength)),
-        blurRadius = if (adjustableMaterial) (blurDp * (1f - strength)).dp else 24.dp,
+        tint = HazeTint(plate.copy(alpha = if (adjustableMaterial) (1f - transmission) * (if (enhanced) 0.72f else 0.88f)
+            else (if (dark) 0.88f else 0.82f) - 0.55f * transmission)),
+        blurRadius = if (adjustableMaterial) (blurDp * (1f - transmission)).dp else 24.dp,
         noiseFactor = 0f,
         fallbackTint = HazeTint(plate.copy(alpha = if (tintColor != null) 1f
-            else if (adjustableMaterial) 1f - strength else 0.96f - 0.38f * strength))
+            else if (adjustableMaterial) 1f - transmission else 0.96f - 0.38f * transmission))
     ) }
     // Fully clear means no offscreen Haze pass either: on supported GPUs its
     // zero-radius edge can still leave a bright sampling seam at the plate boundary.
@@ -261,11 +270,20 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         }) {
             // Tonal children never re-sample wallpaper, and inactive rows stay bare.
             if (controlSurface && paintControl) {
-                val tone = if (!quietControl) plate else neutralControl.copy(alpha =
-                    if (!selectedControl) 0f else if (dark) 0.16f else 0.11f)
-                drawOutline(outline, tone)
-                if (!quietControl) drawOutline(outline, Brush.verticalGradient(listOf(
-                    Color.White.copy(alpha = if (dark) 0.055f else 0.12f), Color.Transparent)))
+                if (!quietControl) {
+                    // Toolbar controls keep their opaque centre in both modes.
+                    drawOutline(outline, plate)
+                    drawOutline(outline, Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = if (dark) 0.16f else 0.30f),
+                        0.46f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = if (dark) 0.13f else 0.075f)))
+                } else if (selectedControl) {
+                    // A single selected surface; all neighbouring rows stay bare.
+                    val tint = lerp(neutralControl, accent, 0.72f)
+                    drawOutline(outline, Brush.verticalGradient(
+                        0f to tint.copy(alpha = if (dark) 0.25f else 0.17f),
+                        1f to tint.copy(alpha = if (dark) 0.145f else 0.085f)))
+                }
             }
             if (amount > 0f) {
                 val lead = travel + lag * 0.75f
@@ -295,10 +313,12 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         }
         if (!split) drawContent()
         if (!controlSurface) {
+            val shaped = (panel || compactTop) && !clear
             val rim = Brush.linearGradient(listOf(
-                Color.White.copy(alpha = if (dark) 0.14f else 0.24f),
+                Color.White.copy(alpha = if (shaped) (if (dark) 0.24f else 0.38f) else if (dark) 0.14f else 0.24f),
                 Color.White.copy(alpha = 0.015f),
-                if (inputMaterial) Color.White.copy(alpha = if (dark) 0.10f else 0.12f)
+                if (shaped) Color.White.copy(alpha = if (dark) 0.115f else 0.16f)
+                else if (inputMaterial) Color.White.copy(alpha = if (dark) 0.10f else 0.12f)
                 else Color.Black.copy(alpha = if (dark) 0.10f else 0.045f)
             ), start = Offset.Zero, end = Offset(size.width, size.height))
             drawOutline(outline, rim, style = Stroke(0.65.dp.toPx()))

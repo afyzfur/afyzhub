@@ -55,14 +55,14 @@ internal fun ChatBubbleTopBar(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)) else Modifier)
             .testTag("chat-top-bubbles")
             .padding(horizontal = 14.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         var drawerDragged by remember { mutableStateOf(false) }
         GlassPlate(
-            shape = AppShapeTokens.CircleButton, transparency = if (transparent) 0.35f else 0f,
+            shape = AppShapeTokens.CircleButton, transparency = if (transparent) 0.49f else 0f,
             modifier = Modifier.size(height).testTag("chat-drawer-bubble"),
-            sourceLimit = 1f, interactionEnabled = !previewOnly, dragLimit = 8.dp,
+            compactTop = true, sourceLimit = 1f, interactionEnabled = !previewOnly, dragLimit = 8.dp,
             onContactChange = { if (it) drawerDragged = false }, onDrag = { drawerDragged = true },
             action = Modifier.then(if (glass) Modifier else Modifier.clip(AppShapeTokens.CircleButton)
                 .background(colors.surfaceContainerHigh.copy(alpha = if (transparent) 0.82f else 1f)))
@@ -73,11 +73,13 @@ internal fun ChatBubbleTopBar(
             Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.ui_0bb4ba2d2e46),
                 tint = colors.onSurface, modifier = Modifier.align(Alignment.Center).size(22.dp))
         }
+        // Bound long titles by the remaining width but wrap short ones. The full
+        // row still excludes drawer swipes, including the uncovered wallpaper.
         var titleDragged by remember { mutableStateOf(false) }
         GlassPlate(
-            shape = AppShapeTokens.Pill, transparency = if (transparent) 0.35f else 0f,
-            modifier = Modifier.weight(1f).height(height).testTag("chat-title-bubble"),
-            sourceLimit = 1f, interactionEnabled = !previewOnly, dragLimit = 8.dp,
+            shape = AppShapeTokens.Pill, transparency = if (transparent) 0.49f else 0f,
+            modifier = Modifier.weight(1f, fill = false).height(height).widthIn(min = height).testTag("chat-title-bubble"),
+            compactTop = true, sourceLimit = 1f, interactionEnabled = !previewOnly, dragLimit = 8.dp,
             onContactChange = { if (it) titleDragged = false }, onDrag = { titleDragged = true },
             action = Modifier.then(if (glass) Modifier else Modifier.clip(AppShapeTokens.Pill)
                 .background(colors.surfaceContainerHigh.copy(alpha = if (transparent) 0.82f else 1f)))
@@ -85,7 +87,7 @@ internal fun ChatBubbleTopBar(
                     indication = if (glass) null else ripple(), enabled = !previewOnly && !title.isNullOrBlank(),
                     role = Role.Button) { if (!glass || !titleDragged) onReadTitle() }
         ) {
-            Column(Modifier.fillMaxSize().clip(AppShapeTokens.Pill).padding(horizontal = 16.dp, vertical = 6.dp),
+            Column(Modifier.fillMaxHeight().clip(AppShapeTokens.Pill).padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.Center) {
                 Text(title?.takeIf { it.isNotBlank() } ?: "AfyzHub",
                     style = primaryStyle, fontWeight = FontWeight.SemiBold, color = colors.onSurface,

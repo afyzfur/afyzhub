@@ -145,6 +145,10 @@ private fun ThinkingGlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> 
     var dragged by remember { mutableStateOf(false) }
     val thumbX by animateDpAsState(if (checked) 22.dp else 2.dp,
         spring(dampingRatio = 0.78f, stiffness = 520f), label = "thinking-switch-thumb")
+    val colors = MaterialTheme.colorScheme
+    val rail by androidx.compose.animation.animateColorAsState(
+        if (checked) colors.primary.copy(alpha = 0.58f) else colors.onSurface.copy(alpha = 0.13f),
+        animationSpec = androidx.compose.animation.core.tween(160), label = "thinking-switch-track")
     // 48dp touch target surrounds a restrained 46x26dp visual track.
     Box(Modifier.size(48.dp).testTag(tag)
         .toggleable(checked, interactionSource = remember { MutableInteractionSource() },
@@ -155,9 +159,11 @@ private fun ThinkingGlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> 
                 onContactChange = { if (it) dragged = false }, onDrag = { dragged = true },
                 quiet = true, paintSurface = false)
             .testTag("$tag-track")
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (checked) 0.25f else 0.09f), AppShapeTokens.Pill)) {
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(
+                rail, rail.copy(alpha = rail.alpha * 0.78f))), AppShapeTokens.Pill)) {
             Box(Modifier.offset(x = thumbX, y = 2.dp).size(22.dp)
-                .background(androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceContainerLowest, Color.White, 0.9f), AppShapeTokens.CircleButton)
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White,
+                    androidx.compose.ui.graphics.lerp(colors.primary, Color.White, 0.84f))), AppShapeTokens.CircleButton)
                 .testTag("$tag-thumb"))
         }
     }

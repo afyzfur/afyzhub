@@ -190,34 +190,40 @@ internal fun AnimatedThinkingEffortSelector(
                     val logical = start + length * value / 4f
                     return if (rtl) size.width - logical else logical
                 }
+                // One continuous rail. Its centre, ticks and thumb share the
+                // original pointer mapping and 60dp touch area, including RTL.
                 val outerHeight = (if (glass) 32.dp else 44.dp).toPx()
                 val top = (size.height - outerHeight) / 2f
                 val inset = 5.dp.toPx()
                 val innerHeight = outerHeight - 2f * inset
                 val radius = minOf(innerHeight / 2f, start - inset)
                 val centre = x(displayed.floatValue)
-                if (glass) drawRoundRect(neutral.copy(alpha = 0.065f * alpha), Offset(0f, top),
-                    Size(size.width, outerHeight), CornerRadius(outerHeight / 2f))
+                if (glass) {
+                    drawRoundRect(neutral.copy(alpha = 0.085f * alpha), Offset(0f, top),
+                        Size(size.width, outerHeight), CornerRadius(outerHeight / 2f))
+                    val activeStart = x(0f)
+                    val rail = 6.dp.toPx()
+                    drawRoundRect(primary.copy(alpha = 0.62f * alpha),
+                        Offset(minOf(activeStart, centre) - rail / 2f, y - rail / 2f),
+                        Size(abs(centre - activeStart) + rail, rail), CornerRadius(rail / 2f))
+                }
                 if (!glass) drawRoundRect(inactive.copy(alpha = alpha), Offset(0f, top), Size(size.width, outerHeight), CornerRadius(outerHeight / 2f))
                 if (!glass) drawRoundRect(outline.copy(alpha = 0.5f * alpha), Offset(0.5.dp.toPx(), top + 0.5.dp.toPx()),
                     Size(size.width - 1.dp.toPx(), outerHeight - 1.dp.toPx()), CornerRadius(outerHeight / 2f), style = Stroke(1.dp.toPx()))
                 val fillLeft = if (rtl) centre - radius else inset
                 val fillRight = if (rtl) size.width - inset else centre + radius
-                if (glass) {
-                    drawRoundRect(neutral.copy(alpha = 0.16f * alpha), Offset(fillLeft, top + inset),
-                        Size((fillRight - fillLeft).coerceAtLeast(innerHeight), innerHeight), CornerRadius(radius))
-                } else {
+                if (!glass) {
                     drawRoundRect(primary.copy(alpha = alpha), Offset(fillLeft, top + inset),
                         Size((fillRight - fillLeft).coerceAtLeast(innerHeight), innerHeight), CornerRadius(radius))
                 }
                 repeat(5) { index ->
                     val covered = index <= displayed.floatValue
-                    val tickColor = if (glass) neutral else if (covered) onFill else dot
-                    drawCircle(tickColor.copy(alpha = (if (covered) 0.5f else 0.38f) * alpha), 3.dp.toPx(), Offset(x(index.toFloat()), y))
+                    val tickColor = if (glass && covered) onFill else if (glass) neutral else if (covered) onFill else dot
+                    drawCircle(tickColor.copy(alpha = (if (covered) 0.5f else 0.38f) * alpha), (if (glass) 2.dp else 3.dp).toPx(), Offset(x(index.toFloat()), y))
                 }
                 val knobRadius = (if (glass) 11.dp else 12.5.dp).toPx()
                 drawCircle(Color.Black.copy(alpha = 0.08f * alpha), knobRadius, Offset(centre, y + 1.dp.toPx()))
-                drawCircle((if (glass) lightThumb else thumb).copy(alpha = alpha), knobRadius, Offset(centre, y))
+                drawCircle((if (glass) lerp(primary, lightThumb, 0.89f) else thumb).copy(alpha = alpha), knobRadius, Offset(centre, y))
                 if (glass) {
                     val gleam = Offset(centre - knobRadius * 0.32f, y - knobRadius * 0.40f)
                     drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.44f * alpha),

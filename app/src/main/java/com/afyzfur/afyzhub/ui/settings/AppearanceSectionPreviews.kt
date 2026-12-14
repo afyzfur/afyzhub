@@ -234,10 +234,12 @@ internal fun FloatingPanelsPreview(appearance: ChatAppearance, modifier: Modifie
                             listOf("✓  GPT-4o", "    Claude Sonnet").forEachIndexed { index, name ->
                                 val selected = index == 0
                                 Text(name, Modifier.fillMaxWidth().padding(horizontal = 8.dp)
-                                    .glassControl(androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                                    .glassControl(androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                                         MaterialTheme.colorScheme.primaryContainer, enabled = false,
                                         quiet = true, selected = selected)
-                                    .padding(horizontal = 8.dp, vertical = 8.dp))
+                                    .padding(horizontal = if (appearance.condensedGlass) 12.dp else 8.dp, vertical = 8.dp),
+                                    fontWeight = if (appearance.condensedGlass && selected)
+                                        androidx.compose.ui.text.font.FontWeight.SemiBold else null)
                             }
                         }
                     }
