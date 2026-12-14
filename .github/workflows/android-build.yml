@@ -107,6 +107,9 @@ jobs:
           # Pin the emulator host, not the API 35 system image. Host 37.3.10
           # repeatedly lost the device during Compose capture and drag tests.
           emulator-build: '12414864'
+          # Use HWUI over GLES on the headless runner. Keep hardware canvas, AGSL,
+          # live capture tests and animations enabled without Vulkan interop.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -feature -Vulkan
           disable-animations: false
           # Each suite gets a fresh emulator, avoiding accumulated renderer state.
           script: ./gradlew connectedDebugAndroidTest --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2048m -Dfile.encoding=UTF-8" -Pandroid.testInstrumentationRunnerArguments.class=${{ matrix.classes }} --stacktrace

@@ -111,7 +111,9 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     val contactCallback by rememberUpdatedState(onContactChange)
     val dragCallback by rememberUpdatedState(onDrag)
     val dragThreshold = with(LocalDensity.current) { 6.dp.toPx() }
-    val moving = pressed && !dragSuppressed && (!activateOnDrag || dragStarted)
+    // A tap only updates press semantics, never recompose the lens or move a fading
+    // highlight to a new contact until it actually crosses the drag threshold.
+    val moving = (!activateOnDrag || dragStarted) && pressed && !dragSuppressed
     val displacement = animateOffsetAsState(if (dragSuppressed) Offset.Zero else dragTarget,
         spring(dampingRatio = if (moving) 1f else 0.68f,
             stiffness = if (moving) 1400f else 360f), label = "glass-drag-return")
@@ -175,8 +177,9 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                             Offset(if (horizontalDrag) rubber(delta.x) else 0f, rubber(delta.y)) else Offset.Zero
                         // No per-move cancellable animation. Every delivered move is visible
                         // on the very next frame, including long uninterrupted swipes.
-                        lightPosition.value = contact.position
+                        if (!activateOnDrag || dragStarted) lightPosition.value = contact.position
                     } else {
+                        dragStarted = false
                         dragTarget = Offset.Zero
                         if (event.changes.none { it.pressed }) active = null
                     }
@@ -208,8 +211,10 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     } else Modifier
     val shell = if (split) Modifier.graphicsLayer {
         val stretch = glassStretch(displacement.value, size, density, false)
-        scaleX = contactScale.value + stretch.x
-        scaleY = contactScale.value + stretch.y
+        // Cap compression on long panels so the leading edge still extends.
+        val squeeze = (1f - contactScale.value) * minOf(1f, 72.dp.toPx() / size.maxDimension.coerceAtLeast(1f))
+        scaleX = 1f - squeeze + stretch.x
+        scaleY = 1f - squeeze + stretch.y
         translationX = displacement.value.x * 0.14f
         translationY = displacement.value.y * 0.14f
     }.outsideShadow(shape, floatingPanel = !inputMaterial, dark = dark) else Modifier
