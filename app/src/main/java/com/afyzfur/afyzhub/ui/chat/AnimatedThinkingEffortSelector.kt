@@ -109,8 +109,8 @@ internal fun AnimatedThinkingEffortSelector(
                         duration = (abs(target - clickStart) * 0.05f).coerceIn(0.04f, 0.12f)
                     }
                     val fraction = (elapsed / duration).coerceIn(0f, 1f)
-                    val eased = fraction * fraction * (3f - 2f * fraction)
-                    displayed.floatValue = clickStart + (target - clickStart) * eased
+                    // Only the thumb silhouette springs; the centre travels at a constant speed.
+                    displayed.floatValue = clickStart + (target - clickStart) * fraction
                 }
                 wasDragging = dragging
                 if (dragging ||
