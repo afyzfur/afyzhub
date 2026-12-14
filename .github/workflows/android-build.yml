@@ -69,6 +69,18 @@ jobs:
             app/build/outputs/androidTest-results/
   startup:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: startup
+            classes: com.afyzfur.afyzhub.StartupThemeTest,com.afyzfur.afyzhub.StartupLaunchTest,com.afyzfur.afyzhub.StartupLoadingViewTest
+          - suite: glass
+            classes: com.afyzfur.afyzhub.ui.components.CondensedGlassTest
+          - suite: window-handoff
+            classes: com.afyzfur.afyzhub.ui.components.GlassWindowHandoffTest
+          - suite: top-bubbles
+            classes: com.afyzfur.afyzhub.ui.chat.ChatBubbleTopBarTest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -89,22 +101,13 @@ jobs:
           arch: x86_64
           ram-size: 2048
           disable-animations: false
-          # Keep startup, glass, window and top-bar suites in separate processes; preserve coverage.
-          script: |
-            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.StartupThemeTest,com.afyzfur.afyzhub.StartupLaunchTest,com.afyzfur.afyzhub.StartupLoadingViewTest --stacktrace
-            mkdir -p verification-reports
-            cp -R app/build/outputs/androidTest-results verification-reports/startup
-            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.ui.components.CondensedGlassTest --stacktrace
-            cp -R app/build/outputs/androidTest-results verification-reports/glass
-            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.ui.components.GlassWindowHandoffTest --stacktrace
-            cp -R app/build/outputs/androidTest-results verification-reports/window-handoff
-            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.afyzfur.afyzhub.ui.chat.ChatBubbleTopBarTest --stacktrace
-            cp -R app/build/outputs/androidTest-results verification-reports/top-bubbles
+          # Each suite gets a fresh emulator, avoiding accumulated renderer state.
+          script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=${{ matrix.classes }} --stacktrace
       - name: Upload startup reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: startup-results
+          name: startup-results-${{ matrix.suite }}
           path: |
             verification-reports/
             app/build/reports/androidTests/
