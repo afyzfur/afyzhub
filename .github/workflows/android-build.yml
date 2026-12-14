@@ -98,21 +98,31 @@ jobs:
         run: |
           ./gradlew assembleDebug assembleDebugAndroidTest --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2048m -Dfile.encoding=UTF-8" --stacktrace
           ./gradlew --stop
+      - name: Prepare Mesa for repeated Compose capture on API 35
+        if: matrix.suite == 'glass'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri libegl1 libgl1
+          Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp > "$RUNNER_TEMP/xvfb.log" 2>&1 &
+          echo 'DISPLAY=:99' >> "$GITHUB_ENV"
+          echo 'LIBGL_ALWAYS_SOFTWARE=1' >> "$GITHUB_ENV"
+          echo 'ANDROID_EMULATOR_USE_SYSTEM_LIBS=1' >> "$GITHUB_ENV"
       - name: Android 12+ startup and theme regressions
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
           ram-size: 2048
-          # Pin the emulator host, not the API 35 system image. Host 37.3.10
-          # repeatedly lost the device during Compose capture and drag tests.
+          # Keep AGSL and accelerated HWUI. Use Mesa instead of the bundled
+          # SwiftShader for the long suite that repeatedly loses the emulator.
           emulator-build: '12414864'
-          # Use HWUI over GLES on the headless runner. Keep hardware canvas, AGSL,
-          # live capture tests and animations enabled without Vulkan interop.
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -feature -Vulkan
+          emulator-options: -no-window -gpu ${{ matrix.suite == 'glass' && 'host' || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim -feature -Vulkan
           disable-animations: false
           # Each suite gets a fresh emulator, avoiding accumulated renderer state.
-          script: ./gradlew connectedDebugAndroidTest --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2048m -Dfile.encoding=UTF-8" -Pandroid.testInstrumentationRunnerArguments.class=${{ matrix.classes }} --stacktrace
+          script: |
+            mkdir -p verification-reports
+            adb logcat -v threadtime AndroidRuntime:E TestRunner:I ActivityManager:W libc:F '*:S' > verification-reports/test-runner.log 2>&1 &
+            ./gradlew connectedDebugAndroidTest --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2048m -Dfile.encoding=UTF-8" -Pandroid.testInstrumentationRunnerArguments.class=${{ matrix.classes }} --stacktrace
       - name: Upload startup reports
         if: always()
         uses: actions/upload-artifact@v4
