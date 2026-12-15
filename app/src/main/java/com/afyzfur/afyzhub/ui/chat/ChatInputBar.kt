@@ -479,8 +479,17 @@ private fun SendButton(
  */
 @Composable
 private fun Modifier.inputControlGlass(shape: androidx.compose.ui.graphics.Shape,
-    tint: Color, enabled: Boolean, onContactChange: (Boolean) -> Unit, onDrag: () -> Unit = {}): Modifier =
-    glassControl(shape, tint, enabled, onContactChange, onDrag, activateOnDrag = true)
+    tint: Color, enabled: Boolean, onContactChange: (Boolean) -> Unit, onDrag: () -> Unit = {}): Modifier {
+    if (!LocalGlassEnabled.current) return this
+    // All three input actions share one tonal skin. Theme colors carry contrast;
+    // highlight and shade strength stay identical in light and dark palettes.
+    val top = androidx.compose.ui.graphics.lerp(tint, Color.White, 0.12f)
+    val bottom = androidx.compose.ui.graphics.lerp(tint, Color.Black, 0.06f)
+    return glassControl(shape, tint, enabled, onContactChange, onDrag,
+        paintSurface = false, activateOnDrag = true)
+        .then(Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(top, tint, bottom)), shape))
+}
 
 /** Shared visible height keeps the model circle and effort capsule on one rhythm.
  * Respect enlarged text instead of forcing its line box into a clipped fixed height. */
