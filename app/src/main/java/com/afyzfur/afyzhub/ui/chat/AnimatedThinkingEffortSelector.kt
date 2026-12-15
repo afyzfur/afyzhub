@@ -213,7 +213,7 @@ internal fun AnimatedThinkingEffortSelector(
                     // One rail, no second enclosing capsule. Draw both sections
                     // to the same centre so there is never a gap under the thumb.
                     val pressure = grip.value.coerceIn(0f, 1f)
-                    val height = (8f + pressure * 2f).dp.toPx()
+                    val height = (18f + pressure * 2f).dp.toPx()
                     val cap = height / 2f
                     val left = minOf(x(0f), x(4f))
                     val railWidth = abs(x(4f) - x(0f)) + height
@@ -226,15 +226,15 @@ internal fun AnimatedThinkingEffortSelector(
                         val covered = index <= displayed.floatValue
                         val tick = if (covered) onFill else neutral
                         drawCircle(tick.copy(alpha = alpha * if (covered) 0.66f else 0.38f),
-                            1.6.dp.toPx(), Offset(x(index.toFloat()), y))
+                            2.dp.toPx(), Offset(x(index.toFloat()), y))
                     }
-                    val rx = (12f + 3f * pressure).dp.toPx()
-                    val ry = (12f + pressure).dp.toPx()
+                    val rx = (16f + 2f * pressure).dp.toPx()
+                    val ry = (16f + pressure).dp.toPx()
                     val origin = Offset(centre - rx, y - ry)
                     val extent = Size(rx * 2f, ry * 2f)
                     val round = CornerRadius(ry)
                     drawRoundRect(Color.Black.copy(alpha = 0.12f * alpha), origin + Offset(0f, 1.5.dp.toPx()), extent, round)
-                    drawRoundRect(Brush.verticalGradient(listOf(Color.White, lerp(primary, lightThumb, 0.84f)),
+                    drawRoundRect(Brush.verticalGradient(listOf(lerp(lightThumb, Color.White, 0.35f), lerp(primary, lightThumb, 0.88f)),
                         startY = y - ry, endY = y + ry), origin, extent, round, alpha = alpha)
                     drawRoundRect(primary.copy(alpha = 0.32f * alpha), origin, extent, round,
                         style = Stroke(0.8.dp.toPx()))
