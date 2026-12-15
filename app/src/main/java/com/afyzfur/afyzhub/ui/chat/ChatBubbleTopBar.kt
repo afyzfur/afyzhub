@@ -34,7 +34,6 @@ import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 @Composable
 internal fun ChatBubbleTopBar(
     title: String?,
-    modelLabel: String,
     transparent: Boolean,
     onOpenDrawer: () -> Unit,
     onReadTitle: () -> Unit,
@@ -45,10 +44,9 @@ internal fun ChatBubbleTopBar(
     val glass = LocalGlassEnabled.current
     val colors = MaterialTheme.colorScheme
     val backdropLimit = if (transparent) 2f else 1f
-    val primaryStyle = MaterialTheme.typography.titleSmall
-    val secondaryStyle = MaterialTheme.typography.labelSmall
+    val titleStyle = MaterialTheme.typography.titleMedium
     val height = with(LocalDensity.current) {
-        maxOf(48.dp, primaryStyle.lineHeight.toDp() + secondaryStyle.lineHeight.toDp() + 12.dp)
+        maxOf(48.dp, titleStyle.lineHeight.toDp() + 16.dp)
     }
     Row(
         modifier.fillMaxWidth()
@@ -74,12 +72,10 @@ internal fun ChatBubbleTopBar(
             Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.ui_0bb4ba2d2e46),
                 tint = colors.onSurface, modifier = Modifier.align(Alignment.Center).size(22.dp))
         }
-        // Bound long titles by the remaining width but wrap short ones. The full
-        // row still excludes drawer swipes, including the uncovered wallpaper.
         var titleDragged by remember { mutableStateOf(false) }
         GlassPlate(
             shape = AppShapeTokens.Pill, transparency = if (transparent) 0.49f else 0f,
-            modifier = Modifier.weight(1f, fill = false).height(height).widthIn(min = height).testTag("chat-title-bubble"),
+            modifier = Modifier.weight(1f).height(height).testTag("chat-title-bubble"),
             compactTop = true, sourceLimit = backdropLimit, interactionEnabled = !previewOnly, dragLimit = 8.dp,
             onContactChange = { if (it) titleDragged = false }, onDrag = { titleDragged = true },
             action = Modifier.then(if (glass) Modifier else Modifier.clip(AppShapeTokens.Pill)
@@ -88,15 +84,16 @@ internal fun ChatBubbleTopBar(
                     indication = if (glass) null else ripple(), enabled = !previewOnly && !title.isNullOrBlank(),
                     role = Role.Button) { if (!glass || !titleDragged) onReadTitle() }
         ) {
-            Column(Modifier.fillMaxHeight().clip(AppShapeTokens.Pill).padding(horizontal = 14.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.Center) {
-                Text(title?.takeIf { it.isNotBlank() } ?: "AfyzHub",
-                    style = primaryStyle, fontWeight = FontWeight.SemiBold, color = colors.onSurface,
-                    maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
-                    modifier = Modifier.testTag("chat-top-title").horizontalScroll(rememberScrollState()))
-                Text(modelLabel, style = secondaryStyle, color = colors.onSurfaceVariant,
-                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("chat-top-subtitle"))
+            // Centre short titles in the capsule. Constrain the scroll viewport,
+            // not the text, so the beginning of a long title is always reachable.
+            Box(Modifier.fillMaxSize().clip(AppShapeTokens.Pill).padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center) {
+                key(title) {
+                    Text(title?.takeIf { it.isNotBlank() } ?: "AfyzHub",
+                        style = titleStyle, fontWeight = FontWeight.SemiBold, color = colors.onSurface,
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+                        modifier = Modifier.testTag("chat-top-title").horizontalScroll(rememberScrollState()))
+                }
             }
         }
     }

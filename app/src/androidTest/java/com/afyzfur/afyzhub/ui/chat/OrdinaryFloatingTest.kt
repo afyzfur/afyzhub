@@ -36,7 +36,7 @@ class OrdinaryFloatingTest {
         val message = Message(1, 1, "last message", Constants.ROLE_ASSISTANT, createdAt = 0L)
         compose.setContent {
             MaterialTheme {
-                ChatContent(title = "test", modelLabel = "test", providerLabel = "test", modelName = "test",
+                ChatContent(title = "test", providerLabel = "test", modelName = "test",
                     searchEngine = "bing", thinkingEnabled = false, thinkingEffort = ThinkingEffort.DEFAULT,
                     onOpenThinkingSettings = {}, appearance = appearance, quickPrompts = emptyList(), shufflePrompts = false,
                     displayOptions = MessageDisplayOptions(showTimestamp = false, showTokenUsage = false),

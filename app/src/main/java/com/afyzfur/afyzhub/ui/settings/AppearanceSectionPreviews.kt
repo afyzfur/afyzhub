@@ -172,7 +172,6 @@ internal fun InputPreview(appearance: ChatAppearance, brush: Brush = Brush.linea
             Column(Modifier.fillMaxSize()) {
                 com.afyzfur.afyzhub.ui.chat.ChatBubbleTopBar(
                     title = stringResource(R.string.appearance_preview_title),
-                    modelLabel = stringResource(R.string.appearance_preview_subtitle),
                     transparent = appearance.transparentTopBar,
                     onOpenDrawer = {}, onReadTitle = {}, applyWindowInsets = false,
                     previewOnly = true, modifier = Modifier.testTag("preview-top-bar")

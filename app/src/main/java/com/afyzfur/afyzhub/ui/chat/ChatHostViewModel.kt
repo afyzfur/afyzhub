@@ -40,10 +40,10 @@ class ChatHostViewModel(
     val conversations: StateFlow<List<ConversationItem>> = _conversations.asStateFlow()
 
     /**
-     * 当前生效的提供商与模型配置，供顶栏显示。
+     * 当前生效的提供商与模型配置，供输入栏与抽屉使用。
      *
      * 直接复用 SettingsRepository 已有的 StateFlow，不另建缓存——
-     * 设置页改动后顶栏需要立即反映。
+     * 设置页改动后聊天页需要立即反映。
      */
     val settings: StateFlow<AppSettings> = settingsRepository.settings
 

@@ -309,11 +309,7 @@ fun ChatInputBar(
 
                 Spacer(Modifier.width(8.dp))
 
-                // 生成中显示具体阶段，替代提供商名——后者在等待期间
-                // 不提供任何新信息，而用户此时最想知道的是进行到哪一步
-                // 只在生成中显示阶段文字。空闲时这里曾显示配置组名，
-                // 但那个信息在顶栏副标题里已经有了，重复占位还容易
-                // 被误当成可切换的按钮
+                // 这里仅显示生成阶段，空闲时不占位。
                 if (statusLabel.isNotEmpty()) {
                     Text(
                         text = statusLabel,

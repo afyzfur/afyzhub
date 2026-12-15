@@ -371,7 +371,6 @@ fun ChatScreen(
         ChatContent(
             title = currentTitle,
             onTopBarBounds = reportTopBarBounds,
-            modelLabel = "${settings.model} · $profileName",
             providerLabel = profileName,
             modelName = settings.model,
             searchEngine = settings.searchEngine,

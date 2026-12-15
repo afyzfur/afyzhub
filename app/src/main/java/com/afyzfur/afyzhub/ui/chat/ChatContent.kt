@@ -91,7 +91,7 @@ import org.koin.androidx.compose.koinViewModel
  * 聊天页主体内容，与抽屉解耦。
  *
  * 阶段 3 改动：
- * - 顶栏为分离的抽屉圆泡与双行标题胶囊，副标题为模型与提供商
+ * - 顶栏为分离的抽屉圆泡与单行会话标题胶囊，标题占满剩余宽度
  * - 空会话交给 EmptyChatContent，不再是一行灰字
  * - 消息渲染交给 MessageBlock，助手消息全宽
  * - 输入区交给 ChatInputBar，单一圆角容器
@@ -100,7 +100,6 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 internal fun ChatContent(
     title: String?,
-    modelLabel: String,
     providerLabel: String,
     modelName: String,
     searchEngine: String,
@@ -175,7 +174,6 @@ internal fun ChatContent(
                         onTopBarBounds(Rect(coordinates.positionOnScreen(), coordinates.size.toSize()))
                     },
                     title = title,
-                    modelLabel = modelLabel,
                     transparent = appearance.transparentTopBar,
                     onOpenDrawer = onOpenDrawer,
                     onReadTitle = { readingTitle = true }
