@@ -223,8 +223,8 @@ fun ChatScreen(
 
     val memorySnapshot by hostViewModel.memorySnapshot.collectAsState()
     // Input and streamed tokens must not rescan history or allocate a memory list.
-    val currentTitle = remember(conversations, currentConversationId) {
-        conversations.firstOrNull { it.id == currentConversationId }?.title
+    val currentItem = remember(conversations, currentConversationId) {
+        conversations.firstOrNull { it.id == currentConversationId }
     }
     val memoryTopics = remember(memorySnapshot) {
         if (memorySnapshot.enabled) memorySnapshot.items.map { it.content } else emptyList()
@@ -369,7 +369,10 @@ fun ChatScreen(
     ) {
 
         ChatContent(
-            title = currentTitle,
+            title = currentItem?.title,
+            // Match the drawer's edited description, but never substitute the last message.
+            summary = currentItem?.note?.takeIf { it.isNotBlank() } ?: currentItem?.summary,
+            conversationId = currentConversationId,
             onTopBarBounds = reportTopBarBounds,
             providerLabel = profileName,
             modelName = settings.model,

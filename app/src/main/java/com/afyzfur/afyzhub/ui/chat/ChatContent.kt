@@ -91,7 +91,7 @@ import org.koin.androidx.compose.koinViewModel
  * 聊天页主体内容，与抽屉解耦。
  *
  * 阶段 3 改动：
- * - 顶栏为分离的抽屉圆泡与单行会话标题胶囊，标题占满剩余宽度
+ * - 顶栏为分离的抽屉圆泡与会话标题胶囊，有摘要时在标题下方显示
  * - 空会话交给 EmptyChatContent，不再是一行灰字
  * - 消息渲染交给 MessageBlock，助手消息全宽
  * - 输入区交给 ChatInputBar，单一圆角容器
@@ -137,11 +137,17 @@ internal fun ChatContent(
     onLongPress: (Message) -> Unit,
     onRetry: (Long) -> Unit,
     onClearError: () -> Unit,
-    onTopBarBounds: (Rect?) -> Unit = {}
+    onTopBarBounds: (Rect?) -> Unit = {},
+    summary: String? = null,
+    conversationId: Long? = null
 ) {
     DisposableEffect(onTopBarBounds) { onDispose { onTopBarBounds(null) } }
-    var readingTitle by remember { mutableStateOf(false) }
-    if (readingTitle && title != null) ConversationTextDialog(title, onDismiss = { readingTitle = false })
+    var readingTitle by remember(conversationId) { mutableStateOf(false) }
+    if (readingTitle) {
+        ConversationTextDialog(title?.takeIf { it.isNotBlank() } ?: "AfyzHub", summary.orEmpty()) {
+            readingTitle = false
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         // 背景图铺满整个页面（含系统栏区域）。图片与效果的组合逻辑
@@ -174,6 +180,8 @@ internal fun ChatContent(
                         onTopBarBounds(Rect(coordinates.positionOnScreen(), coordinates.size.toSize()))
                     },
                     title = title,
+                    summary = summary,
+                    conversationId = conversationId,
                     transparent = appearance.transparentTopBar,
                     onOpenDrawer = onOpenDrawer,
                     onReadTitle = { readingTitle = true }

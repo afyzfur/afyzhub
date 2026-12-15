@@ -108,7 +108,7 @@ class ChatBubbleTopBarTest {
         compose.setContent { MaterialTheme {
             val state = remember { HazeState() }
             CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
-                ChatContent(title = "Test", providerLabel = "Provider", modelName = "Model",
+                ChatContent(title = "Test", summary = "本次会话的摘要", providerLabel = "Provider", modelName = "Model",
                     searchEngine = "bing", thinkingEnabled = false,
                     thinkingEffort = com.afyzfur.afyzhub.domain.model.ThinkingEffort.DEFAULT,
                     onOpenThinkingSettings = {}, appearance = appearance, quickPrompts = emptyList(), shufflePrompts = false,
@@ -134,6 +134,10 @@ class ChatBubbleTopBarTest {
         val model = compose.onNodeWithTag("model-picker-button", true).fetchSemanticsNode().boundsInRoot
         val effort = compose.onNodeWithTag("thinking-effort-button", true).fetchSemanticsNode().boundsInRoot
         assertEquals(8f * compose.density.density, effort.left - model.right, 1.5f)
+        compose.onNodeWithTag("chat-top-summary", true).assertTextEquals("本次会话的摘要")
+        compose.onNodeWithTag("chat-title-bubble").performClick()
+        compose.onNode(hasText("本次会话的摘要") and hasAnyAncestor(isDialog()), useUnmergedTree = true)
+            .assertIsDisplayed()
     }
 
     @Test fun transparentBubblesSeeLiveMessagesButNotTheEditor() {
@@ -239,7 +243,7 @@ class ChatBubbleTopBarTest {
         val menu = bounds("chat-drawer-bubble")
         val pill = bounds("chat-title-bubble")
         val dp = compose.density.density
-        assertEquals(2f * dp, pill.left - menu.right, 1f)
+        assertEquals(8f * dp, pill.left - menu.right, 1f)
         assertEquals(bounds("chat-top-bubbles").right - 14f * dp, pill.right, 1f)
         val text = bounds("chat-top-title")
         assertEquals(pill.center.x, text.center.x, 1f)
@@ -256,6 +260,42 @@ class ChatBubbleTopBarTest {
         assertTrue(label.fetchSemanticsNode().config[axis].value() > 0f)
         compose.runOnIdle { title = "另一条长标题".repeat(9) }
         assertEquals(0f, label.fetchSemanticsNode().config[axis].value(), 0.1f)
+    }
+
+    @Test fun summaryArrivesBelowTitleAndScrollsIndependentlyAtLargeFont() {
+        var summary by mutableStateOf<String?>(null)
+        var id by mutableStateOf(1L)
+        val longText = "讨论周末出行路线和行程安排".repeat(5)
+        compose.setContent { MaterialTheme {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, 2f)) {
+                Box(Modifier.width(320.dp)) {
+                    ChatBubbleTopBar("很长的会话标题".repeat(5), true, {}, {}, applyWindowInsets = false,
+                        summary = summary, conversationId = id)
+                }
+            }
+        } }
+        val detail = compose.onNodeWithTag("chat-top-summary", true)
+        val title = compose.onNodeWithTag("chat-top-title", true)
+        val pill = compose.onNodeWithTag("chat-title-bubble")
+        detail.assertDoesNotExist()
+        compose.runOnIdle { summary = longText }
+        detail.assertTextEquals(longText)
+        val bounds = pill.fetchSemanticsNode().boundsInRoot
+        val first = title.fetchSemanticsNode().boundsInRoot
+        val second = detail.fetchSemanticsNode().boundsInRoot
+        assertTrue(first.top >= bounds.top && second.top >= first.bottom - 1f && second.bottom <= bounds.bottom)
+        assertEquals(bounds.height, compose.onNodeWithTag("chat-drawer-bubble").fetchSemanticsNode().boundsInRoot.height, 1f)
+        val axis = androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange
+        detail.performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        assertTrue(detail.fetchSemanticsNode().config[axis].value() > 0f)
+        assertEquals(0f, title.fetchSemanticsNode().config[axis].value(), 0.1f)
+        compose.runOnIdle { id = 2L }
+        assertEquals(0f, detail.fetchSemanticsNode().config[axis].value(), 0.1f)
+        compose.runOnIdle { summary = "   " }
+        detail.assertDoesNotExist()
+        assertEquals(pill.fetchSemanticsNode().boundsInRoot.center.y, title.fetchSemanticsNode().boundsInRoot.center.y, 1f)
     }
 
     @Test fun narrowLargeFontKeepsOneCenteredLineInsideBothEqualHeightBubbles() {
@@ -283,12 +323,13 @@ class ChatBubbleTopBarTest {
         compose.setContent { MaterialTheme {
             Box(Modifier.fillMaxWidth().testTag("preview-root").background(Color.Magenta)) {
                 ChatBubbleTopBar("预览标题", transparent, { clicks++ }, { clicks++ },
-                    applyWindowInsets = false, previewOnly = true)
+                    applyWindowInsets = false, previewOnly = true, summary = "预览摘要")
             }
         } }
         val menu = compose.onNodeWithTag("chat-drawer-bubble")
         val pill = compose.onNodeWithTag("chat-title-bubble")
         menu.assertIsNotEnabled(); pill.assertIsNotEnabled()
+        compose.onNodeWithTag("chat-top-summary", true).assertTextEquals("预览摘要")
         compose.onNodeWithTag("chat-top-title", true).assertTextEquals("预览标题")
         compose.onNodeWithTag("chat-top-subtitle", true).assertDoesNotExist()
         val before = menu.captureToImage().toPixelMap()

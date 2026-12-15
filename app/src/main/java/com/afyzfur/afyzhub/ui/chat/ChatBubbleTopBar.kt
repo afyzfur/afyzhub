@@ -39,14 +39,24 @@ internal fun ChatBubbleTopBar(
     onReadTitle: () -> Unit,
     modifier: Modifier = Modifier,
     applyWindowInsets: Boolean = true,
-    previewOnly: Boolean = false
+    previewOnly: Boolean = false,
+    summary: String? = null,
+    conversationId: Long? = null
 ) {
     val glass = LocalGlassEnabled.current
     val colors = MaterialTheme.colorScheme
     val backdropLimit = if (transparent) 2f else 1f
-    val titleStyle = MaterialTheme.typography.titleMedium
+    val description = remember(summary) {
+        summary?.takeIf { it.isNotBlank() }?.let { previewOf(it) }
+            ?.takeUnless { it.isBlank() || it == THINKING_PREVIEW }
+    }
+    val titleStyle = if (description == null) MaterialTheme.typography.titleMedium
+        else MaterialTheme.typography.titleSmall
+    val summaryStyle = MaterialTheme.typography.bodySmall
     val height = with(LocalDensity.current) {
-        maxOf(48.dp, titleStyle.lineHeight.toDp() + 16.dp)
+        val lines = titleStyle.lineHeight.toDp() + if (description == null) 16.dp
+            else summaryStyle.lineHeight.toDp() + 12.dp
+        maxOf(48.dp, lines)
     }
     Row(
         modifier.fillMaxWidth()
@@ -54,7 +64,7 @@ internal fun ChatBubbleTopBar(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)) else Modifier)
             .testTag("chat-top-bubbles")
             .padding(horizontal = 14.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         var drawerDragged by remember { mutableStateOf(false) }
@@ -81,18 +91,26 @@ internal fun ChatBubbleTopBar(
             action = Modifier.then(if (glass) Modifier else Modifier.clip(AppShapeTokens.Pill)
                 .background(colors.surfaceContainerHigh.copy(alpha = if (transparent) 0.82f else 1f)))
                 .clickable(interactionSource = remember { MutableInteractionSource() },
-                    indication = if (glass) null else ripple(), enabled = !previewOnly && !title.isNullOrBlank(),
+                    indication = if (glass) null else ripple(), enabled = !previewOnly && (!title.isNullOrBlank() || description != null),
                     role = Role.Button) { if (!glass || !titleDragged) onReadTitle() }
         ) {
-            // Centre short titles in the capsule. Constrain the scroll viewport,
-            // not the text, so the beginning of a long title is always reachable.
-            Box(Modifier.fillMaxSize().clip(AppShapeTokens.Pill).padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center) {
-                key(title) {
+            // Each line has its own scroll viewport. Keep the entire plate stable
+            // when asynchronous metadata arrives or the active conversation changes.
+            Column(Modifier.fillMaxSize().clip(AppShapeTokens.Pill).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                key(conversationId, title) {
                     Text(title?.takeIf { it.isNotBlank() } ?: "AfyzHub",
                         style = titleStyle, fontWeight = FontWeight.SemiBold, color = colors.onSurface,
                         maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
                         modifier = Modifier.testTag("chat-top-title").horizontalScroll(rememberScrollState()))
+                }
+                if (description != null) {
+                    key(conversationId, description) {
+                        Text(description, style = summaryStyle, color = colors.onSurfaceVariant,
+                            maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+                            modifier = Modifier.testTag("chat-top-summary").horizontalScroll(rememberScrollState()))
+                    }
                 }
             }
         }
