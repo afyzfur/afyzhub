@@ -187,8 +187,8 @@ class HttpTransport(
                     val line = try {
                         source.readUtf8Line() ?: break
                     } catch (e: InterruptedIOException) {
-                        // 空闲超时视为流正常结束，而非错误——
-                        // 已收到的内容是完整回复，只是服务端没发结束标记
+                        // Initial timeout is a failure; cancellation must also propagate.
+                        if (!receivedAny || !currentCoroutineContext().isActive) throw e
                         break
                     }
 

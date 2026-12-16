@@ -128,7 +128,7 @@ class ChatViewModel(
      */
     fun sendMessage(content: String, resolveConversationId: suspend () -> Long) {
         val text = content.trim()
-        if (text.isEmpty() || _isLoading.value) return
+        if (text.isEmpty() || _isLoading.value || sendJob?.isCompleted == false) return
 
         // 立即置位，防止连续点击发送在协程启动前穿透上面的判断
         _isLoading.value = true
@@ -174,6 +174,10 @@ class ChatViewModel(
                     .onFailure { e ->
                         _error.value = e.message ?: "发送失败"
                     }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _error.value = e.message ?: "操作失败，请稍后重试"
             } finally {
                 _isLoading.value = false
                 _sendPhase.value = SendPhase.IDLE
@@ -272,7 +276,7 @@ class ChatViewModel(
      */
     fun stopGenerating() {
         val job = sendJob ?: return
-        sendJob = null
+        // Retain ownership until cancellation and database cleanup finish.
         job.cancel()
 
         // 立即复位而不等协程的 finally：取消是异步的，
@@ -288,10 +292,10 @@ class ChatViewModel(
 
     /** 重发一条失败的用户消息。 */
     fun retryMessage(messageId: Long) {
-        if (_isLoading.value) return
+        if (_isLoading.value || sendJob?.isCompleted == false) return
+        _isLoading.value = true
+        _sendPhase.value = SendPhase.CONNECTING
         sendJob = viewModelScope.launch {
-            _isLoading.value = true
-            _sendPhase.value = SendPhase.CONNECTING
             _error.value = null
             try {
                 repository.retryMessage(messageId) { phase ->
@@ -299,6 +303,10 @@ class ChatViewModel(
                 }.onFailure { e ->
                     _error.value = e.message ?: "重试失败"
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _error.value = e.message ?: "操作失败，请稍后重试"
             } finally {
                 _isLoading.value = false
                 _sendPhase.value = SendPhase.IDLE
@@ -372,7 +380,7 @@ class ChatViewModel(
         resolveConversationId: suspend () -> Long
     ) {
         val text = content.trim()
-        if (text.isEmpty() || _isLoading.value) return
+        if (text.isEmpty() || _isLoading.value || sendJob?.isCompleted == false) return
         _isLoading.value = true
         _sendPhase.value = SendPhase.CONNECTING
         sendJob = viewModelScope.launch {
@@ -397,6 +405,10 @@ class ChatViewModel(
                     .onFailure { e ->
                         _error.value = e.message ?: "发送失败"
                     }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _error.value = e.message ?: "操作失败，请稍后重试"
             } finally {
                 _isLoading.value = false
                 _sendPhase.value = SendPhase.IDLE
@@ -418,6 +430,10 @@ class ChatViewModel(
                 }.onFailure { e ->
                     _error.value = e.message ?: "重新生成失败"
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _error.value = e.message ?: "操作失败，请稍后重试"
             } finally {
                 _isLoading.value = false
                 _sendPhase.value = SendPhase.IDLE

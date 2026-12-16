@@ -86,6 +86,8 @@ internal class ChatStreamCollector {
                             }
                         }
                     }
+                    // Avoid exposing half of a UTF-16 surrogate pair.
+                    cut = safeRevealBoundary(full, cut)
                     snapshot = full.substring(0, cut)
                     finished = networkDone && revealed >= builder.length
                 }
@@ -120,4 +122,10 @@ internal class ChatStreamCollector {
         return CompletionResult(content = builder.toString(), usage = usage)
     }
 
+}
+
+internal fun safeRevealBoundary(text: String, requested: Int): Int {
+    val cut = requested.coerceIn(0, text.length)
+    return if (cut > 0 && cut < text.length &&
+        Character.isHighSurrogate(text[cut - 1]) && Character.isLowSurrogate(text[cut])) cut - 1 else cut
 }
