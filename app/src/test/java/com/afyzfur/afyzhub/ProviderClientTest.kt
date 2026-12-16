@@ -698,8 +698,8 @@ class CacheUsageRegressionTest {
 class GenerationClientTest {
     @Test fun parametersReachBothModesForAllProtocols() = runTest {
         val values = mapOf("max_tokens" to 5000.0, "temperature" to 0.4, "top_p" to 0.8, "top_k" to 30.0, "presence_penalty" to 0.5)
-        for (provider in AiProvider.entries.filter { it != AiProvider.OPENAI_RESPONSES }) for (stream in listOf(false, true)) {
-            val transport = FakeTransport(response = "{}")
+        for (provider in AiProvider.entries) for (stream in listOf(false, true)) {
+            val transport = FakeTransport(response = "{}", sseLines = if (provider == AiProvider.OPENAI_RESPONSES) listOf("""{"type":"response.completed","response":{"status":"completed","output":[]}}""") else emptyList())
             val settings = AppSettings(provider = provider, model = "ordinary-model", generationParameters =
                 com.afyzfur.afyzhub.data.settings.GenerationParameters(values, true, "{\"seed\":42}"))
             val client = when (provider) {
@@ -715,7 +715,7 @@ class GenerationClientTest {
             if (provider == AiProvider.ANTHROPIC) assertNull(target["temperature"])
             else assertEquals("0.4", target["temperature"]?.jsonPrimitive?.content)
             assertEquals("42", target["seed"]?.jsonPrimitive?.content)
-            assertEquals("5000", target[if (provider == AiProvider.GEMINI) "maxOutputTokens" else "max_tokens"]?.jsonPrimitive?.content)
+            assertEquals("5000", target[if (provider == AiProvider.GEMINI) "maxOutputTokens" else if (provider == AiProvider.OPENAI_RESPONSES) "max_output_tokens" else "max_tokens"]?.jsonPrimitive?.content)
             assertEquals("0.8", target[if (provider == AiProvider.GEMINI) "topP" else "top_p"]?.jsonPrimitive?.content)
             if (provider == AiProvider.GEMINI) assertEquals("0.5", target["presencePenalty"]?.jsonPrimitive?.content)
             if (provider == AiProvider.ANTHROPIC) assertNull(target["presence_penalty"])
