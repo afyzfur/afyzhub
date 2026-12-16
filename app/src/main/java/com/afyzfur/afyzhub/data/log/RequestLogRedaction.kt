@@ -29,7 +29,7 @@ private fun redactJson(element: JsonElement): JsonElement = when (element) {
         element.forEach { (key, value) ->
             put(key, if (key.lowercase() in BODY_SENSITIVE_KEYS) JsonPrimitive(REDACTED_REQUEST_VALUE) else if (key in setOf("inlineData", "inline_data", "source") && value is JsonObject && (value.containsKey("data"))) {
                 JsonObject(value + ("data" to JsonPrimitive("[image data omitted]")))
-            } else if (key == "url" && value is JsonPrimitive && value.content.startsWith("data:image/")) {
+            } else if (key in setOf("url", "image_url") && value is JsonPrimitive && value.content.startsWith("data:image/")) {
                 JsonPrimitive("[image data omitted]")
             } else redactJson(value))
         }

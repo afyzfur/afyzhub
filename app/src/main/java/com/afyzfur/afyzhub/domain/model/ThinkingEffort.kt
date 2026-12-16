@@ -42,6 +42,7 @@ enum class ThinkingEffort(
         fun supportsNativeThinking(provider: AiProvider, model: String): Boolean {
             val normalized = canonicalModelName(model)
             return when (provider) {
+                AiProvider.OPENAI_RESPONSES -> isNativeOpenAiReasoner(model)
                 AiProvider.OPENAI -> isNativeOpenAiReasoner(model) || normalized.startsWith("deepseek-r1") ||
                     normalized == "deepseek-reasoner" || normalized.startsWith("deepseek-v3.1") || normalized.startsWith("deepseek-v3.2") ||
                     normalized == "deepseek-chat" || normalized.startsWith("qwen3") || normalized.startsWith("qwen-plus") ||

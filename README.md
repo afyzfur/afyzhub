@@ -136,3 +136,7 @@ PR 不读取签名凭据。安装标识与 namespace 保持 `com.afyzhub.chat`�
 输入栏「＋」可选择图片，每条最多 4 张，单张原图上限 20MB；图片自动校正方向并压缩为 JPEG，透明区域使用白底。可只发送图片，也可配合文字提问。发送前可预览、移除，历史消息可点击放大和双指缩放；重试及后续上下文继续携带图片。需选择支持视觉输入的模型及服务，纯文本模型可能拒绝图片请求。
 
 图片保存在应用私有目录，不依赖临时相册授权；清除应用数据或卸载会删除附件。当前不支持视频、音频和文档附件，也不包含 AI 生图。
+
+### 接口协议
+
+支持 OpenAI通用（Chat Completions）、OpenAI Responses通用（Responses API）、Gemini通用（generateContent）、Anthropic通用（Messages API）。按服务实际提供的协议选择；Responses 使用 /v1/responses，支持文字、图片输入、流式正文及接口公开的思考摘要。已有协议配置保持原值。

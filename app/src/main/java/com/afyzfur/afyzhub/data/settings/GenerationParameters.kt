@@ -41,7 +41,9 @@ enum class GenerationParameter(
     FREQUENCY("frequency_penalty", "频率惩罚", "按出现次数减少重复词语；适用于 OpenAI 兼容协议与 Gemini。", -2.0, 2.0, 0.0, category = 2),
     REPETITION("repetition_penalty", "重复惩罚", "1 表示不惩罚，大于 1 减少重复；需要 OpenAI 兼容服务支持此扩展。", 0.01, 100.0, 1.0, category = 2);
 
-    fun supported(provider: AiProvider): Boolean = when (this) {
+    fun supported(provider: AiProvider): Boolean = if (provider == AiProvider.OPENAI_RESPONSES) {
+        this in setOf(MAX_TOKENS, TEMPERATURE, TOP_P)
+    } else when (this) {
         REPETITION -> provider == AiProvider.OPENAI
         PRESENCE, FREQUENCY -> provider != AiProvider.ANTHROPIC
         else -> true
@@ -57,11 +59,11 @@ enum class GenerationParameter(
         PRESENCE -> "presencePenalty"
         FREQUENCY -> "frequencyPenalty"
         else -> apiName
-    } else apiName
+    } else if (provider == AiProvider.OPENAI_RESPONSES && this == MAX_TOKENS) "max_output_tokens" else apiName
 }
 
 private val protectedParameterNames = setOf(
-    "model", "messages", "stream", "stream_options", "contents", "system", "systemInstruction",
+    "input", "instructions", "store", "previous_response_id", "reasoning", "max_output_tokens", "model", "messages", "stream", "stream_options", "contents", "system", "systemInstruction",
     "generationConfig", "tools", "tool_choice", "thinking", "thinkingConfig", "reasoning_effort",
     "max_tokens", "max_completion_tokens", "maxOutputTokens", "temperature", "top_p", "topP", "top_k", "topK",
     "presence_penalty", "frequency_penalty", "repetition_penalty", "presencePenalty", "frequencyPenalty"

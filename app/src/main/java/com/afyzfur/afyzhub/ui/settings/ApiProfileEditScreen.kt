@@ -165,7 +165,7 @@ fun ApiProfileEditScreen(
                         icon = IconKey,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_219c099b6e14),
                         subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_4c8afa7576a9),
-                        options = AiProvider.entries,
+                        options = listOf(AiProvider.OPENAI, AiProvider.OPENAI_RESPONSES, AiProvider.GEMINI, AiProvider.ANTHROPIC),
                         selected = profile.provider,
                         label = { it.displayName },
                         onSelect = { entry ->
@@ -377,7 +377,7 @@ private fun TestResultRow(result: TestResult) {
 
 /** 各家 Key 格式差别较大，占位符给出对应示例 */
 private fun apiKeyHint(provider: AiProvider): String = when (provider) {
-    AiProvider.OPENAI -> "sk-..."
+    AiProvider.OPENAI, AiProvider.OPENAI_RESPONSES -> "sk-..."
     AiProvider.ANTHROPIC -> "sk-ant-..."
     AiProvider.GEMINI -> "AIza..."
 }

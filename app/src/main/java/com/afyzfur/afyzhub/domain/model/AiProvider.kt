@@ -18,19 +18,20 @@ enum class AiProvider(
 ) {
     OPENAI(
         id = "openai",
-        displayName = "OpenAI",
+        displayName = "OpenAI通用",
         defaultBaseUrl = "https://api.openai.com/",
         fallbackModel = "gpt-4o-mini"
     ),
+    OPENAI_RESPONSES("openai_responses", "OpenAI Responses通用", "https://api.openai.com/", "gpt-4o-mini"),
     ANTHROPIC(
         id = "anthropic",
-        displayName = "Anthropic Claude",
+        displayName = "Anthropic通用",
         defaultBaseUrl = "https://api.anthropic.com/",
         fallbackModel = "claude-sonnet-4-20250514"
     ),
     GEMINI(
         id = "gemini",
-        displayName = "Google Gemini",
+        displayName = "Gemini通用",
         defaultBaseUrl = "https://generativelanguage.googleapis.com/",
         fallbackModel = "gemini-2.0-flash"
     );

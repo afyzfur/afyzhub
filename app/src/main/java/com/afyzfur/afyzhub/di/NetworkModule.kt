@@ -81,6 +81,7 @@ val networkModule = module {
         ChatClientRegistry(
             mapOf(
                 AiProvider.OPENAI to OpenAiChatClient(get(), get()),
+                AiProvider.OPENAI_RESPONSES to com.afyzfur.afyzhub.data.remote.provider.OpenAiResponsesClient(get(), get()),
                 AiProvider.ANTHROPIC to AnthropicChatClient(get(), get()),
                 AiProvider.GEMINI to GeminiChatClient(get(), get())
             )

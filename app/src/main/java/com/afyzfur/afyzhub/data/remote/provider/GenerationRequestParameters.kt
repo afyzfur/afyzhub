@@ -19,7 +19,7 @@ internal fun applyGenerationParameters(body: String, settings: AppSettings, json
     for (spec in GenerationParameter.entries) {
         val value = parameters.values[spec.apiName] ?: continue
         if (!spec.supported(provider)) continue
-        if (spec == GenerationParameter.TEMPERATURE && provider == AiProvider.OPENAI && ThinkingEffort.isNativeOpenAiReasoner(settings.model)) continue
+        if (spec == GenerationParameter.TEMPERATURE && provider in setOf(AiProvider.OPENAI, AiProvider.OPENAI_RESPONSES) && ThinkingEffort.isNativeOpenAiReasoner(settings.model)) continue
         if (provider == AiProvider.ANTHROPIC && settings.thinkingEnabled && nativeThinking &&
             spec in setOf(GenerationParameter.TEMPERATURE, GenerationParameter.TOP_P, GenerationParameter.TOP_K)) continue
         // Claude only accepts temperature up to 1.

@@ -698,12 +698,13 @@ class CacheUsageRegressionTest {
 class GenerationClientTest {
     @Test fun parametersReachBothModesForAllProtocols() = runTest {
         val values = mapOf("max_tokens" to 5000.0, "temperature" to 0.4, "top_p" to 0.8, "top_k" to 30.0, "presence_penalty" to 0.5)
-        for (provider in AiProvider.entries) for (stream in listOf(false, true)) {
+        for (provider in AiProvider.entries.filter { it != AiProvider.OPENAI_RESPONSES }) for (stream in listOf(false, true)) {
             val transport = FakeTransport(response = "{}")
             val settings = AppSettings(provider = provider, model = "ordinary-model", generationParameters =
                 com.afyzfur.afyzhub.data.settings.GenerationParameters(values, true, "{\"seed\":42}"))
             val client = when (provider) {
                 AiProvider.OPENAI -> OpenAiChatClient(transport, json)
+                AiProvider.OPENAI_RESPONSES -> com.afyzfur.afyzhub.data.remote.provider.OpenAiResponsesClient(transport, json)
                 AiProvider.GEMINI -> GeminiChatClient(transport, json)
                 AiProvider.ANTHROPIC -> AnthropicChatClient(transport, json)
             }
@@ -740,5 +741,37 @@ class ProtocolUrlCompatibilityTest {
             assertEquals(expected, url.encodedPath)
             assertEquals("sse", url.queryParameter("alt"))
         }
+    }
+}
+
+class OpenAiResponsesClientTest {
+    private val settings = AppSettings(provider = AiProvider.OPENAI_RESPONSES, apiKey = "test", model = "gpt-5")
+    @Test fun completeAndUsageUseResponsesProtocol() = runTest {
+        val transport = FakeTransport(response = """{"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"hello"}]}],"usage":{"input_tokens":5,"output_tokens":2}}""")
+        val result = com.afyzfur.afyzhub.data.remote.provider.OpenAiResponsesClient(transport, json)
+            .complete(listOf(ChatTurn("system", "rules"), ChatTurn("user", "hi")), settings)
+        assertEquals("hello", result.content)
+        assertEquals(5, result.usage?.promptTokens)
+        assertEquals("v1/responses", transport.lastPath)
+        assertEquals(2, body(transport).getValue("input").jsonArray.size)
+        assertEquals("false", body(transport).getValue("store").jsonPrimitive.content)
+    }
+    @Test fun streamingSummaryAndTextAreNotDuplicatedAtCompletion() = runTest {
+        val transport = FakeTransport(sseLines = listOf(
+            """{"type":"response.reasoning_summary_text.delta","delta":"summary"}""",
+            """{"type":"response.output_text.delta","delta":"hello"}""",
+            """{"type":"response.completed","response":{"status":"completed","output":[],"usage":{"input_tokens":5,"output_tokens":2}}}"""))
+        val events = com.afyzfur.afyzhub.data.remote.provider.OpenAiResponsesClient(transport,json)
+            .stream(listOf(ChatTurn("user","hi")),settings).toList()
+        assertEquals("<think>summary</think>hello",events.filterIsInstance<StreamEvent.TextDelta>().joinToString("") { it.delta })
+        assertEquals(2, events.filterIsInstance<StreamEvent.Finished>().single().usage?.completionTokens)
+    }
+    @Test fun truncatedStreamFailsInsteadOfReportingSuccess() = runTest {
+        val transport = FakeTransport(sseLines = listOf("""{"type":"response.output_text.delta","delta":"partial"}"""))
+        var failed = false
+        try { com.afyzfur.afyzhub.data.remote.provider.OpenAiResponsesClient(transport,json)
+            .stream(listOf(ChatTurn("user","hi")),settings).toList() }
+        catch (_: IllegalStateException) { failed = true }
+        assertTrue(failed)
     }
 }
