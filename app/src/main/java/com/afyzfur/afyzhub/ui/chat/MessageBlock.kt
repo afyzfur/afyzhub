@@ -232,8 +232,10 @@ private fun MessageBody(
 
     val content: @Composable () -> Unit = {
         if (fromUser) {
-            Text(
-                text = message.content,
+            androidx.compose.foundation.layout.Column {
+            ChatImageStrip(message.content)
+            if (com.afyzfur.afyzhub.data.image.ChatImages.text(message.content).isNotBlank()) Text(
+                text = com.afyzfur.afyzhub.data.image.ChatImages.text(message.content),
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (style == BubbleStyle.BUBBLE) {
                     MaterialTheme.colorScheme.onPrimaryContainer
@@ -241,6 +243,7 @@ private fun MessageBody(
                     MaterialTheme.colorScheme.onSurface
                 }
             )
+            }
         } else {
             MarkdownText(
                 // 用剥掉标签后的正文，否则 <think> 会原样显示

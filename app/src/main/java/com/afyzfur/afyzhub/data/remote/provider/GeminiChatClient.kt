@@ -32,7 +32,7 @@ class GeminiChatClient(
             baseUrl = settings.baseUrl,
             path = "$MODELS_PREFIX/${settings.model}:generateContent",
             headers = authHeaders(settings),
-            body = body,
+            body = withChatImages(body, "gemini", json),
             logContext = RequestLogContext(
                 provider = settings.profileLabel,
                 model = settings.model
@@ -58,7 +58,7 @@ class GeminiChatClient(
             baseUrl = settings.baseUrl,
             path = "$MODELS_PREFIX/${settings.model}:streamGenerateContent",
             headers = authHeaders(settings),
-            body = body,
+            body = withChatImages(body, "gemini", json),
             query = mapOf("alt" to "sse"),
             logContext = RequestLogContext(
                 provider = settings.profileLabel,

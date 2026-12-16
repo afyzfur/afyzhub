@@ -22,7 +22,9 @@ const val THINKING_PREVIEW = "正在总结…"
  * 看不出来的间断，读起来像少了字。
  */
 fun previewOf(raw: String): String {
-    val parsed = parseThinking(raw)
+    val readable = com.afyzfur.afyzhub.data.image.ChatImages.text(raw)
+    if (readable.isEmpty() && com.afyzfur.afyzhub.data.image.ChatImages.ids(raw).isNotEmpty()) return "[图片]"
+    val parsed = parseThinking(readable)
     val answer = parsed.answer.trim()
     if (answer.isNotEmpty()) return answer.flattenLines()
 

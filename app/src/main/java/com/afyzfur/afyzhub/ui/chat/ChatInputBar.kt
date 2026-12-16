@@ -1,5 +1,13 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import com.afyzfur.afyzhub.data.image.ChatImages
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
@@ -120,7 +128,8 @@ fun ChatInputBar(
     previewOnly: Boolean = false,
     applyWindowInsets: Boolean = true,
     modifier: Modifier = Modifier,
-    onSurfacePositioned: (LayoutCoordinates) -> Unit = {}
+    onSurfacePositioned: (LayoutCoordinates) -> Unit = {},
+    conversationKey: Long? = null
 ) {
     val reportBounds = LocalInputSurfaceBounds.current
     androidx.compose.runtime.DisposableEffect(reportBounds) { onDispose { reportBounds(null) } }
@@ -148,7 +157,43 @@ fun ChatInputBar(
             focusRequestToken < 0 -> keyboardController?.hide()
         }
     }
-    val canSend = value.isNotBlank() && !isLoading
+    val context = LocalContext.current
+    val importScope = rememberCoroutineScope()
+    val latestValue by rememberUpdatedState(value)
+    val latestChange by rememberUpdatedState(onValueChange)
+    val latestKey by rememberUpdatedState(conversationKey)
+    val latestLoading by rememberUpdatedState(isLoading)
+    var importing by remember { mutableStateOf(false) }
+    var imageError by remember { mutableStateOf<String?>(null) }
+    var pickerKey by remember { mutableStateOf<Long?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty() && !importing && pickerKey == latestKey && !latestLoading) {
+            val origin = latestKey
+            val room = 4 - ChatImages.ids(latestValue).size
+            if (uris.size > room) {
+                imageError = "每条消息最多添加 4 张图片"
+            } else {
+                importing = true
+                imageError = null
+                importScope.launch {
+                    val imported = mutableListOf<String>()
+                    try {
+                        uris.forEach { imported += ChatImages.import(context, it) }
+                        if (origin == latestKey && !latestLoading) {
+                            latestChange(latestValue + "\n" + imported.joinToString("\n") { ChatImages.reference(it) })
+                            imported.clear()
+                        }
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { imageError = e.message ?: "图片添加失败，请重试" }
+                    finally {
+                        imported.forEach { ChatImages.file(it).delete() }
+                        importing = false
+                    }
+                }
+            }
+        }
+    }
+    val canSend = value.isNotBlank() && !isLoading && !importing
 
     // 强度是"透多少"，alpha 取其反。不设下界：用户把强度拉满时
     // 就该是全透
@@ -220,11 +265,23 @@ fun ChatInputBar(
                 .then(if (floating || !applyWindowInsets) Modifier else Modifier.navigationBarsPadding())
         ) {
 
+            ChatImageStrip(value, if (isLoading || importing || previewOnly) null else { id ->
+                onValueChange(ChatImages.remove(value, id))
+            })
+            if (importing || imageError != null) Text(
+                text = if (importing) "正在处理图片…" else imageError.orEmpty(),
+                color = if (imageError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+            )
             // 上层：文本输入。用 BasicTextField 而非 TextField，
             // 后者自带的 label / indicator / 内边距无法与容器化布局对齐
             BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
+                value = ChatImages.editableText(value),
+                onValueChange = { text ->
+                    val images = ChatImages.ids(value)
+                    onValueChange(if (images.isEmpty()) text else text + "\n" + images.joinToString("\n") { ChatImages.reference(it) })
+                },
                 enabled = !isLoading && !previewOnly,
                 textStyle = LocalTextStyle.current.merge(
                     MaterialTheme.typography.bodyLarge.copy(
@@ -240,7 +297,7 @@ fun ChatInputBar(
                     .heightIn(min = 44.dp)
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 decorationBox = { innerTextField ->
-                    if (value.isEmpty()) {
+                    if (ChatImages.editableText(value).isEmpty()) {
                         Text(
                             text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a274f5f3a0f0),
                             style = MaterialTheme.typography.bodyLarge.copy(shadow = inputShadow),
@@ -263,6 +320,12 @@ fun ChatInputBar(
                     .fillMaxWidth()
                     .padding(start = 20.dp, end = 12.dp, bottom = 8.dp)
             ) {
+                IconButton(
+                    onClick = { pickerKey = conversationKey; picker.launch("image/*") },
+                    enabled = !isLoading && !importing && !previewOnly && ChatImages.ids(value).size < 4,
+                    modifier = Modifier.size(34.dp).testTag("attach-image-button")
+                ) { Icon(Icons.Default.Add, "添加图片附件", modifier = Modifier.size(20.dp)) }
+                Spacer(Modifier.width(4.dp))
                 // 最左是模型图标，其次思考程度，与 statusLabel 同一行。
                 // 把"以什么模型、想多久"放在离发送键最远的一侧：
                 // 它们是发送前要确认的信息，不该和发送键挤在一起误触

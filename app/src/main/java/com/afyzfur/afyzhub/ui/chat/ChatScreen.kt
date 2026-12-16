@@ -403,7 +403,7 @@ listState = listState,
             onOpenDrawer = { animateDrawer(true) },
             onSend = {
                 val text = inputText
-                if (text.isNotBlank() && !isLoading) {
+                if (text.isNotBlank() && viewModel.canSubmitMessage()) {
                     inputText = ""
                     val editing = editingMessageId
                     editingMessageId = null

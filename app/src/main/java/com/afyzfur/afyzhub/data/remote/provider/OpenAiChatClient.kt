@@ -31,7 +31,7 @@ class OpenAiChatClient(
             baseUrl = settings.baseUrl,
             path = CHAT_PATH,
             headers = authHeaders(settings),
-            body = body,
+            body = withChatImages(body, "openai", json),
             logContext = RequestLogContext(
                 provider = settings.profileLabel,
                 model = settings.model
@@ -57,7 +57,7 @@ class OpenAiChatClient(
             baseUrl = settings.baseUrl,
             path = CHAT_PATH,
             headers = authHeaders(settings),
-            body = body,
+            body = withChatImages(body, "openai", json),
             logContext = RequestLogContext(
                 provider = settings.profileLabel,
                 model = settings.model

@@ -31,7 +31,7 @@ class AnthropicChatClient(
             baseUrl = settings.baseUrl,
             path = MESSAGES_PATH,
             headers = authHeaders(settings),
-            body = body,
+            body = withChatImages(body, "anthropic", json),
             logContext = RequestLogContext(
                 provider = settings.profileLabel,
                 model = settings.model
@@ -60,7 +60,7 @@ class AnthropicChatClient(
             baseUrl = settings.baseUrl,
             path = MESSAGES_PATH,
             headers = authHeaders(settings),
-            body = body,
+            body = withChatImages(body, "anthropic", json),
             logContext = RequestLogContext(
                 provider = settings.profileLabel,
                 model = settings.model

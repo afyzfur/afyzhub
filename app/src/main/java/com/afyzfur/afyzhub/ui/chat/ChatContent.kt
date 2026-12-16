@@ -354,6 +354,7 @@ internal fun ChatContent(
                         floating = appearance.inputBarFloating,
                         deepSeeThrough = appearance.inputBarDeepSeeThrough,
                         focusRequestToken = focusRequestToken,
+                        conversationKey = conversationId,
                         value = inputText,
                         onValueChange = onInputChange,
                         onSend = onSend,

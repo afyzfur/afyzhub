@@ -126,6 +126,8 @@ class ChatViewModel(
      * 与发送流程并发。把两者收在同一个协程里可避免"是否首条消息"的判断
      * 读到被订阅回填后的列表。
      */
+    fun canSubmitMessage(): Boolean = !_isLoading.value && sendJob?.isCompleted != false
+
     fun sendMessage(content: String, resolveConversationId: suspend () -> Long) {
         val text = content.trim()
         if (text.isEmpty() || _isLoading.value || sendJob?.isCompleted == false) return
@@ -153,7 +155,7 @@ class ChatViewModel(
                 if (isFirstMessage) {
                     repository.renameConversation(
                         conversationId,
-                        fallbackTitle(text)
+                        fallbackTitle(com.afyzfur.afyzhub.data.image.ChatImages.text(text).ifBlank { "图片对话" })
                     )
                 }
 
@@ -166,7 +168,7 @@ class ChatViewModel(
                         // 输入框继续处于禁用状态
                         launchMetadataUpdate(
                             conversationId = conversationId,
-                            userText = text,
+                            userText = com.afyzfur.afyzhub.data.image.ChatImages.text(text).ifBlank { "用户发送了图片" },
                             replyContent = reply.content,
                             needTitle = isFirstMessage
                         )
@@ -396,7 +398,7 @@ class ChatViewModel(
                     .onSuccess { reply ->
                         launchMetadataUpdate(
                             conversationId = conversationId,
-                            userText = text,
+                            userText = com.afyzfur.afyzhub.data.image.ChatImages.text(text).ifBlank { "用户发送了图片" },
                             replyContent = reply.content,
                             // 编辑重发一定不是首条消息，标题已经有了
                             needTitle = false

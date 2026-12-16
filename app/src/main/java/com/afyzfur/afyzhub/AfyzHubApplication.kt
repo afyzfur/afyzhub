@@ -35,6 +35,7 @@ class AfyzHubApplication : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        com.afyzfur.afyzhub.data.image.ChatImages.initialize(this)
         val cachedMode = com.afyzfur.afyzhub.ui.theme.StartupAppearance.cachedMode(this)
         com.afyzfur.afyzhub.ui.theme.StartupAppearance.remember(this, cachedMode)
         com.afyzfur.afyzhub.util.AppText.initialize(this)
