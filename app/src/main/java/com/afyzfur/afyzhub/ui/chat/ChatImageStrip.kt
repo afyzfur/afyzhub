@@ -16,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -35,9 +37,9 @@ internal fun ChatImageStrip(content: String, onRemove: ((String) -> Unit)? = nul
         ids.forEach { id ->
             Box(Modifier.size(80.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 SubcomposeAsyncImage(
-                    model = ChatImages.file(id), contentDescription = "查看图片附件",
+                    model = ChatImages.file(id), contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clickable { opened = id },
+                    modifier = Modifier.fillMaxSize().semantics { contentDescription = "查看图片附件" }.clickable { opened = id },
                     loading = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp)) } },
                     error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("图片已丢失", style = MaterialTheme.typography.labelSmall) } }
                 )
