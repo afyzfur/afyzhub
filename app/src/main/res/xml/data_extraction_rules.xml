@@ -2,11 +2,13 @@
 <data-extraction-rules>
     <cloud-backup disableIfNoEncryptionCapabilities="true">
         <exclude domain="file" path="datastore/" />
+        <exclude domain="file" path="chat_images/" />
         <exclude domain="sharedpref" path="." />
         <exclude domain="database" path="." />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="datastore/" />
+        <exclude domain="file" path="chat_images/" />
         <exclude domain="sharedpref" path="." />
         <exclude domain="database" path="." />
     </device-transfer>

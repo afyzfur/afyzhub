@@ -21,7 +21,10 @@ object ChatImages {
     fun ids(content: String): List<String> = marker.findAll(content).map { it.groupValues[1] }.distinct().toList()
     fun editableText(content: String): String {
         val first = marker.find(content) ?: return content
-        return content.substring(0, first.range.first).removeSuffix("\n")
+        val tail = content.substring(first.range.first)
+        return if (marker.replace(tail, "").all { it == '\n' }) {
+            content.substring(0, first.range.first).removeSuffix("\n")
+        } else marker.replace(content, "")
     }
     fun text(content: String): String = marker.replace(content, "").trim()
     fun reference(id: String) = "![图片附件](afyzhub-image:$id)"
@@ -54,8 +57,10 @@ object ChatImages {
         while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
         val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
             BitmapFactory.Options().apply { inSampleSize = sample }) ?: error("图片解码失败")
-        val orientation = ExifInterface(ByteArrayInputStream(bytes)).getAttributeInt(
-            ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        val orientation = try {
+            ExifInterface(ByteArrayInputStream(bytes)).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        } catch (_: java.io.IOException) { ExifInterface.ORIENTATION_NORMAL }
         val matrix = Matrix().apply {
             when (orientation) {
                 2 -> setScale(-1f, 1f)
