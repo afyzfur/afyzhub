@@ -75,6 +75,7 @@ data class AppSettings(
     /** 生效提示词组的角色与聊天设定；为空时不注入。 */
     val systemPrompt: String = "",
     val promptInjectionMode: PromptInjectionMode = PromptInjectionMode.SYSTEM,
-    val naturalPromptStyle: Boolean = true
+    val naturalPromptStyle: Boolean = true,
+    val imageGeneration: com.afyzfur.afyzhub.data.image.ImageGenerationOptions = com.afyzfur.afyzhub.data.image.ImageGenerationOptions()
 )
 

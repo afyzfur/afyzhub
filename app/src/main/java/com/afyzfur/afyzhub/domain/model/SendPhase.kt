@@ -24,7 +24,8 @@ enum class SendPhase {
     /** 应用层联网搜索：抓取搜索结果中 */
     SEARCHING,
     /** 读取与整理搜索到的页面，准备二次请求 */
-    BROWSING;
+    BROWSING,
+    GENERATING_IMAGE;
 
     /** 是否有进行中的请求。用于控制发送按钮与暂停按钮的切换 */
     val isActive: Boolean get() = this != IDLE
@@ -38,5 +39,6 @@ enum class SendPhase {
             RECEIVING -> "正在接收回复"
             SEARCHING -> "正在搜索网络"
             BROWSING -> "正在浏览网页"
+            GENERATING_IMAGE -> "正在生成图片，请稍候"
         }
 }

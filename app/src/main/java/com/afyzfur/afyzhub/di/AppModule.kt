@@ -19,12 +19,13 @@ import org.koin.dsl.module
 val appModule = module {
 
     // Repository：conversationDao, messageDao, clientRegistry, settingsProvider, webSearchService
-    single<ChatRepository> { ChatRepositoryImpl(get(), get(), get(), get(), get(), get<com.afyzfur.afyzhub.data.memory.MemoryRepository>()) }
+    single<ChatRepository> { ChatRepositoryImpl(get(), get(), get(), get(), get(), get<com.afyzfur.afyzhub.data.memory.MemoryRepository>(), get<com.afyzfur.afyzhub.data.image.ImageGenerationService>()) }
     single { com.afyzfur.afyzhub.data.memory.MemoryRepository(get(), get(), get(), get(), get()) }
     viewModel { com.afyzfur.afyzhub.ui.settings.MemoryViewModel(get()) }
     // 应用层网络搜索: 复用 Transport, 无新增依赖
     single { com.afyzfur.afyzhub.data.remote.provider.WebSearchService(get()) }
 
+    single { com.afyzfur.afyzhub.data.image.ImageGenerationService(get()) }
     // UseCases
     single { SendMessageUseCase(get()) }
     // 标题与总结生成：需要网络客户端与当前设置

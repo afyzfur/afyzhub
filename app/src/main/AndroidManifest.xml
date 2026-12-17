@@ -17,6 +17,9 @@
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules">
         
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.images" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shared_image_paths" />
+        </provider>
         <activity
             android:name="com.afyzfur.afyzhub.MainActivity"
             android:exported="true"

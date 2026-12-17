@@ -29,13 +29,17 @@ import com.afyzfur.afyzhub.data.image.ChatImages
 
 @Composable
 internal fun ChatImageStrip(content: String, onRemove: ((String) -> Unit)? = null) {
+    ChatImageStrip(content, large = false, onRemove = onRemove)
+}
+@Composable
+internal fun ChatImageStrip(content: String, large: Boolean, onRemove: ((String) -> Unit)? = null) {
     val ids = remember(content) { ChatImages.ids(content) }
     var opened by remember { mutableStateOf<String?>(null) }
     if (ids.isEmpty()) return
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ids.forEach { id ->
-            Box(Modifier.size(80.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+            Box(Modifier.size(if (large) 180.dp else 80.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 SubcomposeAsyncImage(
                     model = ChatImages.file(id), contentDescription = null,
                     contentScale = ContentScale.Crop,
@@ -64,6 +68,7 @@ internal fun ChatImageStrip(content: String, onRemove: ((String) -> Unit)? = nul
                     modifier = Modifier.fillMaxSize().graphicsLayer {
                         scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y
                     }, error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("图片附件已丢失", color = Color.White) } })
+                ChatImageActions(id, Modifier.align(Alignment.BottomCenter))
                 IconButton(onClick = { opened = null }, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding()) {
                     Icon(Icons.Default.Close, "关闭图片预览", tint = Color.White)
                 }

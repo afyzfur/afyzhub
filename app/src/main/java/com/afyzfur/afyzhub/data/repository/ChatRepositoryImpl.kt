@@ -44,7 +44,8 @@ class ChatRepositoryImpl(
     private val clientRegistry: ChatClientRegistry,
     private val settingsProvider: SettingsProvider,
     private val webSearchService: WebSearchService,
-    private val memoryProvider: MemoryProvider = MemoryProvider.NONE
+    private val memoryProvider: MemoryProvider = MemoryProvider.NONE,
+    private val imageGenerator: com.afyzfur.afyzhub.data.image.ImageGenerationService? = null
 ) : ChatRepository {
     private val streamCollector = ChatStreamCollector()
 
@@ -151,7 +152,11 @@ class ChatRepositoryImpl(
             val startedAt = System.currentTimeMillis()
             onPhase(SendPhase.WAITING)
 
-            val outcome = if (settings.streamEnabled) {
+            val imageMode = settings.imageGeneration.resolved(settings.provider, settings.model)
+            val outcome = if (imageMode != null) {
+                onPhase(SendPhase.GENERATING_IMAGE)
+                checkNotNull(imageGenerator) { "生图服务未初始化" }.generate(turns, settings)
+            } else if (settings.streamEnabled) {
                 // 先占位再逐段填充，界面即可实时看到增量文本。
                 val placeholderId = messageDao.insertMessage(
                     MessageEntity(
@@ -192,7 +197,7 @@ class ChatRepositoryImpl(
             // grounding, 不会输出搜索标签, 此块自然跳过
             var searchUsage = mergeTokenUsage(outcome.usage, null)
             val searchQuery = WebSearchService.extractQuery(reply)
-            if (searchQuery != null &&
+            if (imageMode == null && searchQuery != null &&
                 settings.webSearchEnabled &&
                 settings.provider != AiProvider.GEMINI
             ) {
@@ -452,7 +457,7 @@ class ChatRepositoryImpl(
             // 若只剥标签, 查询词裸露、来源明文残留, 模型会认为
             // 上一轮已有搜索结果, 新一轮不再发搜索标签(搜不到)。
             val c = if (it.role == Constants.ROLE_ASSISTANT) {
-                sanitizeHistory(it.content)
+                sanitizeHistory(if (settings.imageGeneration.resolved(settings.provider, settings.model) != null) it.content else com.afyzfur.afyzhub.data.image.ChatImages.text(it.content).ifBlank { "[已生成图片]" })
             } else {
                 it.content
             }

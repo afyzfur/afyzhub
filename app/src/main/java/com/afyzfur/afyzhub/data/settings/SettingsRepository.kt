@@ -14,6 +14,7 @@ import com.afyzfur.afyzhub.domain.model.ApiProfileStore
 import com.afyzfur.afyzhub.domain.model.ThinkingEffort
 import com.afyzfur.afyzhub.ui.theme.ThemePalette
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.builtins.serializer
 import com.afyzfur.afyzhub.util.Constants
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
@@ -224,9 +225,12 @@ class SettingsRepository(
      * 回落分支不能删：迁移在设置页首次打开时才执行，此前若用户
      * 直接发消息，仍要能用上旧配置。
      */
+    private val imageOptionsKey = stringPreferencesKey("model_image_generation_options_v1")
     val settingsFlow: Flow<AppSettings> = dataStore.data.map { prefs ->
         val active = readProfiles(prefs).active
         val generationParameters = readParameterGroups(prefs).parametersFor(parameterBindingKey(prefs))
+        val imageKey = imageOptionsBinding(parameterBindingKey(prefs), active?.effectiveModel ?: readModel(prefs, AiProvider.fromId(prefs[providerKey])))
+        val imageOptions = readImageOptions(prefs)[imageKey] ?: com.afyzfur.afyzhub.data.image.ImageGenerationOptions()
         if (active != null) {
             AppSettings(
                 provider = active.provider,
@@ -235,6 +239,7 @@ class SettingsRepository(
                 model = active.effectiveModel,
                 baseUrl = normalizeBaseUrl(active.effectiveBaseUrl, active.provider),
                 generationParameters = generationParameters,
+                imageGeneration = imageOptions,
                 parameterBindingKey = parameterBindingKey(prefs),
                 streamEnabled = prefs[streamKey] ?: true,
                 thinkingEnabled = generationParameters.thinkingEnabled,
@@ -260,6 +265,7 @@ class SettingsRepository(
                 model = readModel(prefs, provider),
                 baseUrl = readBaseUrl(prefs, provider),
                 generationParameters = generationParameters,
+                imageGeneration = imageOptions,
                 parameterBindingKey = parameterBindingKey(prefs),
                 streamEnabled = prefs[streamKey] ?: true,
                 thinkingEnabled = generationParameters.thinkingEnabled,
@@ -335,6 +341,21 @@ class SettingsRepository(
         dataStore.data.first()[systemPromptKey].orEmpty()
 
     override suspend fun current(): AppSettings = settingsFlow.first()
+    private fun imageOptionsBinding(profile: String, model: String): String = "${profile.length}:$profile$model"
+    private fun readImageOptions(prefs: Preferences): Map<String, com.afyzfur.afyzhub.data.image.ImageGenerationOptions> = try {
+        Json { ignoreUnknownKeys = true }.decodeFromString(
+            kotlinx.serialization.builtins.MapSerializer(String.serializer(), com.afyzfur.afyzhub.data.image.ImageGenerationOptions.serializer()),
+            prefs[imageOptionsKey] ?: "{}"
+        )
+    } catch (_: Exception) { emptyMap() }
+    suspend fun setImageGeneration(profile: String, model: String, options: com.afyzfur.afyzhub.data.image.ImageGenerationOptions) {
+        options.validate()
+        dataStore.edit { prefs ->
+            val values = readImageOptions(prefs) + (imageOptionsBinding(profile, model) to options)
+            prefs[imageOptionsKey] = Json.encodeToString(
+                kotlinx.serialization.builtins.MapSerializer(String.serializer(), com.afyzfur.afyzhub.data.image.ImageGenerationOptions.serializer()), values)
+        }
+    }
 
     suspend fun parametersForProfile(profileId: String): GenerationParameters {
         val prefs = dataStore.data.first()

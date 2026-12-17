@@ -17,7 +17,7 @@ internal suspend fun withChatImages(body: String, protocol: String, json: Json):
             require(file.length() <= 2 * 1024 * 1024 && total <= 16 * 1024 * 1024) {
                 "当前上下文图片过多，请缩短上下文或新建对话"
             }
-            Base64.getEncoder().encodeToString(file.readBytes())
+            file.readBytes().let { "data:${com.afyzfur.afyzhub.data.image.imageMime(it)};base64," + Base64.getEncoder().encodeToString(it) }
         }
     }
 
@@ -47,21 +47,23 @@ internal fun expandChatImages(
                 put("text", plain)
             })
             ids.forEach { id ->
-                val data = load(id)
+                val loaded = load(id)
+                val mime = if (loaded.startsWith("data:image/")) loaded.substringAfter("data:").substringBefore(';') else "image/jpeg"
+                val data = if (loaded.startsWith("data:image/")) loaded.substringAfter(";base64,") else loaded
                 add(buildJsonObject {
                     when (protocol) {
                         "gemini" -> putJsonObject("inlineData") {
-                            put("mimeType", "image/jpeg"); put("data", data)
+                            put("mimeType", mime); put("data", data)
                         }
                         "anthropic" -> {
                             put("type", "image")
                             putJsonObject("source") {
-                                put("type", "base64"); put("media_type", "image/jpeg"); put("data", data)
+                                put("type", "base64"); put("media_type", mime); put("data", data)
                             }
                         }
                         else -> {
                             put("type", "image_url")
-                            putJsonObject("image_url") { put("url", "data:image/jpeg;base64,$data") }
+                            putJsonObject("image_url") { put("url", "data:$mime;base64,$data") }
                         }
                     }
                 })

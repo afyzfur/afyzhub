@@ -245,9 +245,11 @@ private fun MessageBody(
             )
             }
         } else {
-            MarkdownText(
+            androidx.compose.foundation.layout.Column {
+            ChatImageStrip(message.content, large = true)
+            if (com.afyzfur.afyzhub.data.image.ChatImages.text(answerText).isNotBlank()) MarkdownText(
                 // 用剥掉标签后的正文，否则 <think> 会原样显示
-                text = answerText,
+                text = com.afyzfur.afyzhub.data.image.ChatImages.text(answerText),
                 color = if (style == BubbleStyle.BUBBLE) {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 } else {
@@ -258,6 +260,7 @@ private fun MessageBody(
                 // 外层 combinedClickable 收不到长按, 故在这里一并传递
                 onLongPress = onLongPress
             )
+            }
         }
     }
 

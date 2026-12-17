@@ -202,7 +202,7 @@ class ChatViewModel(
         replyContent: String,
         needTitle: Boolean
     ) {
-        if (!needTitle) return // Only the first user turn triggers automatic metadata.
+        if (!needTitle || com.afyzfur.afyzhub.data.image.ChatImages.ids(replyContent).isNotEmpty()) return // Image replies must never launch additional paid model requests.
         metadataJobs[conversationId]?.cancel()
         metadataJobs[conversationId] = viewModelScope.launch {
             val original = repository.getConversationItems().first().firstOrNull { it.id == conversationId } ?: return@launch

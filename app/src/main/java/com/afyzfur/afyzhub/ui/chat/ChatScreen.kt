@@ -146,6 +146,7 @@ fun ChatScreen(
     var editingMessageId by remember { mutableStateOf<Long?>(null) }
 
     /** 思考程度选择表的开关 */
+    var showImageSettings by remember { mutableStateOf(false) }
     var showEffortSheet by remember { mutableStateOf(false) }
 
     /** 模型选择半屏选择器开关 */
@@ -566,13 +567,20 @@ onSettingsClick = { animateDrawer(false) { onNavigateToSettings() } },
         )
     }
 
+    if (showImageSettings) {
+        ImageGenerationSheet(settings, onSave = { options ->
+            hostViewModel.saveImageGeneration(settings.parameterBindingKey, settings.model, options)
+        }, onDismiss = { showImageSettings = false })
+    }
     if (showModelPicker) {
         val store by apiProfilesViewModel.store.collectAsState()
         ModelPickerSheet(
             store = store,
             onSelect = apiProfilesViewModel::selectModelAndProfile,
             onDismiss = { showModelPicker = false },
-            onManageProfiles = onNavigateToProvider
+            onManageProfiles = onNavigateToProvider,
+            onImageSettings = { showImageSettings = true },
+            modelName = settings.model
         )
     }
     }
@@ -585,14 +593,18 @@ internal fun ModelPickerSheet(
     store: com.afyzfur.afyzhub.domain.model.ApiProfileStore,
     onSelect: (String, String, () -> Unit) -> Unit,
     onDismiss: () -> Unit,
-    onManageProfiles: () -> Unit
+    onManageProfiles: () -> Unit,
+    onImageSettings: () -> Unit = {},
+    modelName: String = ""
 ) {
     val activeId = store.active?.id
     val glass = com.afyzfur.afyzhub.ui.components.LocalGlassEnabled.current
+    var imageSettings by remember { mutableStateOf(false) }
     var manage by remember { mutableStateOf(false) }
     FloatingPanel(onDismiss = {
         onDismiss()
         if (manage) onManageProfiles()
+        if (imageSettings) onImageSettings()
     }, bottom = true, wide = true, tag = "model-picker-popup") {
         val close = LocalDismissFloatingPanel.current
         val view = androidx.compose.ui.platform.LocalView.current
@@ -631,6 +643,9 @@ internal fun ModelPickerSheet(
                 Spacer(Modifier.width(4.dp))
                 Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_8d9fe7d003c0), style = MaterialTheme.typography.labelMedium)
             }
+        }
+        TextButton(onClick = { if (pending == null) { imageSettings = true; close() } }, modifier = Modifier.fillMaxWidth()) {
+            Text("当前模型生图设置 · $modelName", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),

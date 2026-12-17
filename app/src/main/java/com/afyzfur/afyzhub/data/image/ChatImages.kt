@@ -38,6 +38,19 @@ object ChatImages {
         return if (remaining.isEmpty()) plain else plain + "\n" + remaining.joinToString("\n") { reference(it) }
     }
 
+    fun saveGenerated(bytes: ByteArray): String {
+        require(bytes.isNotEmpty() && bytes.size <= 20 * 1024 * 1024) { "生成图片为空或超过 20MB" }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        require(bounds.outMimeType in listOf("image/jpeg", "image/png", "image/webp")) { "不支持的图片格式" }
+        require(bounds.outWidth in 1..16384 && bounds.outHeight in 1..16384 &&
+            bounds.outWidth.toLong() * bounds.outHeight <= 64_000_000) { "返回内容不是有效图片或图片尺寸过大" }
+        directory.mkdirs()
+        val id = UUID.randomUUID().toString()
+        val target = file(id)
+        try { target.writeBytes(bytes) } catch (e: Exception) { target.delete(); throw e }
+        return id
+    }
     suspend fun import(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
         val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
             val output = ByteArrayOutputStream()

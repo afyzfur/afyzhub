@@ -70,6 +70,9 @@ class ChatHostViewModel(
             initialValue = ""
         )
 
+    suspend fun saveImageGeneration(profile: String, model: String, options: com.afyzfur.afyzhub.data.image.ImageGenerationOptions) {
+        settingsRepository.setImageGeneration(profile, model, options)
+    }
     fun setThinkingEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setThinkingEnabled(enabled) }
     }
