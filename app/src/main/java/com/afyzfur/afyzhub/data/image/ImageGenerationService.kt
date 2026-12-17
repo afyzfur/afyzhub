@@ -61,7 +61,15 @@ class ImageGenerationService(client: OkHttpClient) {
             buildImageGenerationRequest(mode, settings.model, prompt, images, options).toString()
                 .toRequestBody("application/json".toMediaType())
         }
-        val request = Request.Builder().url(imageEndpoint(settings.baseUrl, path)).post(body).apply {
+        // OkHttp may follow Retry-After: 0 on HTTP 503 even with connection retries disabled.
+        // Mark the paid body one-shot so no automatic follow-up can resend it.
+        val paidBody = object : RequestBody() {
+            override fun contentType() = body.contentType()
+            override fun contentLength() = body.contentLength()
+            override fun isOneShot() = true
+            override fun writeTo(sink: okio.BufferedSink) = body.writeTo(sink)
+        }
+        val request = Request.Builder().url(imageEndpoint(settings.baseUrl, path)).post(paidBody).apply {
             if (mode == ImageGenerationMode.GEMINI) header("x-goog-api-key", settings.apiKey)
             else header("Authorization", "Bearer ${settings.apiKey}")
         }.build()
@@ -99,7 +107,7 @@ class ImageGenerationService(client: OkHttpClient) {
             }
             CompletionResult(
                 result.text + "\n" + saved.joinToString("\n") { ChatImages.reference(it) },
-                parseTokenUsage(root.toString(), json)
+                parseTokenUsage(JsonObject(root.filterKeys { it in listOf("usage", "usage_metadata", "usageMetadata") }).toString(), json)
             )
         } catch (e: Exception) {
             saved.forEach { ChatImages.file(it).delete() }

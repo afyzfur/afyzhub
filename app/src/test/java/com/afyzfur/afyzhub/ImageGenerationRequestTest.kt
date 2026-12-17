@@ -49,6 +49,17 @@ class ImageGenerationRequestTest {
         }
     }
 
+    @Test fun geminiReferenceRequestIncludesMimeAndImageOutputSettings() {
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
+        val request = buildImageGenerationRequest(ImageGenerationMode.GEMINI, "gemini-image", "edit", listOf(png),
+            ImageGenerationOptions(aspect = "16:9", resolution = "2K"))
+        val config = request.getValue("generationConfig").jsonObject
+        assertTrue(config.getValue("responseModalities").jsonArray.any { it.jsonPrimitive.content == "IMAGE" })
+        assertEquals("2K", config.getValue("imageConfig").jsonObject.getValue("imageSize").jsonPrimitive.content)
+        val parts = request.getValue("contents").jsonArray.single().jsonObject.getValue("parts").jsonArray
+        assertEquals("image/png", parts.last().jsonObject.getValue("inlineData").jsonObject.getValue("mimeType").jsonPrimitive.content)
+    }
+
     @Test fun endpointDoesNotDuplicateV1Path() {
         assertEquals("https://example.test/v1/images/generations", imageEndpoint("https://example.test/v1/", "v1/images/generations").toString())
         assertEquals("https://example.test/v1/images/generations", imageEndpoint("https://example.test/", "v1/images/generations").toString())

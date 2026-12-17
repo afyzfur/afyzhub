@@ -141,7 +141,7 @@ PR 不读取签名凭据。安装标识与 namespace 保持 `com.afyzhub.chat`�
 
 保留四种 API 协议，通过输入栏模型选择面板中的「当前模型生图设置」为每个 API 配置下的模型单独保存生图方式、比例、分辨率、质量和数量。自动识别常见 GPT Image、DALL·E 和 Gemini 图片模型；其他中转别名请手动选择，或指定「普通对话」关闭识别。
 
-- **OpenAI 图片接口**：文生图使用 `/v1/images/generations`，用「＋」添加参考图后使用 multipart `/v1/images/edits`。GPT Image 原生尺寸为方形 1024×1024、横向 1536×1024、纵向 1024×1536，每次最多 4 张；DALL·E 3 仅单张且不支持编辑，DALL·E 2 仅方形。
+- **OpenAI 图片接口**：文生图使用 `/v1/images/generations`，用「＋」添加参考图后使用 multipart `/v1/images/edits`。GPT Image 原生尺寸为方形 1024×1024、横向 1536×1024、纵向 1024×1536，每次最多 4 张；DALL·E 3 仅单张且不支持编辑，DALL·E 2 仅支持方形文生图，其蒙版编辑接口暂未接入。
 - **Gemini 原生生图**：使用 `generateContent` 的 TEXT/IMAGE 输出及参考图输入；2K/4K 需模型和服务支持。
 - **Responses 生图工具**：选择支持 `image_generation` 工具的对话模型（并非图片模型名），支持参考图输入和单张图片输出。
 - **聊天接口生图**：兼容通过 Chat Completions 返回 Markdown 图片、图片内容块或 message.images 的服务；`image_config` 为扩展参数，服务端可能忽略。

@@ -20,6 +20,7 @@ class ImageGenerationServiceTest {
             calls.incrementAndGet()
             assertEquals("/v1/images/generations", chain.request().url.encodedPath)
             assertEquals("POST", chain.request().method)
+            assertTrue(chain.request().body?.isOneShot() == true)
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(503).message("Unavailable")
                 .body("""{"error":{"code":"model_not_found","message":"No available channel for model"}}""".toResponseBody()).build()
         }.build())

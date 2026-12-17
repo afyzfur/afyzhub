@@ -41,6 +41,41 @@ class GeneratedImageStorageTest {
             } finally { shared.delete() }
         } finally { ChatImages.file(id).delete() }
     }
+    @Test fun servicePersistsBase64OutputAndPostsMultipartReferenceWithoutRetry() = kotlinx.coroutines.runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ChatImages.initialize(context)
+        val bitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
+        val png = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        bitmap.recycle()
+        val reference = ChatImages.saveGenerated(png)
+        val encoded = java.util.Base64.getEncoder().encodeToString(png)
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            assertEquals("/v1/images/edits", request.url.encodedPath)
+            assertEquals("Bearer test", request.header("Authorization"))
+            assertTrue(request.body?.isOneShot() == true)
+            val buffer = okio.Buffer()
+            request.body?.writeTo(buffer)
+            val body = buffer.readUtf8()
+            assertTrue(request.body?.contentType().toString().startsWith("multipart/form-data"))
+            assertTrue(body.contains("name=\"image\""))
+            assertTrue(body.contains("Content-Type: image/png"))
+            okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(200).message("OK").body(okhttp3.ResponseBody.create(null, "{\"data\":[{\"b64_json\":\"$encoded\"}]}" )).build()
+        }.build()
+        var resultId: String? = null
+        try {
+            val reply = com.afyzfur.afyzhub.data.image.ImageGenerationService(client).generate(
+                listOf(com.afyzfur.afyzhub.data.remote.provider.ChatTurn("user", "edit\n" + ChatImages.reference(reference))),
+                com.afyzfur.afyzhub.data.settings.AppSettings(model = "gpt-image-1", apiKey = "test", baseUrl = "https://example.test/")
+            )
+            resultId = ChatImages.ids(reply.content).single()
+            assertArrayEquals(png, ChatImages.file(checkNotNull(resultId)).readBytes())
+        } finally {
+            ChatImages.file(reference).delete()
+            resultId?.let { ChatImages.file(it).delete() }
+        }
+    }
     @Test fun nonImageResponseIsRejected() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         ChatImages.initialize(context)
