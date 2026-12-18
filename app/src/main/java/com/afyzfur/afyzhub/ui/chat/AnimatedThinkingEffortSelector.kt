@@ -81,9 +81,6 @@ internal fun AnimatedThinkingEffortSelector(
     val grip = androidx.compose.animation.core.animateFloatAsState(
         if (enabled && state.followingDrag) 1f else 0f,
         androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 620f), label = "effort-grip")
-    val trackContact = androidx.compose.animation.core.animateFloatAsState(
-        if (enabled && state.followingDrag) 1f else 0f,
-        androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 520f), label = "effort-track-contact")
     val displayed = remember { mutableFloatStateOf(current.ordinal.toFloat()) }
     // One frame loop owns motion. Retargeting a drag never cancels/restarts a coroutine.
     LaunchedEffect(state) {
@@ -220,17 +217,6 @@ internal fun AnimatedThinkingEffortSelector(
                     val cap = height / 2f
                     val left = minOf(x(0f), x(4f))
                     val railWidth = abs(x(4f) - x(0f)) + height
-                    if (glass) {
-                        val progress = trackContact.value
-                        val railGlow = Brush.horizontalGradient(listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = 0.16f * progress),
-                            Color.White.copy(alpha = 0.30f * progress),
-                            Color.White.copy(alpha = 0.16f * progress),
-                            Color.Transparent))
-                        drawRoundRect(railGlow, Offset(left - cap, y - height * 1.45f),
-                            Size(railWidth, height * 2.9f), CornerRadius(height * 1.45f))
-                    }
                     drawRoundRect(neutral.copy(alpha = 0.16f * alpha), Offset(left - cap, y - cap),
                         Size(railWidth, height), CornerRadius(cap))
                     drawRoundRect(primary.copy(alpha = 0.84f * alpha),

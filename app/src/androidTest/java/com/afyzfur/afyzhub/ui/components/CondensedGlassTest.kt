@@ -11,8 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
@@ -524,14 +522,14 @@ class CondensedGlassTest {
         val y = (right.height*0.65f).toInt()
         for (x in right.width/5 until right.width*4/5-1) {
             val a=right[x,y];val b=right[x+1,y]
-            assertTrue("Reflection remains a smooth optical gradient", kotlin.math.abs(a.red-b.red)+kotlin.math.abs(a.green-b.green)+kotlin.math.abs(a.blue-b.blue)<0.08f)
+            assertTrue("No interior seam", kotlin.math.abs(a.red-b.red)+kotlin.math.abs(a.green-b.green)+kotlin.math.abs(a.blue-b.blue)<0.035f)
         }
         val control=compose.onNodeWithTag("contact-control").captureToImage().toPixelMap()
         assertEquals("Foreground must not receive glass tint",foreground,control[control.width/2,control.height/2])
         node.performTouchInput { up() }
         compose.mainClock.advanceTimeBy(1000)
         val released = image()
-        assertEquals("Full transparency restores idle background", luminanceAt(idle,0.25f,0.65f), luminanceAt(released,0.25f,0.65f), 0.01f)
+        assertEquals("Clear idle endpoint restored",luminanceAt(idle,0.5f,0.65f),luminanceAt(released,0.5f,0.65f),0.005f)
         compose.onNodeWithTag("contact-control").performClick()
         compose.runOnIdle { assertEquals(1,clicks) }
     }
@@ -760,8 +758,6 @@ class CondensedGlassTest {
         val bounds=node.fetchSemanticsNode().boundsInRoot
         fun offset()=node.fetchSemanticsNode().config[GlassDragOffset]
         fun light()=node.fetchSemanticsNode().config[GlassLightPosition]
-        fun position()=node.fetchSemanticsNode().config[GlassMotionReference].position
-        fun finger()=node.fetchSemanticsNode().config[GlassLatestPointer]
         compose.mainClock.autoAdvance=false
         node.performTouchInput { down(androidx.compose.ui.geometry.Offset(width*0.25f,height*0.75f)) }
         compose.mainClock.advanceTimeBy(64)
@@ -774,11 +770,7 @@ class CondensedGlassTest {
             assertEquals("Light follows EACH move without waiting for settle",x,light().x,1f)
             assertEquals(y,light().y,1f)
         }
-        assertTrue("Continuous tracking carries the pointer to the new position", position().x > 14f && finger().x > 40f)
-        val clickStart = compose.onNodeWithTag("drag-click").fetchSemanticsNode().boundsInRoot.center
         val moved=offset()
-        val density = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
-        assertTrue("A deliberate finger drag moves the plate visibly", moved.getDistance() > 4f * density)
         assertTrue("Drag right moves right",moved.x>1f)
         assertTrue("Drag up moves up",moved.y < -1f)
         val childMoved=child.fetchSemanticsNode().boundsInRoot.topLeft

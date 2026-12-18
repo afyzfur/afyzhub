@@ -233,7 +233,7 @@ fun ChatInputBar(
         GlassPlate(
             shape = containerShape,
             transparency = if (transparent || deepSeeThrough) seeThrough else 0.35f,
-            enhanced = deepSeeThrough, sourceLimit = if (deepSeeThrough) 2f else 1f, dragLimit = 12.dp,
+            enhanced = deepSeeThrough, sourceLimit = if (deepSeeThrough) 2f else 1f,
             dragSuppressed = controlContact, interactionEnabled = !previewOnly,
             modifier = Modifier.fillMaxWidth()
                 .testTag("chat-input-surface")

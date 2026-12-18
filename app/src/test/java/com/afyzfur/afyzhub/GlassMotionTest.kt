@@ -2,7 +2,6 @@ package com.afyzfur.afyzhub
 
 import androidx.compose.ui.geometry.Offset
 import com.afyzfur.afyzhub.ui.components.GlassMotion
-import com.afyzfur.afyzhub.ui.components.glassRubberBand
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -17,15 +16,6 @@ class GlassMotionTest {
         assertFalse(motion.returning)
     }
 
-    @Test fun rubberBandTracksNearFingerThenAddsSoftEdgeResistance() {
-        assertEquals(4f, glassRubberBand(4f, 8f, 0.52f), 0.5f)
-        assertEquals(-4f, glassRubberBand(-4f, 8f, 0.52f), 0.5f)
-        val nearEdge = glassRubberBand(8f, 8f, 0.52f)
-        val far = glassRubberBand(40f, 8f, 0.52f)
-        assertTrue(nearEdge > 5f && nearEdge < 9f)
-        assertTrue(far > nearEdge && far < 13f)
-        assertTrue(glassRubberBand(-40f, 8f, 0.52f) < 0f)
-    }
     @Test fun releasedMotionKeepsVelocityAndCanBeCaughtDuringReturn() {
         val motion = GlassMotion(480f, 0.78f, 8f)
         motion.begin()
@@ -48,7 +38,6 @@ class GlassMotionTest {
         assertEquals(Offset.Zero, motion.position)
         assertFalse(motion.returning)
     }
-
 
     @Test fun pausedFingerDoesNotReleaseWithStaleFlingVelocity() {
         val motion = GlassMotion(480f, 0.78f, 8f)
