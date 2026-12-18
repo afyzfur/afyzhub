@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
@@ -1270,4 +1271,133 @@ class CondensedGlassTest {
         panel.assertDoesNotExist()
         assertEquals(1, dismisses)
     }
+
+    @Test fun elasticContourBendsLeadingEdgeAndReturnsToTheExactRestOutline() {
+        val size = androidx.compose.ui.geometry.Size(240f, 60f)
+        val base = RoundedCornerShape(18.dp)
+        val units = androidx.compose.ui.unit.Density(1f)
+        val direction = androidx.compose.ui.unit.LayoutDirection.Ltr
+        fun outline(x: Float, y: Float) = ElasticGlassShape(base,
+            { androidx.compose.ui.geometry.Offset(x, y) }, 8f, false).createOutline(size, direction, units)
+        assertEquals(base.createOutline(size, direction, units), outline(0f, 0f))
+        val up = outline(0f, -8f) as androidx.compose.ui.graphics.Outline.Generic
+        val down = outline(0f, 8f) as androidx.compose.ui.graphics.Outline.Generic
+        assertTrue("Leading edge is a curved path, not only an overall scale", up.path.getBounds().top < -1f)
+        assertTrue(down.path.getBounds().bottom > 61f)
+        assertTrue("Contour is capped independently of a large drag", outline(0f, -800f).let {
+            (it as androidx.compose.ui.graphics.Outline.Generic).path.getBounds().top >= -1.41f })
+        val circle = ElasticGlassShape(RoundedCornerShape(50),
+            { androidx.compose.ui.geometry.Offset(8f, 0f) }, 8f, true)
+            .createOutline(androidx.compose.ui.geometry.Size(40f, 40f), direction, units)
+        assertTrue(circle is androidx.compose.ui.graphics.Outline.Generic)
+        assertFalse((circle as androidx.compose.ui.graphics.Outline.Generic).path.isEmpty)
+    }
+
+    @Test fun fusedPeersUseOneLiveMaterialWithoutAnInteriorSeamAndSplitAgain() {
+        var right by mutableStateOf(80.dp)
+        var showPeer by mutableStateOf(true)
+        var source by mutableStateOf(Color.Red)
+        compose.setContent { MaterialTheme {
+            val haze = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides haze, LocalGlassEnabled provides true) {
+                Box(Modifier.size(240.dp, 120.dp).testTag("fusion-root")) {
+                    Box(Modifier.fillMaxSize().glassSource(0f).background(source))
+                    GlassFusionGroup(0.35f, 1f, Modifier.fillMaxSize().testTag("fusion-group")) {
+                        GlassPlate(RoundedCornerShape(20.dp), 0.35f,
+                            Modifier.offset(20.dp, 24.dp).size(80.dp, 60.dp), compactTop = true) { }
+                        if (showPeer) GlassPlate(RoundedCornerShape(20.dp), 0.35f,
+                            Modifier.offset(right, 24.dp).size(80.dp, 60.dp), compactTop = true) { }
+                    }
+                }
+            }
+        } }
+        compose.waitForIdle()
+        compose.onNodeWithTag("fusion-group").assert(SemanticsMatcher.expectValue(GlassFusionAmount, 1f))
+        val density = compose.density.density
+        fun pixel(image: androidx.compose.ui.graphics.PixelMap, x: Int, y: Int) = image[(x*density).toInt(), (y*density).toInt()]
+        val first = compose.onNodeWithTag("fusion-root").captureToImage().toPixelMap()
+        val inside = pixel(first, 55, 54)
+        val overlap = pixel(first, 90, 54)
+        val delta = kotlin.math.abs(inside.red-overlap.red) + kotlin.math.abs(inside.green-overlap.green) + kotlin.math.abs(inside.blue-overlap.blue)
+        assertTrue("Overlap must not acquire a second tint, blur or internal rim", delta < 0.035f)
+        compose.runOnIdle { source = Color.Blue }
+        val second = compose.onNodeWithTag("fusion-root").captureToImage().toPixelMap()
+        if (Build.VERSION.SDK_INT >= 32) assertTrue("The union samples the live backdrop",
+            pixel(second, 90, 54).blue > overlap.blue + 0.08f)
+        compose.runOnIdle { right = 140.dp }
+        compose.waitForIdle()
+        compose.onNodeWithTag("fusion-group").assert(SemanticsMatcher.expectValue(GlassFusionAmount, 0f))
+        val separated = compose.onNodeWithTag("fusion-root").captureToImage().toPixelMap()
+        assertEquals("A detached gap exposes the unpainted backdrop", Color.Blue, pixel(separated, 120, 54))
+        compose.runOnIdle { showPeer = false }
+        compose.waitForIdle()
+        compose.onNodeWithTag("fusion-group").assert(SemanticsMatcher.expectValue(GlassFusionAmount, 0f))
+    }
+
+    @Test fun actualPeerDragBendsAndJoinsWithoutIncreasingTravelOrStretchingForeground() {
+        compose.setContent { MaterialTheme {
+            val haze = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides haze, LocalGlassEnabled provides true) {
+                Box(Modifier.size(260.dp, 130.dp)) {
+                    Box(Modifier.fillMaxSize().glassSource(0f).background(Color.Cyan))
+                    GlassFusionGroup(0.49f, 1f, Modifier.fillMaxSize().testTag("drag-fusion")) {
+                        GlassPlate(RoundedCornerShape(24.dp), 0.49f,
+                            Modifier.offset(20.dp, 28.dp).size(48.dp).testTag("peer-drag"), compactTop = true) {
+                            Box(Modifier.align(androidx.compose.ui.Alignment.Center).size(8.dp)
+                                .testTag("peer-foreground").background(Color.Magenta))
+                        }
+                        GlassPlate(RoundedCornerShape(24.dp), 0.49f,
+                            Modifier.offset(76.dp, 28.dp).size(140.dp, 48.dp), compactTop = true) { }
+                    }
+                }
+            }
+        } }
+        compose.waitForIdle()
+        val peer = compose.onNodeWithTag("peer-drag")
+        val units = compose.density.density
+        val glyph = compose.onNodeWithTag("peer-foreground", true).fetchSemanticsNode().boundsInRoot
+        peer.performTouchInput { down(center) }
+        peer.assert(SemanticsMatcher.expectValue(GlassContourBow, androidx.compose.ui.geometry.Offset.Zero))
+        compose.onNodeWithTag("drag-fusion").assert(SemanticsMatcher.expectValue(GlassFusionAmount, 0f))
+        peer.performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(80f * units, 0f), 32L) }
+        compose.waitForIdle()
+        val config = peer.fetchSemanticsNode().config
+        assertTrue(config[GlassContourBow].x > 0f)
+        assertTrue("The established 8dp drag cap is retained", config[GlassDragOffset].x <= 8f * units)
+        assertTrue("Actual touching peer geometry drives fusion",
+            compose.onNodeWithTag("drag-fusion").fetchSemanticsNode().config[GlassFusionAmount] > 0f)
+        val movedGlyph = compose.onNodeWithTag("peer-foreground", true).fetchSemanticsNode().boundsInRoot
+        assertEquals(glyph.width, movedGlyph.width, 0.1f)
+        assertEquals(glyph.height, movedGlyph.height, 0.1f)
+        peer.performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(-160f * units, 0f), 32L) }
+        compose.waitForIdle()
+        assertTrue(peer.fetchSemanticsNode().config[GlassContourBow].x < 0f)
+        compose.onNodeWithTag("drag-fusion").assert(SemanticsMatcher.expectValue(GlassFusionAmount, 0f))
+        peer.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1600)
+        compose.waitForIdle()
+        peer.assert(SemanticsMatcher.expectValue(GlassContourBow, androidx.compose.ui.geometry.Offset.Zero))
+        compose.onNodeWithTag("drag-fusion").assert(SemanticsMatcher.expectValue(GlassFusionAmount, 0f))
+    }
+
+    @Test fun fusionClosingRoundsTheContactNeckWithoutFillingDistantGaps() {
+        fun pill(x: Float) = androidx.compose.ui.graphics.Path().apply {
+            addRoundRect(androidx.compose.ui.geometry.RoundRect(
+                androidx.compose.ui.geometry.Rect(x, 0f, x + 48f, 48f),
+                androidx.compose.ui.geometry.CornerRadius(24f)))
+        }
+        fun contains(path: androidx.compose.ui.graphics.Path, x: Int, y: Int): Boolean {
+            val region = android.graphics.Region()
+            region.setPath(path.asAndroidPath(), android.graphics.Region(-10, -10, 180, 80))
+            return region.contains(x, y)
+        }
+        val joined = smoothGlassUnion(listOf(pill(0f), pill(46f)), 3f)
+        assertTrue("The contact has a filled neck", contains(joined, 47, 24))
+        assertTrue(contains(joined, 24, 24))
+        assertTrue(contains(joined, 70, 24))
+        assertFalse("Do not flatten the pair into one rectangular bar", contains(joined, 47, 1))
+        val detached = smoothGlassUnion(listOf(pill(0f), pill(64f)), 3f)
+        assertFalse(contains(detached, 56, 24))
+    }
+
 }

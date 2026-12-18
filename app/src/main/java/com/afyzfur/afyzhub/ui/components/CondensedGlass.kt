@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -47,6 +48,7 @@ internal val GlassPressed = SemanticsPropertyKey<Boolean>("GlassPressed")
 internal val GlassDragOffset = SemanticsPropertyKey<Offset>("GlassDragOffset")
 internal val GlassLightPosition = SemanticsPropertyKey<Offset>("GlassLightPosition")
 internal val GlassContactScale = SemanticsPropertyKey<Float>("GlassContactScale")
+internal val GlassContourBow = SemanticsPropertyKey<Offset>("GlassContourBow")
 internal val GlassBlurSupported = SemanticsPropertyKey<Boolean>("GlassBlurSupported")
 
 @Composable
@@ -65,16 +67,29 @@ internal fun GlassPlate(
     onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {},
     compactTop: Boolean = false, action: Modifier = Modifier, content: @Composable BoxScope.() -> Unit
 ) {
+    val group = if (LocalGlassEnabled.current) LocalGlassFusion.current else null
+    val member = remember(group) { group?.let { GlassFusionMember() } }
+    DisposableEffect(group, member) {
+        if (group != null && member != null) group.members.add(member)
+        onDispose { if (group != null && member != null) group.members.remove(member) }
+    }
     val layers = glassLayers(shape, transparency, enhanced, sourceLimit, adjustable = true,
-        dragLimit = dragLimit, interactionEnabled = interactionEnabled, dragSuppressed = dragSuppressed,
+        fusionMember = member, dragLimit = dragLimit, interactionEnabled = interactionEnabled, dragSuppressed = dragSuppressed,
         activateOnDrag = true, split = true, compactTop = compactTop, onContactChange = onContactChange, onDrag = onDrag)
-    Box(modifier.then(layers.frame).then(action)) {
+    val plateContent: @Composable BoxScope.() -> Unit = {
         if (layers.skin != Modifier) Box(Modifier.matchParentSize().then(layers.skin))
         content()
     }
+    if (member != null) {
+        // The stationary wrapper is outside every moving layer, keeping group geometry
+        // independent of hit coordinates and avoiding translation feedback loops.
+        Box(modifier.then(layers.accessibility).then(action).onGloballyPositioned { member.coordinates = it }, propagateMinConstraints = true) {
+            Box(layers.frame, content = plateContent)
+        }
+    } else Box(modifier.then(layers.frame).then(action), content = plateContent)
 }
 
-private class GlassLayers(val frame: Modifier, val skin: Modifier)
+private class GlassLayers(val frame: Modifier, val skin: Modifier, val accessibility: Modifier = Modifier)
 
 /** Inline version for simple surfaces; never put a lens around foreground content. */
 @Composable
@@ -98,7 +113,8 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     dragSuppressed: Boolean, activateOnDrag: Boolean, controlSurface: Boolean = false,
     quietControl: Boolean = false, selectedControl: Boolean = false, paintControl: Boolean = true,
     horizontalDrag: Boolean = true, dragResistance: Float = 0.22f,
-    onContactChange: (Boolean) -> Unit, onDrag: () -> Unit, split: Boolean = false, compactTop: Boolean = false): GlassLayers {
+    onContactChange: (Boolean) -> Unit, onDrag: () -> Unit, split: Boolean = false, compactTop: Boolean = false,
+    fusionMember: GlassFusionMember? = null): GlassLayers {
     val state = LocalGlassState.current
     if (!LocalGlassEnabled.current || state == null) return GlassLayers(Modifier, Modifier)
     val plate = tintColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
@@ -145,6 +161,36 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     val deformation = animateFloatAsState(if (moving) 1f else 0f,
         spring(dampingRatio = 0.62f, stiffness = 420f), label = "glass-elastic-contact")
     val contactScale = remember(deformation) { derivedStateOf { 1f - deformation.value.coerceIn(-0.25f, 1f) * 0.012f } }
+    val contourTravel = motion.position
+    val contourShape = remember(shape, contourTravel, limit, controlSurface) {
+        ElasticGlassShape(shape, { contourTravel }, limit, controlSurface)
+    }
+    val units = LocalDensity.current
+    val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val fusionGroup = if (fusionMember != null) LocalGlassFusion.current else null
+    val geometry = rememberUpdatedState<() -> Path?>({
+        val dimensions = fusionMember?.coordinates?.size
+        if (dimensions == null || dimensions.width <= 0 || dimensions.height <= 0) null else {
+            val extent = Size(dimensions.width.toFloat(), dimensions.height.toFloat())
+            val outline = contourShape.createOutline(extent, direction, units)
+            val path = Path().apply {
+                when (outline) {
+                    is Outline.Rounded -> addRoundRect(outline.roundRect)
+                    is Outline.Rectangle -> addRect(outline.rect)
+                    is Outline.Generic -> addPath(outline.path)
+                }
+            }
+            val stretch = glassStretch(motion.position, extent, units.density, false)
+            val squeeze = (1f - contactScale.value) * minOf(1f, 72f * units.density / extent.maxDimension.coerceAtLeast(1f))
+            val matrix = android.graphics.Matrix().apply {
+                setScale(1f - squeeze + stretch.x, 1f - squeeze + stretch.y, extent.width / 2f, extent.height / 2f)
+                postTranslate(motion.position.x * 1.14f, motion.position.y * 1.14f)
+            }
+            path.asAndroidPath().transform(matrix)
+            path
+        }
+    })
+    SideEffect { if (fusionMember != null) fusionMember.geometry = { geometry.value() } }
     val response = animateFloatAsState(if (moving) 1f else 0f,
         spring(dampingRatio = 0.85f, stiffness = 480f), label = "glass-contact")
     val supported = Build.VERSION.SDK_INT >= 32
@@ -188,6 +234,14 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     // Observe in the stationary layout space, BEFORE the moving visual layer.
     // Otherwise translating the surface changes the next event's local position and
     // creates feedback/jitter. Never consume: text selection and child scroll keep working.
+    val accessibility = Modifier.semantics {
+        this[GlassPressed] = pressed
+        this[GlassBlurSupported] = supported
+        this[GlassContactScale] = contactScale.value
+        this[GlassDragOffset] = displacement.value
+        this[GlassLightPosition] = lightPosition.value
+        this[GlassContourBow] = glassContourBow(motion.position, limit, units.density, controlSurface)
+    }
     val frame = Modifier.pointerInput(state, motion, limit, interactionEnabled, dragResistance, horizontalDrag, activateOnDrag) {
         var active: PointerId? = null
         var origin = Offset.Zero
@@ -235,13 +289,7 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                 dragStarted = false
             }
         }
-    }.semantics {
-        this[GlassPressed] = pressed
-        this[GlassBlurSupported] = supported
-        this[GlassContactScale] = contactScale.value
-        this[GlassDragOffset] = displacement.value
-        this[GlassLightPosition] = lightPosition.value
-    }.graphicsLayer {
+    }.then(if (fusionMember == null) accessibility else Modifier).graphicsLayer {
         translationX = displacement.value.x
         translationY = displacement.value.y
         // A legacy inline surface has no separate skin. Never stretch its glyphs by axis.
@@ -261,11 +309,11 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         scaleY = 1f - squeeze + stretch.y
         translationX = displacement.value.x * 0.14f
         translationY = displacement.value.y * 0.14f
-    }.outsideShadow(shape, floatingPanel = !inputMaterial, dark = dark) else Modifier
+    }.outsideShadow(contourShape, floatingPanel = !inputMaterial, dark = dark) else Modifier
     val base = when {
         controlSurface -> Modifier
-        split -> shell.clip(shape)
-        else -> Modifier.clip(shape).then(material)
+        split -> shell.clip(contourShape)
+        else -> Modifier.clip(contourShape).then(material)
     }
     val skin = base.drawWithContent {
         if (size.minDimension <= 0f) {
@@ -292,7 +340,7 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
             Outline.Rounded(androidx.compose.ui.geometry.RoundRect(
                 androidx.compose.ui.geometry.Rect(edge, center.y - half, size.width - edge, center.y + half),
                 androidx.compose.ui.geometry.CornerRadius(half)))
-        } else shape.createOutline(size, layoutDirection, this)
+        } else contourShape.createOutline(size, layoutDirection, this)
         val stretch = if (controlSurface) glassStretch(travel, size, density, true) else Offset.Zero
         val compression = if (controlSurface) contactScale.value else 1f
         val pivot = center
@@ -358,7 +406,11 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
             drawOutline(outline, rim, style = Stroke(0.55.dp.toPx()))
         }
     }
-    return GlassLayers(frame, if (split) skin.then(optics).then(material) else skin)
+    val renderedSkin = if (split) skin.then(optics).then(material) else skin
+    val groupedSkin = if (fusionGroup != null) Modifier.graphicsLayer {
+        alpha = 1f - fusionGroup.snapshot.value.fraction
+    }.then(renderedSkin) else renderedSkin
+    return GlassLayers(frame, groupedSkin, accessibility)
 }
 
 /** Limit strain in pixels as well as percent, so a long title never stretches like a ribbon. */
@@ -371,7 +423,7 @@ private fun glassStretch(travel: Offset, size: Size, density: Float, small: Bool
 }
 
 /** Soft occlusion outside the actual moving outline only. Never paint behind a clear plate. */
-private fun Modifier.outsideShadow(shape: Shape, floatingPanel: Boolean, dark: Boolean) = drawWithCache {
+internal fun Modifier.outsideShadow(shape: Shape, floatingPanel: Boolean, dark: Boolean) = drawWithCache {
     val outline = shape.createOutline(size, layoutDirection, this)
     val cutout = Path().apply {
         when (outline) {

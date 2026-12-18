@@ -1,0 +1,145 @@
+package com.afyzfur.afyzhub.ui.components
+
+import android.os.Build
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+
+/** Only peer plates in the same local group may fuse. A popup is a different window/layer. */
+internal val LocalGlassFusion = staticCompositionLocalOf<GlassFusionState?> { null }
+internal val GlassFusionAmount = SemanticsPropertyKey<Float>("GlassFusionAmount")
+
+internal class GlassFusionMember {
+    var coordinates by mutableStateOf<LayoutCoordinates?>(null)
+    var geometry: () -> Path? = { null }
+}
+
+internal class GlassFusionState(private val density: Float) {
+    val members = mutableStateListOf<GlassFusionMember>()
+    var coordinates by mutableStateOf<LayoutCoordinates?>(null)
+    val snapshot: State<GlassFusionSnapshot> = derivedStateOf {
+        val host = coordinates
+        if (host == null || !host.isAttached) GlassFusionSnapshot(Path(), 0f)
+        else {
+            val paths = members.mapNotNull { member ->
+                val child = member.coordinates
+                val path = member.geometry()
+                if (child == null || !child.isAttached || path == null) null else {
+                    val origin = host.localPositionOf(child, Offset.Zero)
+                    Path().apply { addPath(path, origin) }
+                }
+            }
+            var fraction = 0f
+            for (i in paths.indices) for (j in i + 1 until paths.size) {
+                fraction = maxOf(fraction, glassFusionFraction(paths[i].getBounds(), paths[j].getBounds(), 5f * density))
+            }
+            GlassFusionSnapshot(if (fraction > 0f) smoothGlassUnion(paths, 2.5f * density) else Path(), fraction)
+        }
+    }
+}
+
+internal data class GlassFusionSnapshot(val path: Path, val fraction: Float)
+
+internal fun glassFusionFraction(a: Rect, b: Rect, reach: Float): Float {
+    val dx = maxOf(a.left - b.right, b.left - a.right)
+    val dy = maxOf(a.top - b.bottom, b.top - a.bottom)
+    // Avoid merging merely diagonal bounding corners that do not share an edge.
+    if (dx > 0f && dy > 0f) return 0f
+    val gap = maxOf(dx, dy)
+    val t = (1f - gap / reach.coerceAtLeast(1f)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+/** Vector morphological closing gives a round neck, not a painted connector or blurred text. */
+internal fun smoothGlassUnion(paths: List<Path>, radius: Float): Path {
+    val union = android.graphics.Path()
+    paths.forEach { union.op(it.asAndroidPath(), android.graphics.Path.Op.UNION) }
+    if (radius <= 0f || union.isEmpty) return union.asComposePath()
+    val expanded = android.graphics.Path()
+    android.graphics.Paint().apply {
+        style = android.graphics.Paint.Style.FILL_AND_STROKE
+        strokeWidth = radius * 2f
+        strokeJoin = android.graphics.Paint.Join.ROUND
+        strokeCap = android.graphics.Paint.Cap.ROUND
+    }.getFillPath(union, expanded)
+    val boundary = android.graphics.Path()
+    android.graphics.Paint().apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = radius * 2f
+        strokeJoin = android.graphics.Paint.Join.ROUND
+    }.getFillPath(expanded, boundary)
+    val closed = android.graphics.Path().apply { op(expanded, boundary, android.graphics.Path.Op.DIFFERENCE) }
+    // The original silhouettes must never shrink as they begin to join.
+    closed.op(union, android.graphics.Path.Op.UNION)
+    return closed.asComposePath()
+}
+
+/** One live backdrop and one outside rim replace peers as they contact; content stays separate. */
+@OptIn(ExperimentalHazeApi::class)
+@Composable
+internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
+    modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val state = LocalGlassState.current
+    if (!LocalGlassEnabled.current || state == null) {
+        Box(modifier, content = content)
+        return
+    }
+    val units = LocalDensity.current
+    val group = remember(units.density) { GlassFusionState(units.density) }
+    val snapshot by group.snapshot
+    val unionShape = remember(snapshot.path) { object : Shape {
+        override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = Outline.Generic(snapshot.path)
+    } }
+    val plate = MaterialTheme.colorScheme.surfaceContainerHigh
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.45f
+    val strength = transparency.coerceIn(0f, 1f)
+    val style = remember(plate, strength) { HazeStyle(backgroundColor = plate,
+        tint = HazeTint(plate.copy(alpha = (1f - strength) * 0.88f)),
+        blurRadius = (10f * (1f - strength)).dp, noiseFactor = 0f,
+        fallbackTint = HazeTint(plate.copy(alpha = 1f - strength))) }
+    val sourceFilter = remember(sourceLimit) {
+        { area: dev.chrisbanes.haze.HazeArea -> area.zIndex < sourceLimit }
+    }
+    Box(modifier.onGloballyPositioned { group.coordinates = it }
+        .semantics { this[GlassFusionAmount] = snapshot.fraction }) {
+        if (snapshot.fraction > 0f) {
+            var backplate = Modifier.matchParentSize().graphicsLayer { alpha = snapshot.fraction }
+                .outsideShadow(unionShape, floatingPanel = false, dark = dark)
+                .drawWithContent {
+                    drawContent()
+                    drawOutline(Outline.Generic(snapshot.path), Brush.linearGradient(listOf(
+                        Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
+                        Color.White.copy(alpha = 0.015f),
+                        Color.White.copy(alpha = if (dark) 0.085f else 0.12f))),
+                        style = Stroke(0.55.dp.toPx()))
+                }.clip(unionShape)
+            if (strength < 1f) backplate = backplate.hazeEffect(state, style = style) {
+                blurEnabled = Build.VERSION.SDK_INT >= 32
+                canDrawArea = sourceFilter
+            }
+            Box(backplate)
+        }
+        CompositionLocalProvider(LocalGlassFusion provides group, content = { content() })
+    }
+}
