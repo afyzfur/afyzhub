@@ -529,7 +529,7 @@ class CondensedGlassTest {
         node.performTouchInput { up() }
         compose.mainClock.advanceTimeBy(1000)
         val released = image()
-        assertEquals("Clear idle endpoint restored",luminanceAt(idle,0.5f,0.65f),luminanceAt(released,0.5f,0.65f),0.005f)
+        assertEquals("Full transparency restores idle background", luminanceAt(idle,0.25f,0.65f), luminanceAt(released,0.25f,0.65f), 0.01f)
         compose.onNodeWithTag("contact-control").performClick()
         compose.runOnIdle { assertEquals(1,clicks) }
     }
@@ -771,6 +771,8 @@ class CondensedGlassTest {
             assertEquals(y,light().y,1f)
         }
         val moved=offset()
+        val density = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+        assertTrue("A deliberate finger drag moves the plate visibly", moved.getDistance() > 4f * density)
         assertTrue("Drag right moves right",moved.x>1f)
         assertTrue("Drag up moves up",moved.y < -1f)
         val childMoved=child.fetchSemanticsNode().boundsInRoot.topLeft

@@ -160,7 +160,7 @@ internal fun FloatingPanelPlate(glass: Boolean, transparency: Float, modifier: M
     Box(modifier) {
             val panelShape = RoundedCornerShape(24.dp)
             if (glass) {
-                GlassPlate(panelShape, transparency, dragLimit = 10.dp, dragSuppressed = childContact) {
+                GlassPlate(panelShape, transparency, dragLimit = 14.dp, dragSuppressed = childContact) {
                     CompositionLocalProvider(
                         androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
                         com.afyzfur.afyzhub.ui.components.LocalGlassChildContact provides { childContact = it },

@@ -8,13 +8,23 @@ import androidx.compose.ui.geometry.Offset
 import kotlin.math.exp
 import kotlin.math.sqrt
 
-/** Pointer updates own tracking. Only a released surface needs a frame clock. */
+internal fun glassRubberBand(value: Float, limit: Float, resistance: Float): Float {
+    val range = limit.coerceAtLeast(1f) * (1f + resistance.coerceIn(0.05f, 1f) * 0.75f)
+    val normalized = value / range
+    return range * normalized / (1f + kotlin.math.abs(normalized).pow(4f)).pow(0.25f)
+}
+
 @Stable
 internal class GlassMotion(private val stiffness: Float, private val damping: Float, private val limit: Float) {
     var position by mutableStateOf(Offset.Zero)
         private set
     var velocity by mutableStateOf(Offset.Zero)
         private set
+    var atRest by mutableStateOf(false)
+        private set
+    var finger by mutableStateOf(Offset.Unspecified)
+        internal set
+    val spotPosition: Offset get() = if (finger.isSpecified) finger else position
     private var tracking by mutableStateOf(false)
     private var sampleTime = 0L
     private var sample = Offset.Zero
@@ -22,12 +32,15 @@ internal class GlassMotion(private val stiffness: Float, private val damping: Fl
     val returning: Boolean get() = !tracking && (position != Offset.Zero || velocity != Offset.Zero)
 
     fun begin() {
+        finger = Offset.Unspecified
+        atRest = false
         origin = position
         sample = position
         sampleTime = 0L
     }
 
     fun drag(target: Offset, timeMillis: Long) {
+        atRest = false
         // Catch a moving surface where it is, without snapping on the next gesture.
         val weight = (1f - target.getDistance() / limit).coerceIn(0f, 1f)
         val next = target + origin * weight
@@ -52,6 +65,7 @@ internal class GlassMotion(private val stiffness: Float, private val damping: Fl
     }
 
     fun reset() {
+        finger = Offset.Unspecified
         tracking = false
         position = Offset.Zero
         velocity = Offset.Zero
@@ -61,6 +75,7 @@ internal class GlassMotion(private val stiffness: Float, private val damping: Fl
 
     fun advance(seconds: Float) {
         if (!returning) return
+        atRest = false
         // Analytic damped spring: stable across missed frames and independent of refresh rate.
         val dt = seconds.coerceIn(0f, 0.064f)
         val omega = sqrt(stiffness)
@@ -76,6 +91,10 @@ internal class GlassMotion(private val stiffness: Float, private val damping: Fl
             (a * frequency + b * decay) * sine) * envelope
         position = next
         velocity = nextVelocity
-        if (position.getDistance() < 0.025f && velocity.getDistance() < 0.3f) reset()
+        if (position.getDistance() < 0.025f && velocity.getDistance() < 0.3f) {
+            reset()
+            finger = Offset.Unspecified
+            atRest = true
+        }
     }
 }

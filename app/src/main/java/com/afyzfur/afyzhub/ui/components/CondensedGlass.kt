@@ -15,6 +15,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.abs
+import kotlin.math.pow
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.*
@@ -47,6 +48,10 @@ internal val GlassPressed = SemanticsPropertyKey<Boolean>("GlassPressed")
 internal val GlassDragOffset = SemanticsPropertyKey<Offset>("GlassDragOffset")
 internal val GlassLightPosition = SemanticsPropertyKey<Offset>("GlassLightPosition")
 internal val GlassContactScale = SemanticsPropertyKey<Float>("GlassContactScale")
+internal val GlassActiveHighlight = SemanticsPropertyKey<Float>("GlassActiveHighlight")
+internal val GlassMotionReference = SemanticsPropertyKey<GlassMotion>("GlassMotionReference")
+internal val GlassResting = SemanticsPropertyKey<Boolean>("GlassResting")
+internal val GlassLatestPointer = SemanticsPropertyKey<Offset>("GlassLatestPointer")
 internal val GlassBlurSupported = SemanticsPropertyKey<Boolean>("GlassBlurSupported")
 
 @Composable
@@ -147,6 +152,7 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     val contactScale = remember(deformation) { derivedStateOf { 1f - deformation.value.coerceIn(-0.25f, 1f) * 0.012f } }
     val response = animateFloatAsState(if (moving) 1f else 0f,
         spring(dampingRatio = 0.85f, stiffness = 480f), label = "glass-contact")
+    val visualResponse = if (controlSurface && paintControl) response.value * 0.48f else response.value
     val supported = Build.VERSION.SDK_INT >= 32
     val strength = transparency.coerceIn(0f, 1f)
     // Adjustable input and popovers share a genuinely clear endpoint at rest.
@@ -202,26 +208,33 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                             if (!activateOnDrag) motion.begin()
                         }
                     }
-                    val contact = event.changes.firstOrNull { it.id == active && it.pressed }
+                    val contact = event.changes.singleOrNull { it.id == active && it.pressed }
                     val activeContact = contact != null && interactionEnabled
+                    if (activeContact) motion.finger = contact!!.position
+                    else if (event.changes.any { it.id == active } || event.changes.none { it.pressed }) motion.finger = Offset.Unspecified
                     if (pressed != activeContact) contactCallback(activeContact)
                     pressed = activeContact
                     if (contact != null && interactionEnabled) {
+                        val dragRange = when {
+                            controlSurface -> limit * 0.80f
+                            compactTop -> limit * 1.30f
+                            sourceLimit != null -> limit * 1.50f
+                            else -> limit
+                        }
+                        fun rubber(value: Float) = glassRubberBand(value, dragRange, dragResistance)
                         val delta = contact.position - origin
                         if (!dragStarted && delta.getDistance() > dragThreshold) {
                             dragStarted = true
                             if (activateOnDrag) motion.begin()
                             dragCallback()
                         }
-                        fun rubber(value: Float) = limit * value / (abs(value) + limit / dragResistance.coerceIn(0.05f, 1f))
                         dragTarget = if (!activateOnDrag || dragStarted)
                             Offset(if (horizontalDrag) rubber(delta.x) else 0f, rubber(delta.y)) else Offset.Zero
                         if (!suppressed && (!activateOnDrag || dragStarted)) motion.drag(dragTarget, contact.uptimeMillis)
-                        // No per-move cancellable animation. Every delivered move is visible
-                        // on the very next frame, including long uninterrupted swipes.
+                        else if (suppressed) motion.reset()
                         if (!activateOnDrag || dragStarted) lightPosition.value = contact.position
                     } else {
-                        motion.release(event.changes.maxOfOrNull { it.uptimeMillis } ?: 0L)
+                        motion.release(contact?.uptimeMillis ?: (event.changes.firstOrNull { it.id == active }?.uptimeMillis ?: 0L))
                         dragStarted = false
                         dragTarget = Offset.Zero
                         if (event.changes.none { it.pressed }) active = null
@@ -240,7 +253,11 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         this[GlassBlurSupported] = supported
         this[GlassContactScale] = contactScale.value
         this[GlassDragOffset] = displacement.value
+        this[GlassMotionReference] = motion
         this[GlassLightPosition] = lightPosition.value
+        this[GlassActiveHighlight] = visualResponse
+        this[GlassResting] = motion.atRest
+        this[GlassLatestPointer] = motion.finger
     }.graphicsLayer {
         translationX = displacement.value.x
         translationY = displacement.value.y
@@ -255,12 +272,10 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     } else Modifier
     val shell = if (split) Modifier.graphicsLayer {
         val stretch = glassStretch(displacement.value, size, density, false)
-        // Cap compression on long panels so the leading edge still extends.
+        // Move the refracted backdrop, finger reflection and rim as one plate.
         val squeeze = (1f - contactScale.value) * minOf(1f, 72.dp.toPx() / size.maxDimension.coerceAtLeast(1f))
         scaleX = 1f - squeeze + stretch.x
         scaleY = 1f - squeeze + stretch.y
-        translationX = displacement.value.x * 0.14f
-        translationY = displacement.value.y * 0.14f
     }.outsideShadow(shape, floatingPanel = !inputMaterial, dark = dark) else Modifier
     val base = when {
         controlSurface -> Modifier
@@ -274,16 +289,16 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         }
         if (split) drawContent() // Apply the lens to Haze only, not the rim or finger light.
         val travel = displacement.value
-        val point = if (lightPosition.value != Offset.Unspecified)
-            (lightPosition.value - travel).let {
+        val point = if (moving && motion.finger.isSpecified)
+            (motion.spotPosition - travel).let {
                 Offset(it.x.coerceIn(0f, size.width), it.y.coerceIn(0f, size.height))
-            } else Offset(size.width * 0.25f, 0f)
-        val level = response.value.coerceIn(0f, 1f)
-        // Velocity comes from delivered pointer samples, not a chasing animation.
-        val drift = if (moving) motion.velocity * 0.012f else Offset.Zero
-        val speed = (drift.getDistance() / (limit * 0.55f)).coerceIn(0f, 1f)
-        val amount = level * (if (controlSurface) 0.42f else 0.85f) * (1f + 0.14f * speed)
-        val radius = (if (controlSurface) size.minDimension * 0.9f else
+            }
+        else Offset(size.width * 0.25f, 0f)
+        val level = visualResponse.coerceIn(0f, 1f)
+        val opticalContact = motion.finger.isSpecified && !motion.atRest
+        val intensity = if (opticalContact) 1f else if (moving) 0.18f else 0f
+        val amount = level * (if (controlSurface) 0.72f else 1.18f) * intensity
+        val radius = (if (controlSurface) size.minDimension * 1.05f else
             minOf(size.maxDimension * 0.80f, size.minDimension * 1.75f)).coerceAtLeast(1f)
         // Match the slider's visible rail, not its full 60dp touch target.
         val outline = if (controlSurface && !horizontalDrag && !paintControl) {
@@ -320,19 +335,28 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                 }
             }
             if (amount > 0f) {
-                val lead = travel + drift * 0.65f
-                val intensity = (lead.getDistance() / limit).coerceIn(0f, 1f)
+                val speed = (motion.velocity.getDistance() / (limit * 18f)).coerceIn(0f, 1f)
+                val lead = travel + motion.velocity * 0.012f
+                val travelPower = (lead.getDistance() / limit).coerceIn(0f, 1f)
                 val direction = lead / lead.getDistance().coerceAtLeast(1f)
                 val hot = point + direction * (radius * speed * 0.09f)
                 drawOutline(outline, Brush.radialGradient(
-                    0f to Color.White.copy(alpha = amount * if (dark) 0.105f else 0.17f),
-                    0.42f to Color.White.copy(alpha = amount * if (dark) 0.065f else 0.105f),
-                    0.70f to accent.copy(alpha = amount * 0.025f),
+                    0f to Color.White.copy(alpha = amount * if (dark) 0.20f else 0.27f),
+                    0.23f to Color.White.copy(alpha = amount * if (dark) 0.135f else 0.20f),
+                    0.58f to accent.copy(alpha = amount * 0.06f),
                     1f to Color.Transparent, center = hot, radius = radius))
-                if (intensity > 0.01f) {
+                if (!controlSurface) {
+                    // Concentrated softbox reflection stays under the glyph contrast range.
+                    val spotRadius = minOf(size.minDimension * 0.78f, 72.dp.toPx()).coerceAtLeast(1f)
+                    drawOutline(outline, Brush.radialGradient(
+                        0f to Color.White.copy(alpha = amount * if (dark) 0.15f else 0.21f),
+                        0.34f to Color.White.copy(alpha = amount * 0.12f),
+                        1f to Color.Transparent, center = point, radius = spotRadius))
+                }
+                if (travelPower > 0.01f) {
                     val run = (abs(direction.x) * size.width + abs(direction.y) * size.height) * 0.5f
                     val axis = direction * run.coerceAtLeast(1f)
-                    val power = amount * intensity
+                    val power = amount * travelPower
                     drawOutline(outline, Brush.linearGradient(
                         0f to Color.Black.copy(alpha = power * 0.055f),
                         0.42f to Color.Transparent, 0.62f to Color.Transparent,
@@ -340,9 +364,10 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                         start = center - axis, end = center + axis))
                 }
                 drawOutline(outline, Brush.radialGradient(
-                    0f to Color.White.copy(alpha = amount * 0.25f),
-                    0.4f to Color.White.copy(alpha = amount * 0.13f),
-                    1f to Color.Transparent, center = hot, radius = radius), style = Stroke(0.9.dp.toPx()))
+                    0f to Color.White.copy(alpha = amount * 0.48f),
+                    0.35f to Color.White.copy(alpha = amount * 0.24f),
+                    0.72f to accent.copy(alpha = amount * 0.09f),
+                    1f to Color.Transparent, center = hot, radius = radius), style = Stroke(1.1.dp.toPx()))
             }
         }
         if (!split) drawContent()
