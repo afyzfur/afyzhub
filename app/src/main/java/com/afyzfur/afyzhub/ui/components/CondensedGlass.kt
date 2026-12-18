@@ -208,13 +208,13 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                             if (!activateOnDrag) motion.begin()
                         }
                     }
-                    val contact = event.changes.singleOrNull { it.id == active && it.pressed }
-                    val activeContact = contact != null && interactionEnabled
+                    val contact = event.changes.firstOrNull { it.id == active }
+                    val activeContact = contact != null && contact.pressed && interactionEnabled
                     if (activeContact) motion.finger = contact!!.position
-                    else if (event.changes.any { it.id == active } || event.changes.none { it.pressed }) motion.finger = Offset.Unspecified
+                    else if (contact != null || event.changes.none { it.pressed }) motion.finger = Offset.Unspecified
                     if (pressed != activeContact) contactCallback(activeContact)
                     pressed = activeContact
-                    if (contact != null && interactionEnabled) {
+                    if (contact != null && interactionEnabled && contact.pressed) {
                         val dragRange = when {
                             controlSurface -> limit * 0.80f
                             compactTop -> limit * 1.30f

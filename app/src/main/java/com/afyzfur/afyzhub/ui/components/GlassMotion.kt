@@ -5,7 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import kotlin.math.exp
+import kotlin.math.pow
 import kotlin.math.sqrt
 
 internal fun glassRubberBand(value: Float, limit: Float, resistance: Float): Float {

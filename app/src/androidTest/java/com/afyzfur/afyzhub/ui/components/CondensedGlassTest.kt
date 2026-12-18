@@ -758,6 +758,8 @@ class CondensedGlassTest {
         val bounds=node.fetchSemanticsNode().boundsInRoot
         fun offset()=node.fetchSemanticsNode().config[GlassDragOffset]
         fun light()=node.fetchSemanticsNode().config[GlassLightPosition]
+        fun position()=node.fetchSemanticsNode().config[GlassMotionReference].position
+        fun finger()=node.fetchSemanticsNode().config[GlassLatestPointer]
         compose.mainClock.autoAdvance=false
         node.performTouchInput { down(androidx.compose.ui.geometry.Offset(width*0.25f,height*0.75f)) }
         compose.mainClock.advanceTimeBy(64)
@@ -770,6 +772,8 @@ class CondensedGlassTest {
             assertEquals("Light follows EACH move without waiting for settle",x,light().x,1f)
             assertEquals(y,light().y,1f)
         }
+        assertTrue("Continuous tracking carries the pointer to the new position", position().x > 14f && finger().x > 40f)
+        val clickStart = compose.onNodeWithTag("drag-click").fetchSemanticsNode().boundsInRoot.center
         val moved=offset()
         val density = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
         assertTrue("A deliberate finger drag moves the plate visibly", moved.getDistance() > 4f * density)
@@ -777,6 +781,8 @@ class CondensedGlassTest {
         assertTrue("Drag up moves up",moved.y < -1f)
         val childMoved=child.fetchSemanticsNode().boundsInRoot.topLeft
         assertTrue("Rendered content moves, not only a stored semantic target",childMoved.y<start.y-1f)
+        val insideBeforeRelease = compose.onNodeWithTag("drag-click").fetchSemanticsNode().boundsInRoot.center
+        assertTrue("Plate, children, and material remain aligned during drag", (insideBeforeRelease - childMoved).getDistance() < 70f)
         // Reverse direction without lifting: not a one-shot down animation.
         repeat(12) { step ->
             node.performTouchInput { moveTo(androidx.compose.ui.geometry.Offset(width*(0.73f-0.055f*(step+1)),height*(0.33f+0.05f*(step+1))),16) }
