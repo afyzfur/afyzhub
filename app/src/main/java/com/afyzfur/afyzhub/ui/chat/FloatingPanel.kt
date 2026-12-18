@@ -79,18 +79,21 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
         var opacity by progress
         LaunchedEffect(placed, closing) {
             if (!placed) return@LaunchedEffect
+            val exiting = closing
             val from = opacity
-            val target = if (closing) 0f else 1f
+            val target = if (exiting) 0f else 1f
             // Leave one placed, transparent frame before the first visible change.
             val started = withFrameNanos { it }
             val distance = kotlin.math.abs(target - from)
             val duration = ((if (closing) 180L else 240L) * distance).toLong().coerceAtLeast(48L) * 1_000_000L
             do {
                 val fraction = withFrameNanos { ((it - started).toFloat() / duration).coerceIn(0f, 1f) }
+                // A new close request can arrive before effect cancellation is dispatched.
+                if (closing != exiting) return@LaunchedEffect
                 val eased = fraction * fraction * (3f - 2f * fraction)
                 opacity = from + (target - from) * eased
             } while (fraction < 1f)
-            if (closing) latestDismiss()
+            if (exiting) latestDismiss()
         }
         Box(Modifier
             .width(if (wide) (config.screenWidthDp.dp - 48.dp).coerceAtMost(440.dp) else 268.dp.coerceAtMost(config.screenWidthDp.dp - 48.dp))

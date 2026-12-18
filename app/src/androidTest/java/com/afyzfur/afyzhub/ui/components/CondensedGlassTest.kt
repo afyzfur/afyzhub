@@ -1230,12 +1230,14 @@ class CondensedGlassTest {
     @Test fun interruptedEnterExitsFromCurrentOpacityWithMatchingScrim() {
         var open by mutableStateOf(false)
         var dismisses = 0
+        var requestClose: () -> Unit = {}
         compose.setContent { MaterialTheme {
             val haze = remember { HazeState() }
             CompositionLocalProvider(LocalGlassState provides haze, LocalGlassEnabled provides true) {
                 Box(Modifier.fillMaxSize().background(Color.White).glassSource(0f))
                 if (open) com.afyzfur.afyzhub.ui.chat.FloatingPanel(onDismiss = { open = false; dismisses++ }, bottom = true, tag = "interrupted-panel") {
                     val close = com.afyzfur.afyzhub.ui.chat.LocalDismissFloatingPanel.current
+                    SideEffect { requestClose = close }
                     androidx.compose.material3.TextButton(onClick = close) { Text("Interrupt enter") }
                 }
             }
@@ -1254,7 +1256,9 @@ class CondensedGlassTest {
         }
         val before = opacity()
         assertTrue(before in 0.2f..0.85f)
-        compose.onNodeWithText("Interrupt enter").performClick()
+        // Semantics performClick does its own synchronization; invoke the same action
+        // on the UI thread so an entering window cannot advance before the request.
+        compose.runOnIdle { requestClose() }
         compose.mainClock.advanceTimeBy(32)
         val exiting = opacity()
         assertTrue("No snap to full opacity when interrupting enter", exiting <= before + 0.08f)
