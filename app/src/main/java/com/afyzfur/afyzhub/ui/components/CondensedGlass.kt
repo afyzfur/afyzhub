@@ -236,7 +236,7 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                         else if (suppressed) motion.reset()
                         if (!activateOnDrag || dragStarted) lightPosition.value = contact.position
                     } else {
-                        motion.release(contact?.uptimeMillis ?: (event.changes.firstOrNull { it.id == active }?.uptimeMillis ?: 0L))
+                        motion.release(next?.uptimeMillis ?: (event.changes.firstOrNull { it.id == active }?.uptimeMillis ?: 0L))
                         dragStarted = false
                         dragTarget = Offset.Zero
                         if (event.changes.none { it.pressed }) {
