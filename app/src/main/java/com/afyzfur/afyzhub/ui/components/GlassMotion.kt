@@ -34,7 +34,6 @@ internal class GlassMotion(private val stiffness: Float, private val damping: Fl
     val returning: Boolean get() = !tracking && (position != Offset.Zero || velocity != Offset.Zero)
 
     fun begin() {
-        finger = Offset.Unspecified
         atRest = false
         origin = position
         sample = position

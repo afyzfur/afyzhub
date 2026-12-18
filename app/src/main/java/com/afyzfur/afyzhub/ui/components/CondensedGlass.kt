@@ -209,13 +209,14 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                             if (!activateOnDrag) motion.begin()
                         }
                     }
-                    val contact = event.changes.firstOrNull { it.id == active }
-                    val activeContact = contact != null && contact.pressed && interactionEnabled
-                    if (activeContact) motion.finger = contact!!.position
-                    else if (contact != null || event.changes.none { it.pressed }) motion.finger = Offset.Unspecified
+                    val next = event.changes.firstOrNull { it.id == active }
+                    val latest = next
+                    val activeContact = latest != null && latest.pressed && interactionEnabled
+                    if (activeContact) motion.finger = latest!!.position
                     if (pressed != activeContact) contactCallback(activeContact)
                     pressed = activeContact
-                    if (contact != null && interactionEnabled && contact.pressed) {
+                    if (latest != null && interactionEnabled && latest.pressed) {
+                        val contact = latest
                         val dragRange = when {
                             controlSurface -> limit * 0.80f
                             compactTop -> limit * 1.30f
@@ -238,7 +239,10 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                         motion.release(contact?.uptimeMillis ?: (event.changes.firstOrNull { it.id == active }?.uptimeMillis ?: 0L))
                         dragStarted = false
                         dragTarget = Offset.Zero
-                        if (event.changes.none { it.pressed }) active = null
+                        if (event.changes.none { it.pressed }) {
+                            active = null
+                            motion.finger = Offset.Unspecified
+                        }
                     }
                 }
             } finally {
@@ -290,14 +294,12 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         }
         if (split) drawContent() // Apply the lens to Haze only, not the rim or finger light.
         val travel = displacement.value
-        val point = if (motion.finger.isSpecified)
+val point = if (motion.finger.isSpecified)
             (motion.finger - travel).let {
                 Offset(it.x.coerceIn(0f, size.width), it.y.coerceIn(0f, size.height))
             } else Offset(size.width * 0.25f, 0f)
-        val level = visualResponse.coerceIn(0f, 1f)
-        val opticalContact = motion.finger.isSpecified && !motion.atRest
-        val intensity = if (opticalContact) 1f else if (moving) 0.18f else 0f
-        val amount = level * (if (controlSurface) 0.72f else 1.18f) * intensity
+        val amount = visualResponse.coerceIn(0f, 1f) * (if (controlSurface) 0.72f else 1.18f) *
+            if (motion.finger.isSpecified) 1f else 0f
         val radius = (if (controlSurface) size.minDimension * 1.05f else
             minOf(size.maxDimension * 0.80f, size.minDimension * 1.75f)).coerceAtLeast(1f)
         // Match the slider's visible rail, not its full 60dp touch target.
