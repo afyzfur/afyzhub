@@ -2,6 +2,7 @@ package com.afyzfur.afyzhub
 
 import androidx.compose.ui.geometry.Offset
 import com.afyzfur.afyzhub.ui.components.GlassMotion
+import com.afyzfur.afyzhub.ui.components.glassRubberBand
 import org.junit.Assert.*
 import org.junit.Test
 
