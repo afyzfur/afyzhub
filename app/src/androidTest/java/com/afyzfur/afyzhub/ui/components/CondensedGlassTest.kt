@@ -780,6 +780,7 @@ class CondensedGlassTest {
             node.performTouchInput { moveTo(androidx.compose.ui.geometry.Offset(width*(0.73f-0.055f*(step+1)),height*(0.33f+0.05f*(step+1))),16) }
             compose.mainClock.advanceTimeBy(16)
         }
+        assertTrue("Reverse is visible before a settling wait",offset().x<0f && offset().y>0f)
         compose.mainClock.advanceTimeBy(160)
         assertTrue("Drag left reverses surface",offset().x<0f)
         assertTrue("Drag down reverses surface",offset().y>0f)
@@ -1226,4 +1227,43 @@ class CondensedGlassTest {
     }
 
 
+    @Test fun interruptedEnterExitsFromCurrentOpacityWithMatchingScrim() {
+        var open by mutableStateOf(false)
+        var dismisses = 0
+        compose.setContent { MaterialTheme {
+            val haze = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides haze, LocalGlassEnabled provides true) {
+                Box(Modifier.fillMaxSize().background(Color.White).glassSource(0f))
+                if (open) com.afyzfur.afyzhub.ui.chat.FloatingPanel(onDismiss = { open = false; dismisses++ }, bottom = true, tag = "interrupted-panel") {
+                    val close = com.afyzfur.afyzhub.ui.chat.LocalDismissFloatingPanel.current
+                    androidx.compose.material3.TextButton(onClick = close) { Text("Interrupt enter") }
+                }
+            }
+        } }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { open = true }
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        val panel = compose.onNodeWithTag("interrupted-panel")
+        fun opacity() = panel.fetchSemanticsNode().config[com.afyzfur.afyzhub.ui.chat.PanelOpacity]
+        var frames = 0
+        while (opacity() < 0.2f && frames++ < 30) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
+        val before = opacity()
+        assertTrue(before in 0.2f..0.85f)
+        compose.onNodeWithText("Interrupt enter").performClick()
+        compose.mainClock.advanceTimeBy(32)
+        val exiting = opacity()
+        assertTrue("No snap to full opacity when interrupting enter", exiting <= before + 0.08f)
+        val scrim = compose.onNodeWithTag("floating-panel-scrim", useUnmergedTree = true)
+        assertEquals(exiting * 0.32f, scrim.fetchSemanticsNode().config[com.afyzfur.afyzhub.ui.chat.ScrimOpacity], 0.001f)
+        compose.mainClock.advanceTimeBy(300)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        panel.assertDoesNotExist()
+        assertEquals(1, dismisses)
+    }
 }

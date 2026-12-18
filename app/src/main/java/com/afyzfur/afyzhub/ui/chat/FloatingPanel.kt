@@ -83,7 +83,8 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
             val target = if (closing) 0f else 1f
             // Leave one placed, transparent frame before the first visible change.
             val started = withFrameNanos { it }
-            val duration = (if (closing) 140L else 180L) * 1_000_000L
+            val distance = kotlin.math.abs(target - from)
+            val duration = ((if (closing) 180L else 240L) * distance).toLong().coerceAtLeast(48L) * 1_000_000L
             do {
                 val fraction = withFrameNanos { ((it - started).toFloat() / duration).coerceIn(0f, 1f) }
                 val eased = fraction * fraction * (3f - 2f * fraction)
@@ -99,7 +100,12 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
             .semantics { this[PanelOpacity] = opacity }
             .graphicsLayer {
                 alpha = opacity
-                if (glass) { scaleX = 0.97f + 0.03f * opacity; scaleY = scaleX }
+                if (glass) {
+                    scaleX = 0.985f + 0.015f * opacity
+                    scaleY = scaleX
+                    translationY = with(density) { 10.dp.toPx() } * (1f - opacity)
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                }
             }) {
             CompositionLocalProvider(LocalDismissFloatingPanel provides dismiss) {
                 FloatingPanelPlate(glass, if (bottom) transparency else 0f, contentPadding = contentPadding, content = content)
@@ -151,7 +157,7 @@ internal fun FloatingPanelPlate(glass: Boolean, transparency: Float, modifier: M
     Box(modifier) {
             val panelShape = RoundedCornerShape(24.dp)
             if (glass) {
-                GlassPlate(panelShape, transparency, dragSuppressed = childContact) {
+                GlassPlate(panelShape, transparency, dragLimit = 10.dp, dragSuppressed = childContact) {
                     CompositionLocalProvider(
                         androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
                         com.afyzfur.afyzhub.ui.components.LocalGlassChildContact provides { childContact = it },

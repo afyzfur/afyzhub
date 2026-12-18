@@ -228,7 +228,14 @@ internal fun AnimatedThinkingEffortSelector(
                         drawCircle(tick.copy(alpha = alpha * if (covered) 0.66f else 0.38f),
                             2.dp.toPx(), Offset(x(index.toFloat()), y))
                     }
-                    val rx = (16f + 2f * pressure).dp.toPx()
+                    if (pressure > 0.001f) {
+                        val halo = 52.dp.toPx()
+                        drawRoundRect(Brush.radialGradient(
+                            listOf(Color.White.copy(alpha = 0.18f * pressure * alpha), Color.Transparent),
+                            center = Offset(centre, y), radius = halo),
+                            Offset(left - cap, y - cap), Size(railWidth, height), CornerRadius(cap))
+                    }
+                    val rx = (16f + 1.5f * pressure).dp.toPx()
                     val ry = (16f + pressure).dp.toPx()
                     val origin = Offset(centre - rx, y - ry)
                     val extent = Size(rx * 2f, ry * 2f)
