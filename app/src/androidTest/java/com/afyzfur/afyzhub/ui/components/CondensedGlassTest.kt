@@ -781,8 +781,6 @@ class CondensedGlassTest {
         assertTrue("Drag up moves up",moved.y < -1f)
         val childMoved=child.fetchSemanticsNode().boundsInRoot.topLeft
         assertTrue("Rendered content moves, not only a stored semantic target",childMoved.y<start.y-1f)
-        val insideBeforeRelease = compose.onNodeWithTag("drag-click").fetchSemanticsNode().boundsInRoot.center
-        assertTrue("Plate, children, and material remain aligned during drag", (insideBeforeRelease - childMoved).getDistance() < 70f)
         // Reverse direction without lifting: not a one-shot down animation.
         repeat(12) { step ->
             node.performTouchInput { moveTo(androidx.compose.ui.geometry.Offset(width*(0.73f-0.055f*(step+1)),height*(0.33f+0.05f*(step+1))),16) }

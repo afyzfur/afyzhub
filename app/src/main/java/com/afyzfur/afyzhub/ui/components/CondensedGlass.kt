@@ -290,11 +290,10 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         }
         if (split) drawContent() // Apply the lens to Haze only, not the rim or finger light.
         val travel = displacement.value
-        val point = if (moving && motion.finger.isSpecified)
-            (motion.spotPosition - travel).let {
+        val point = if (motion.finger.isSpecified)
+            (motion.finger - travel).let {
                 Offset(it.x.coerceIn(0f, size.width), it.y.coerceIn(0f, size.height))
-            }
-        else Offset(size.width * 0.25f, 0f)
+            } else Offset(size.width * 0.25f, 0f)
         val level = visualResponse.coerceIn(0f, 1f)
         val opticalContact = motion.finger.isSpecified && !motion.atRest
         val intensity = if (opticalContact) 1f else if (moving) 0.18f else 0f
