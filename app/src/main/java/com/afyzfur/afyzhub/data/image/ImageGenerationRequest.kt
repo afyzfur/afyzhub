@@ -29,6 +29,9 @@ internal fun buildImageGenerationRequest(
     options.validate()
     require(images.size <= 4) { "最多使用 4 张参考图片" }
     if (mode == ImageGenerationMode.IMAGES) return imageGenerationFields(model, prompt, options)
+    if (mode !in listOf(ImageGenerationMode.GEMINI, ImageGenerationMode.RESPONSES, ImageGenerationMode.CHAT)) {
+        return additionalImageBody(mode, model, prompt, images, options)
+    }
     require(options.count == 1) { "此生图方式每次支持 1 张；多张生成请使用 OpenAI 图片接口" }
     val encoded = images.map { bytes -> imageMime(bytes) to Base64.getEncoder().encodeToString(bytes) }
     return buildJsonObject {

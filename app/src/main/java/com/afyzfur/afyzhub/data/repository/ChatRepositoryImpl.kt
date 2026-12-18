@@ -140,7 +140,7 @@ class ChatRepositoryImpl(
         return try {
             onPhase(SendPhase.CONNECTING)
             val settings = settingsProvider.current()
-            if (settings.apiKey.isBlank()) {
+            if (settings.apiKey.isBlank() && settings.imageGeneration.resolved(settings.provider, settings.model, settings.baseUrl) != com.afyzfur.afyzhub.data.image.ImageGenerationMode.WEBUI) {
                 error("请先在设置中配置 API Key")
             }
             // 具体协议差异由对应 provider 的客户端处理，此处只关心对话内容。
@@ -152,7 +152,7 @@ class ChatRepositoryImpl(
             val startedAt = System.currentTimeMillis()
             onPhase(SendPhase.WAITING)
 
-            val imageMode = settings.imageGeneration.resolved(settings.provider, settings.model)
+            val imageMode = settings.imageGeneration.resolved(settings.provider, settings.model, settings.baseUrl)
             val outcome = if (imageMode != null) {
                 onPhase(SendPhase.GENERATING_IMAGE)
                 checkNotNull(imageGenerator) { "生图服务未初始化" }.generate(turns, settings)
@@ -457,7 +457,7 @@ class ChatRepositoryImpl(
             // 若只剥标签, 查询词裸露、来源明文残留, 模型会认为
             // 上一轮已有搜索结果, 新一轮不再发搜索标签(搜不到)。
             val c = if (it.role == Constants.ROLE_ASSISTANT) {
-                sanitizeHistory(if (settings.imageGeneration.resolved(settings.provider, settings.model) != null) it.content else com.afyzfur.afyzhub.data.image.ChatImages.text(it.content).ifBlank { "[已生成图片]" })
+                sanitizeHistory(if (settings.imageGeneration.resolved(settings.provider, settings.model, settings.baseUrl) != null) it.content else com.afyzfur.afyzhub.data.image.ChatImages.text(it.content).ifBlank { "[已生成图片]" })
             } else {
                 it.content
             }

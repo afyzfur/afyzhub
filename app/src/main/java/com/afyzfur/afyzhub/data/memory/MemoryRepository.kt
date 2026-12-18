@@ -165,7 +165,7 @@ class MemoryRepository(
             // 没有新对话时不读配置，也不报「未配置 API」。
             val active = settings ?: settingsProvider.current().also {
                 if (it.apiKey.isBlank()) return MemoryError.NO_API
-                if (it.imageGeneration.resolved(it.provider, it.model) != null) return null
+                if (it.imageGeneration.resolved(it.provider, it.model, it.baseUrl) != null) return null
             }.copy(
                 // 总结是后台辅助请求：不带思考预算、不联网，控制耗时与用量。
                 thinkingEnabled = false,

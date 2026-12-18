@@ -6,7 +6,7 @@ internal data class GeneratedImage(val data: String? = null, val url: String? = 
 internal data class ImageGenerationResult(val text: String, val images: List<GeneratedImage>)
 
 /** Restrict extraction to documented image fields; never treat arbitrary text as a file path. */
-internal fun parseGeneratedImages(root: JsonObject): ImageGenerationResult {
+internal fun parseGeneratedImages(root: JsonObject, mode: ImageGenerationMode? = null): ImageGenerationResult {
     val images = mutableListOf<GeneratedImage>()
     val text = mutableListOf<String>()
     fun primitive(obj: JsonObject, key: String) = (obj[key] as? JsonPrimitive)?.contentOrNull
@@ -19,11 +19,22 @@ internal fun parseGeneratedImages(root: JsonObject): ImageGenerationResult {
     }
     fun block(obj: JsonObject) {
         primitive(obj, "b64_json")?.let { images += GeneratedImage(data = it) }
+        (primitive(obj, "base64") ?: primitive(obj, "bytesBase64Encoded"))?.let { images += GeneratedImage(data = it) }
         primitive(obj, "url")?.let(::image)
-        when (val link = obj["image_url"]) {
-            is JsonPrimitive -> image(link.contentOrNull)
-            is JsonObject -> image(primitive(link, "url"))
-            else -> Unit
+        primitive(obj, "image")?.let(::image)
+        listOf("image_url", "imageUrl", "image_urls", "imageUrls").forEach { key ->
+            when (val link = obj[key]) {
+                is JsonPrimitive -> image(link.contentOrNull)
+                is JsonObject -> image(primitive(link, "url") ?: primitive(link, "image_url"))
+                is JsonArray -> link.forEach { element ->
+                    when (element) {
+                        is JsonPrimitive -> image(element.contentOrNull)
+                        is JsonObject -> image(primitive(element, "url") ?: primitive(element, "image_url"))
+                        else -> Unit
+                    }
+                }
+                else -> Unit
+            }
         }
         val inline = (obj["inlineData"] ?: obj["inline_data"]) as? JsonObject
         if (inline != null) {
@@ -48,7 +59,27 @@ internal fun parseGeneratedImages(root: JsonObject): ImageGenerationResult {
             else -> Unit
         }
     }
+    (root["data"] as? JsonObject)?.let(::block)
     (root["data"] as? JsonArray)?.forEach { (it as? JsonObject)?.let(::block) }
+    (root["predictions"] as? JsonArray)?.forEach { (it as? JsonObject)?.let(::block) }
+    val output = root["output"] as? JsonObject
+    output?.let { obj ->
+        obj["results"]?.let { results ->
+            when (results) {
+                is JsonArray -> results.forEach { (it as? JsonObject)?.let(::block) }
+                is JsonObject -> block(results)
+                else -> Unit
+            }
+        }
+        block(obj)
+    }
+    (root["images"] as? JsonArray)?.forEach { element ->
+        when (element) {
+            is JsonObject -> block(element)
+            is JsonPrimitive -> if (mode == ImageGenerationMode.WEBUI) images += GeneratedImage(data = element.content)
+            else -> Unit
+        }
+    }
     (root["output"] as? JsonArray)?.forEach { element ->
         (element as? JsonObject)?.let { obj -> block(obj); if (primitive(obj,"type") == "message") content(obj["content"]) }
     }

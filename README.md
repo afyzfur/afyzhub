@@ -146,9 +146,25 @@ PR 不读取签名凭据。安装标识与 namespace 保持 `com.afyzhub.chat`�
 - **Responses 生图工具**：选择支持 `image_generation` 工具的对话模型（并非图片模型名），支持参考图输入和单张图片输出。
 - **聊天接口生图**：兼容通过 Chat Completions 返回 Markdown 图片、图片内容块或 message.images 的服务；`image_config` 为扩展参数，服务端可能忽略。
 
-图片按原始字节保存到对话私有目录，点击可缩放、通过系统文件选择器另存原图，或授权只读临时文件分享。支持 Base64、HTTP(S) 图片 URL、Gemini inlineData 和 Responses image_generation_call；每张输出上限 20MB，最多 4 张。不支持异步任务轮询、视频生成及超分服务的专用接口。
+图片按原始字节保存到对话私有目录，点击可缩放、通过系统文件选择器另存原图，或授权只读临时文件分享。支持 Base64、HTTP(S) 图片 URL、Gemini inlineData 和 Responses image_generation_call；每张输出上限 20MB，最多 4 张。百炼万相接入异步任务轮询，未接入视频生成及超分专用接口。
 
-生图请求采用独立长超时，不自动重试、不重定向付费 POST，也不会用生图模型自动生成会话标题或记忆总结。停止/超时后服务端可能仍执行并计费，请先查看服务端记录再决定是否手动重试。`No available channel for model` 表示上游分组/渠道问题，客户端不能恢复失效渠道。
+
+生图请求采用独立长超时，不自动重试或重定向付费 POST，也不会用生图模型自动生成标题和记忆总结。停止/超时后服务端可能仍执行并计费，请先查看任务记录。`No available channel for model` 表示上游分组或渠道问题，客户端不能恢复失效渠道。
+
+### 扩展生图接口
+
+在输入栏模型按钮 →「当前模型生图设置」选择协议。新接口按当前模型配置单独保存，不增加或改动四种聊天协议：
+
+- **精简 OpenAI Images 兼容**：只发送 `model` 和 `prompt`，不带 size、quality、n 等容易被冷门中转拒绝的可选字段。适用于实现 `/v1/images/generations` 的模型别名；当前仅文生图；标准 `/v1/images/edits` 请选择 OpenAI 图片接口。
+- **SiliconFlow / Together**：调用各自的 Images API，模型 ID 必须是服务账号可用的精确名称。硅基流动最多传一张参考图；Together 仅文生图且支持 1～4 张输出。尺寸与参考图能力取决于具体模型。
+- **OpenRouter 图片输出**：提供专用 `/api/v1/images`（支持图片专用模型和 `input_references`）及 `/api/v1/chat/completions` 两种入口；Chat 模式可选仅输出图片，模型须支持所选入口。
+- **Seedream**：使用火山方舟同步图像接口 `/api/v3/images/generations`，支持 2K/4K 尺寸及参考图；需要对应模型版本支持。
+- **Google Imagen**：使用 Gemini API 的 `predict` 路径和 Imagen instances/parameters 格式。API 地址、模型 ID 和 Key 必须对应 Google 原生服务。
+- **AUTOMATIC1111 / Forge**：使用 `/sdapi/v1/txt2img` 或 `/img2img`，支持无 Key 服务及 Basic Auth（Key 填 `用户名:密码`）；模型填写 checkpoint 名。
+- **百炼万相**：调用 DashScope 异步文生图并轮询任务；当前支持文生图。
+- **自定义 JSON 接口**：配置相对路径、JSON 请求模板和图片结果字段路径；模板用完整 JSON 字符串值作为占位符，例如 `{"prompt":"{{prompt}}","model":"{{model}}","width":"{{width}}","height":"{{height}}"}`（宽高占位符替换为数值）。可用 `{{image}}`（data URI）或 `{{base64}}`（裸 Base64）传一张参考图；结果路径示例 `data.*.url`、`output.results.*.url`，裸 Base64 需开启对应选项。路径不允许 URL、查询参数或 `..`。
+
+自动识别会依据常见模型名和已知服务主机名选择适配；中转站给模型起的自定义别名，请在模型生图设置里手动选择合适接口。所有适配都要求上游模型、Key 分组和渠道实际可用；兼容接口名称不保证中转站实现了对应协议。当前不包含 ComfyUI 工作流、超分专用端点或任意二进制 multipart 模板；其余自定义 JSON 请求可通过模板方式对接。
 
 ### 接口协议
 
