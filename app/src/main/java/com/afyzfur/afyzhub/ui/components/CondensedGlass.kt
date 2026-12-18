@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
@@ -83,7 +84,11 @@ internal fun GlassPlate(
     if (member != null) {
         // The stationary wrapper is outside every moving layer, keeping group geometry
         // independent of hit coordinates and avoiding translation feedback loops.
-        Box(modifier.then(layers.accessibility).then(action).onGloballyPositioned { member.coordinates = it }, propagateMinConstraints = true) {
+        Box(modifier.then(layers.accessibility).then(action).onGloballyPositioned {
+            member.coordinates = it
+            member.layoutBounds = androidx.compose.ui.geometry.Rect(it.positionInRoot(),
+                Size(it.size.width.toFloat(), it.size.height.toFloat()))
+        }, propagateMinConstraints = true) {
             Box(layers.frame, content = plateContent)
         }
     } else Box(modifier.then(layers.frame).then(action), content = plateContent)

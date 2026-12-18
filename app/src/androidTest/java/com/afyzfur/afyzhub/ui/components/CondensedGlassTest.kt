@@ -1282,10 +1282,22 @@ class CondensedGlassTest {
         assertEquals(base.createOutline(size, direction, units), outline(0f, 0f))
         val up = outline(0f, -8f) as androidx.compose.ui.graphics.Outline.Generic
         val down = outline(0f, 8f) as androidx.compose.ui.graphics.Outline.Generic
-        assertTrue("Leading edge is a curved path, not only an overall scale", up.path.getBounds().top < -1f)
-        assertTrue(down.path.getBounds().bottom > 61f)
-        assertTrue("Contour is capped independently of a large drag", outline(0f, -800f).let {
-            (it as androidx.compose.ui.graphics.Outline.Generic).path.getBounds().top >= -1.41f })
+        fun region(path: androidx.compose.ui.graphics.Path): android.graphics.Region {
+            val scaled = android.graphics.Path(path.asAndroidPath()).apply {
+                transform(android.graphics.Matrix().apply { setScale(10f, 10f) })
+            }
+            return android.graphics.Region().apply {
+                setPath(scaled, android.graphics.Region(-50, -50, 2500, 700))
+            }
+        }
+        val upRegion = region(up.path)
+        assertTrue("Leading tip reaches the original bound", upRegion.contains(1200, 3))
+        assertFalse("Shoulders compress while the tip stays forward", upRegion.contains(300, 3))
+        assertTrue(region(down.path).contains(1200, 597))
+        assertTrue("The live background covers the complete contour", up.path.getBounds().top >= -0.01f)
+        val capped = region((outline(0f, -800f) as androidx.compose.ui.graphics.Outline.Generic).path)
+        capped.op(upRegion, android.graphics.Region.Op.XOR)
+        assertTrue("Contour is capped independently of a large drag", capped.isEmpty)
         val circle = ElasticGlassShape(RoundedCornerShape(50),
             { androidx.compose.ui.geometry.Offset(8f, 0f) }, 8f, true)
             .createOutline(androidx.compose.ui.geometry.Size(40f, 40f), direction, units)

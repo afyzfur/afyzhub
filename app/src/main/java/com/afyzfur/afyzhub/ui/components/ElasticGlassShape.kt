@@ -22,12 +22,18 @@ internal class ElasticGlassShape(
         val displacement = travel()
         val bow = glassContourBow(displacement, limit, density.density, small)
         if (abs(bow.x) + abs(bow.y) < 0.01f) return outline
-        val l = rounded.left; val t = rounded.top
-        val r = rounded.right; val b = rounded.bottom
+        // Inset the shoulders before bowing the leading edge. The tip reaches the
+        // original bounds, so the Haze buffer covers every pixel of the contour.
+        val l = rounded.left + maxOf(0f, -bow.x)
+        val t = rounded.top + maxOf(0f, -bow.y)
+        val r = rounded.right - maxOf(0f, bow.x)
+        val b = rounded.bottom - maxOf(0f, bow.y)
+        val fitX = ((r - l) / rounded.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
+        val fitY = ((b - t) / rounded.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
         fun corner(original: androidx.compose.ui.geometry.CornerRadius, x: Float, y: Float) =
             androidx.compose.ui.geometry.CornerRadius(
-                (original.x - y * 1.2f).coerceAtLeast(0f),
-                (original.y - x * 1.2f).coerceAtLeast(0f))
+                (original.x * fitX - y * 1.2f).coerceAtLeast(0f),
+                (original.y * fitY - x * 1.2f).coerceAtLeast(0f))
         val tl = corner(rounded.topLeftCornerRadius, maxOf(0f, -bow.x), maxOf(0f, -bow.y))
         val tr = corner(rounded.topRightCornerRadius, maxOf(0f, bow.x), maxOf(0f, -bow.y))
         val br = corner(rounded.bottomRightCornerRadius, maxOf(0f, bow.x), maxOf(0f, bow.y))

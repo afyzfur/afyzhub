@@ -32,6 +32,7 @@ internal val GlassFusionAmount = SemanticsPropertyKey<Float>("GlassFusionAmount"
 
 internal class GlassFusionMember {
     var coordinates by mutableStateOf<LayoutCoordinates?>(null)
+    var layoutBounds by mutableStateOf(Rect.Zero)
     var geometry: () -> Path? = { null }
 }
 
@@ -45,7 +46,10 @@ internal class GlassFusionState(private val density: Float) {
             val paths = members.mapNotNull { member ->
                 val child = member.coordinates
                 val path = member.geometry()
-                if (child == null || !child.isAttached || path == null) null else {
+                // LayoutCoordinates is reused when an offset changes. Read explicit bounds
+                // as snapshot state so layout-only separation invalidates the cached union.
+                val placed = member.layoutBounds
+                if (child == null || !child.isAttached || path == null || placed.width <= 0f) null else {
                     val origin = host.localPositionOf(child, Offset.Zero)
                     Path().apply { addPath(path, origin) }
                 }
