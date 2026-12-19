@@ -173,11 +173,13 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     val units = LocalDensity.current
     val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
     val fusionGroup = if (fusionMember != null) LocalGlassFusion.current else null
-    val geometry = rememberUpdatedState<() -> Path?>({
+    val geometry = remember(shape, direction, units, motion, contactScale, fusionMember, limit, controlSurface) {
+        fun currentGeometry(): Path? {
         val dimensions = fusionMember?.coordinates?.size
-        if (dimensions == null || dimensions.width <= 0 || dimensions.height <= 0) null else {
+        return if (dimensions == null || dimensions.width <= 0 || dimensions.height <= 0) null else {
             val extent = Size(dimensions.width.toFloat(), dimensions.height.toFloat())
-            val outline = contourShape.createOutline(extent, direction, units)
+            val liveShape = ElasticGlassShape(shape, { motion.position }, limit, controlSurface)
+            val outline = liveShape.createOutline(extent, direction, units)
             val path = Path().apply {
                 when (outline) {
                     is Outline.Rounded -> addRoundRect(outline.roundRect)
@@ -194,8 +196,10 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
             path.asAndroidPath().transform(matrix)
             path
         }
-    })
-    SideEffect { if (fusionMember != null) fusionMember.geometry = { geometry.value() } }
+        }
+        ::currentGeometry
+    }
+    SideEffect { if (fusionMember != null) fusionMember.geometry = geometry }
     val response = animateFloatAsState(if (moving) 1f else 0f,
         spring(dampingRatio = 0.85f, stiffness = 480f), label = "glass-contact")
     val supported = Build.VERSION.SDK_INT >= 32
