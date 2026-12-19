@@ -58,7 +58,8 @@ internal class GlassFusionState(private val density: Float) {
             for (i in paths.indices) for (j in i + 1 until paths.size) {
                 fraction = maxOf(fraction, glassFusionFraction(paths[i].getBounds(), paths[j].getBounds(), 5f * density))
             }
-            GlassFusionSnapshot(if (fraction > 0f) smoothGlassUnion(paths, 12f * density) else Path(), fraction)
+            val neckRadius = (2.0f + 10.0f * fraction) * density
+            GlassFusionSnapshot(if (fraction > 0f) smoothGlassUnion(paths, neckRadius) else Path(), fraction)
         }
     }
 }
