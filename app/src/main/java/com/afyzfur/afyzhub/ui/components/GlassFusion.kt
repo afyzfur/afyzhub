@@ -6,13 +6,13 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -150,13 +150,17 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
             var backplate = Modifier.matchParentSize()
                 .outsideShadow(unionShape, floatingPanel = false, dark = dark)
                 .drawWithContent {
-                    drawContent()
-                    drawOutline(Outline.Generic(group.snapshot.value.path), Brush.linearGradient(listOf(
+                    // Clip the rendered material on the canvas. A changing generic
+                    // graphicsLayer clip around Haze also changes its offscreen
+                    // recording bounds and can retain stale backdrop tiles.
+                    val path = group.snapshot.value.path
+                    clipPath(path) { drawContent() }
+                    drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
                         Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
                         Color.White.copy(alpha = 0.015f),
                         Color.White.copy(alpha = if (dark) 0.085f else 0.12f))),
                         style = Stroke(0.55.dp.toPx()))
-                }.clip(unionShape)
+                }
             if (strength < 1f) backplate = backplate.hazeEffect(state, style = style) {
                 blurEnabled = Build.VERSION.SDK_INT >= 32
                 canDrawArea = sourceFilter

@@ -342,6 +342,53 @@ class ChatBubbleTopBarTest {
         assertEquals(Color.Magenta, root[((a.right + b.left)/2).toInt(), a.center.y.toInt()])
         compose.runOnIdle { assertEquals(0, clicks) }
     }
+    @Test fun wholeTopMaterialStaysStableWhenHeldAndRecoversAfterSourceRedraw() {
+        var source by mutableStateOf(Color.Red)
+        compose.setContent { MaterialTheme {
+            val haze = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides haze, LocalGlassEnabled provides true) {
+                Box(Modifier.fillMaxWidth().testTag("whole-material-probe")) {
+                    Box(Modifier.matchParentSize().glassSource(0f).background(source))
+                    ChatBubbleTopBar("Stable", true, {}, {}, applyWindowInsets = false)
+                }
+            }
+        } }
+        val root = compose.onNodeWithTag("whole-material-probe")
+        val menu = compose.onNodeWithTag("chat-drawer-bubble")
+        fun assertSameRegion(a: androidx.compose.ui.graphics.PixelMap, b: androidx.compose.ui.graphics.PixelMap) {
+            assertEquals(a.width, b.width)
+            assertEquals(a.height, b.height)
+            var changed = 0
+            var samples = 0
+            for (y in 0 until a.height step 3) for (x in 0 until a.width step 3) {
+                val p = a[x, y]
+                val q = b[x, y]
+                if (kotlin.math.abs(p.red - q.red) > 0.03f ||
+                    kotlin.math.abs(p.green - q.green) > 0.03f ||
+                    kotlin.math.abs(p.blue - q.blue) > 0.03f) changed++
+                samples++
+            }
+            assertTrue("Whole top region changed at $changed/$samples samples", changed <= samples / 200)
+        }
+        menu.performTouchInput { down(center) }
+        // Approach, connect, reverse, then move vertically. Capture the whole
+        // group, including both outlines and the neck, rather than one pixel.
+        for (delta in listOf(Offset(24f, 0f), Offset(120f, 0f), Offset(600f, 0f),
+            Offset(120f, 0f), Offset(24f, 0f), Offset(0f, -120f))) {
+            menu.performTouchInput { moveTo(center + delta, 120) }
+            compose.mainClock.advanceTimeBy(600)
+            val before = root.captureToImage().toPixelMap()
+            compose.mainClock.advanceTimeBy(240)
+            assertSameRegion(before, root.captureToImage().toPixelMap())
+            compose.runOnIdle { source = Color.Blue }
+            val blue = root.captureToImage().toPixelMap()
+            assertNotEquals(before[before.width - 2, before.height - 2], blue[blue.width - 2, blue.height - 2])
+            compose.runOnIdle { source = Color.Red }
+            assertSameRegion(before, root.captureToImage().toPixelMap())
+        }
+        menu.performTouchInput { up() }
+    }
+
     @Test fun realTopBubblesJoinWithinExistingDragLimitAndSeparateAgain() {
         compose.setContent { MaterialTheme {
             val haze = remember { HazeState() }
