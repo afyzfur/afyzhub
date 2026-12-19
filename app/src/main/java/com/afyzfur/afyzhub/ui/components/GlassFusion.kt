@@ -191,11 +191,11 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
                 compositingStrategy = CompositingStrategy.Offscreen
             }.drawWithContent {
                 drawContent()
-                // Erase everything outside the union path using DstIn blend.
+                // Keep only what the union path covers: DstIn zeroes every pixel
+                // outside the filled path, exposing the live backdrop in the gap.
+                // ClipOp.Difference was unreliable here; DstIn needs no clip at all.
                 val path = group.snapshot.value.path
-                clipPath(path, ClipOp.Difference) {
-                    drawRect(Color.Transparent, blendMode = BlendMode.Clear)
-                }
+                drawPath(path, Color.White, blendMode = BlendMode.DstIn)
                 // Rim highlight on top.
                 drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
                     Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
