@@ -123,11 +123,13 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
     val units = LocalDensity.current
     val group = remember(units.density) { GlassFusionState(units.density) }
     val snapshot by group.snapshot
-    // Stable Shape identity keeps the clip/Haze node alive across every contact.
-    // Outline reads remain observable during drawing as the peers move.
-    val unionShape = remember(group) { object : Shape {
+    // Publish a new immutable Shape for each geometry snapshot. Compose caches
+    // outlines by Shape equality; a stable Shape reading mutable paths can leave
+    // the clipping layer on an older frame while the border draws the new path.
+    val unionShape = remember(snapshot) { object : Shape {
+        private val outlinePath = Path().apply { addPath(snapshot.path) }
         override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-            Outline.Generic(group.snapshot.value.path)
+            Outline.Generic(outlinePath)
     } }
     val plate = MaterialTheme.colorScheme.surfaceContainerHigh
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.45f
