@@ -342,4 +342,61 @@ class ChatBubbleTopBarTest {
         assertEquals(Color.Magenta, root[((a.right + b.left)/2).toInt(), a.center.y.toInt()])
         compose.runOnIdle { assertEquals(0, clicks) }
     }
+
+    @Test fun dragTowardPeerFusesGapMaterialAndReleaseSplitsCleanly() {
+        var color by mutableStateOf(Color.Red)
+        var drawer = 0
+        compose.setContent {
+            MaterialTheme {
+                val state = remember { HazeState() }
+                CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                    Box(Modifier.fillMaxWidth().testTag("fusion-root")) {
+                        Box(Modifier.matchParentSize().glassSource(0f).background(color))
+                        ChatBubbleTopBar("Title", true, { drawer++ }, {}, applyWindowInsets = false)
+                    }
+                }
+            }
+        }
+        fun root() = compose.onNodeWithTag("fusion-root").captureToImage().toPixelMap()
+        fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        val menu = bounds("chat-drawer-bubble")
+        val pill = bounds("chat-title-bubble")
+        val gapX = ((menu.right + pill.left) / 2f).toInt()
+        val gapY = menu.center.y.toInt()
+        fun backgroundDistance(c: Color) = kotlin.math.abs(c.red - 1f) +
+            kotlin.math.abs(c.green) + kotlin.math.abs(c.blue)
+        fun channelDistance(a: Color, b: Color) = kotlin.math.abs(a.red - b.red) +
+            kotlin.math.abs(a.green - b.green) + kotlin.math.abs(a.blue - b.blue)
+        val fusionNode = compose.onNode(SemanticsMatcher.keyIsDefined(GlassFusionFraction))
+        val rest = root()
+        assertTrue("Idle gap stays pure background", backgroundDistance(rest[gapX, gapY]) < 0.02f)
+        val node = compose.onNodeWithTag("chat-drawer-bubble")
+        val push = (pill.left - menu.right) * 16f + 80f
+        node.performTouchInput { down(center); moveTo(center + Offset(push, 0f)) }
+        compose.mainClock.advanceTimeBy(600)
+        assertEquals("Peers must report full fusion while bridged",
+            1f, fusionNode.fetchSemanticsNode().config[GlassFusionFraction], 0.02f)
+        val during = root()
+        // Sample inside the drawer bubble away from its centred icon glyph.
+        val insideX = (menu.left + menu.width * 0.2f).toInt()
+        assertTrue("Bridged contact zone carries the live peer material",
+            channelDistance(during[gapX, gapY], during[insideX, gapY]) < 0.06f)
+        assertTrue("Fusion visibly replaces the bare gap",
+            channelDistance(during[gapX, gapY], rest[gapX, gapY]) > 0.1f)
+        compose.mainClock.advanceTimeBy(240)
+        val hold = root()
+        assertEquals("Held contact must keep a stable frame", during[gapX, gapY], hold[gapX, gapY])
+        compose.runOnIdle { color = Color.Blue }
+        val blueFused = root()
+        assertTrue("Bridged material still samples the live backdrop",
+            blueFused[gapX, gapY].blue > during[gapX, gapY].blue + 0.03f)
+        node.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1800)
+        assertEquals("Release must split the peers again",
+            0f, fusionNode.fetchSemanticsNode().config[GlassFusionFraction], 0.02f)
+        val released = root()
+        assertTrue("Split restores the pure background gap",
+            backgroundDistance(released[gapX, gapY]) < 0.02f)
+        compose.runOnIdle { assertEquals("Fusion drag never opens the drawer", 0, drawer) }
+    }
 }
