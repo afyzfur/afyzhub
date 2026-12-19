@@ -26,6 +26,7 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 
+
 /** Only peer plates in the same local group may fuse. A popup is a different window/layer. */
 internal val LocalGlassFusion = staticCompositionLocalOf<GlassFusionState?> { null }
 internal val GlassFusionAmount = SemanticsPropertyKey<Float>("GlassFusionAmount")
@@ -33,13 +34,8 @@ internal val GlassFusionAmount = SemanticsPropertyKey<Float>("GlassFusionAmount"
 internal class GlassFusionMember {
     var coordinates by mutableStateOf<LayoutCoordinates?>(null)
     var layoutBounds by mutableStateOf(Rect.Zero)
-    // Returns the outline path in the member's OWN local coordinate space,
-    // Quantised projection of the member's motion translation, updated only when
-    // the drag travels a coarse step (limit/3). Snapshot recomputation therefore
-    // happens a handful of times per gesture instead of on every pointer frame,
-    // which kept rebuilding the Haze clip and caused whole-surface flashing.
-    var dragStep by mutableStateOf(Offset.Zero)
     var geometry: () -> Path? = { null }
+    var dragging by mutableStateOf(false)
 }
 
 internal class GlassFusionState(private val density: Float) {
@@ -117,7 +113,6 @@ internal fun smoothGlassUnion(paths: List<Path>, radius: Float): Path {
 }
 
 /** One persistent backdrop paints disconnected and connected peers; content stays separate. */
-@OptIn(ExperimentalHazeApi::class)
 @Composable
 internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
     modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
@@ -129,6 +124,7 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
     val units = LocalDensity.current
     val group = remember(units.density) { GlassFusionState(units.density) }
     val snapshot by group.snapshot
+    val dragging = group.members.any { it.dragging }
     // Publish a new immutable Shape for each geometry snapshot. Compose caches
     // outlines by Shape equality; a stable Shape reading mutable paths can leave
     // the clipping layer on an older frame while the border draws the new path.
@@ -149,32 +145,28 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
     }
     Box(modifier.onGloballyPositioned { group.coordinates = it }
         .semantics { this[GlassFusionAmount] = snapshot.fraction }) {
-        // One persistent material owns both disconnected bubbles and their neck.
-        // Never cross-fade translucent materials: their combined opacity is not
-        // linear, and swapping Haze/AGSL pipelines causes visible brightness jumps.
-        //
-        // The clip path here uses the LAYOUT-SPACE union path (no motion baked in).
-        // Each member's visual translation is applied by its own graphicsLayer, so
-        // the clip stays stable across drag frames and does not invalidate Haze's
-        // offscreen pass every frame, which was the source of whole-surface flashing.
-        run {
-            var backplate = Modifier.matchParentSize()
-                .outsideShadow(unionShape, floatingPanel = false, dark = dark)
-                .drawWithContent {
-                    val path = group.snapshot.value.path
-                    clipPath(path) { this@drawWithContent.drawContent() }
-                    drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
-                        Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
-                        Color.White.copy(alpha = 0.015f),
-                        Color.White.copy(alpha = if (dark) 0.085f else 0.12f))),
-                        style = Stroke(0.55.dp.toPx()))
+        // Keep live Haze when idle. During active drag, remove its offscreen sampling
+        // pass and paint a fixed translucent acrylic fill for the held frame.
+        val backplate = Modifier.matchParentSize()
+            .outsideShadow(unionShape, floatingPanel = false, dark = dark)
+            .drawWithContent {
+                val path = group.snapshot.value.path
+                clipPath(path) {
+                    this@drawWithContent.drawContent()
+                    if (dragging) drawPath(path, plate.copy(alpha = 0.88f))
                 }
-            if (strength < 1f) backplate = backplate.hazeEffect(state, style = style) {
-                blurEnabled = Build.VERSION.SDK_INT >= 32
-                canDrawArea = sourceFilter
+                drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
+                    Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
+                    Color.White.copy(alpha = 0.015f),
+                    Color.White.copy(alpha = if (dark) 0.085f else 0.12f))),
+                    style = Stroke(0.55.dp.toPx()))
             }
-            Box(backplate)
+        var material = backplate
+        if (!dragging && strength < 1f) material = material.hazeEffect(state, style = style) {
+            blurEnabled = Build.VERSION.SDK_INT >= 32
+            canDrawArea = sourceFilter
         }
+        Box(material)
         CompositionLocalProvider(LocalGlassFusion provides group, content = { content() })
     }
 }
