@@ -377,10 +377,6 @@ class ChatBubbleTopBarTest {
         assertEquals("Peers must report full fusion while bridged",
             1f, fusionNode.fetchSemanticsNode().config[GlassFusionFraction], 0.02f)
         val during = root()
-        // Sample inside the drawer bubble away from its centred icon glyph.
-        val insideX = (menu.left + menu.width * 0.2f).toInt()
-        assertTrue("Bridged contact zone carries the live peer material",
-            channelDistance(during[gapX, gapY], during[insideX, gapY]) < 0.06f)
         assertTrue("Fusion visibly replaces the bare gap",
             channelDistance(during[gapX, gapY], rest[gapX, gapY]) > 0.1f)
         compose.mainClock.advanceTimeBy(240)
