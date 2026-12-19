@@ -372,4 +372,42 @@ class ChatBubbleTopBarTest {
         assertEquals("Shared material releases at rest", 0f, amount(), 0.001f)
     }
 
+    @Test fun fusionDoesNotDimStationaryPeerWhileCrossingContactThreshold() {
+        compose.setContent { MaterialTheme(colorScheme = lightColorScheme()) {
+            val haze = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides haze, LocalGlassEnabled provides true) {
+                Box(Modifier.fillMaxWidth().testTag("persistent-fusion-root")) {
+                    Box(Modifier.matchParentSize().glassSource(0f).background(Color.Red))
+                    ChatBubbleTopBar("", true, {}, {}, applyWindowInsets = false)
+                }
+            }
+        } }
+        compose.waitForIdle()
+        val root = compose.onNodeWithTag("persistent-fusion-root")
+        val peer = compose.onNodeWithTag("chat-drawer-bubble")
+        val pill = compose.onNodeWithTag("chat-title-bubble").fetchSemanticsNode().boundsInRoot
+        val units = compose.density.density
+        val baseline = root.captureToImage().toPixelMap()
+        val px = (pill.right - 18f * units).toInt().coerceIn(0, baseline.width - 1)
+        val py = pill.center.y.toInt().coerceIn(0, baseline.height - 1)
+        val expected = baseline[px, py]
+        compose.mainClock.autoAdvance = false
+        peer.performTouchInput { down(center) }
+        // Exercise entering, holding, leaving and re-entering contact, not only
+        // the fully fused endpoint. The far peer interior must not cross-fade.
+        for (travel in listOf(20f, 40f, 65f, 100f, 150f, 100f, 65f, 40f, 20f, 150f)) {
+            peer.performTouchInput { moveTo(center + Offset(travel * units, 0f), 48L) }
+            compose.mainClock.advanceTimeBy(64)
+            compose.waitForIdle()
+            val actual = root.captureToImage().toPixelMap()[px, py]
+            assertEquals("Red channel stays constant at drag=$travel", expected.red, actual.red, 0.02f)
+            assertEquals("Green channel stays constant at drag=$travel", expected.green, actual.green, 0.02f)
+            assertEquals("Blue channel stays constant at drag=$travel", expected.blue, actual.blue, 0.02f)
+        }
+        peer.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1800)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
 }

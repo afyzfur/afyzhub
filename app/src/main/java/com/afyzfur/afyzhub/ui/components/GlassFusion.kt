@@ -59,7 +59,9 @@ internal class GlassFusionState(private val density: Float) {
                 fraction = maxOf(fraction, glassFusionFraction(paths[i].getBounds(), paths[j].getBounds(), 5f * density))
             }
             val neckRadius = (2.0f + 10.0f * fraction) * density
-            GlassFusionSnapshot(if (fraction > 0f) smoothGlassUnion(paths, neckRadius) else Path(), fraction)
+            // Always provide the peer silhouettes, including the disconnected state.
+            // Contact changes geometry only, never which backdrop node paints it.
+            GlassFusionSnapshot(smoothGlassUnion(paths, if (fraction > 0f) neckRadius else 0f), fraction)
         }
     }
 }
@@ -108,7 +110,7 @@ internal fun smoothGlassUnion(paths: List<Path>, radius: Float): Path {
     return closed.asComposePath()
 }
 
-/** One live backdrop and one outside rim replace peers as they contact; content stays separate. */
+/** One persistent backdrop paints disconnected and connected peers; content stays separate. */
 @OptIn(ExperimentalHazeApi::class)
 @Composable
 internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
@@ -121,8 +123,11 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
     val units = LocalDensity.current
     val group = remember(units.density) { GlassFusionState(units.density) }
     val snapshot by group.snapshot
-    val unionShape = remember(snapshot.path) { object : Shape {
-        override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = Outline.Generic(snapshot.path)
+    // Stable Shape identity keeps the clip/Haze node alive across every contact.
+    // Outline reads remain observable during drawing as the peers move.
+    val unionShape = remember(group) { object : Shape {
+        override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+            Outline.Generic(group.snapshot.value.path)
     } }
     val plate = MaterialTheme.colorScheme.surfaceContainerHigh
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.45f
@@ -136,12 +141,15 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
     }
     Box(modifier.onGloballyPositioned { group.coordinates = it }
         .semantics { this[GlassFusionAmount] = snapshot.fraction }) {
-        if (snapshot.fraction > 0f) {
-            var backplate = Modifier.matchParentSize().graphicsLayer { alpha = snapshot.fraction }
+        // One persistent material owns both disconnected bubbles and their neck.
+        // Never cross-fade translucent materials: their combined opacity is not
+        // linear, and swapping Haze/AGSL pipelines causes visible brightness jumps.
+        run {
+            var backplate = Modifier.matchParentSize()
                 .outsideShadow(unionShape, floatingPanel = false, dark = dark)
                 .drawWithContent {
                     drawContent()
-                    drawOutline(Outline.Generic(snapshot.path), Brush.linearGradient(listOf(
+                    drawOutline(Outline.Generic(group.snapshot.value.path), Brush.linearGradient(listOf(
                         Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
                         Color.White.copy(alpha = 0.015f),
                         Color.White.copy(alpha = if (dark) 0.085f else 0.12f))),

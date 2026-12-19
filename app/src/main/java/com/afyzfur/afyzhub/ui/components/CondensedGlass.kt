@@ -412,9 +412,10 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         }
     }
     val renderedSkin = if (split) skin.then(optics).then(material) else skin
-    val groupedSkin = if (fusionGroup != null) Modifier.graphicsLayer {
-        alpha = 1f - fusionGroup.snapshot.value.fraction
-    }.then(renderedSkin) else renderedSkin
+    // The group owns material from the first frame, not just during contact.
+    // Keep all gesture/geometry/foreground layers, but do not allocate a second
+    // Haze or edge-lens pipeline whose alpha would compete with the group.
+    val groupedSkin = if (fusionGroup != null) Modifier else renderedSkin
     return GlassLayers(frame, groupedSkin, accessibility)
 }
 
