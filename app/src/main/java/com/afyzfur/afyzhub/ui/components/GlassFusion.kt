@@ -1,4 +1,6 @@
 package com.afyzfur.afyzhub.ui.components
+
+import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.MaterialTheme
@@ -19,6 +21,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 
 
 /** Only peer plates in the same local group may fuse. A popup is a different window/layer. */
@@ -29,6 +35,7 @@ internal class GlassFusionMember {
     var coordinates by mutableStateOf<LayoutCoordinates?>(null)
     var layoutBounds by mutableStateOf(Rect.Zero)
     var geometry: () -> Path? = { null }
+    var dragging by mutableStateOf(false)
 }
 
 internal class GlassFusionState(private val density: Float) {
@@ -117,6 +124,7 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
     val units = LocalDensity.current
     val group = remember(units.density) { GlassFusionState(units.density) }
     val snapshot by group.snapshot
+    val dragging = group.members.any { it.dragging }
     // Publish a new immutable Shape for each geometry snapshot. Compose caches
     // outlines by Shape equality; a stable Shape reading mutable paths can leave
     // the clipping layer on an older frame while the border draws the new path.
@@ -127,18 +135,25 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
     } }
     val plate = MaterialTheme.colorScheme.surfaceContainerHigh
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.45f
+    val strength = transparency.coerceIn(0f, 1f)
+    val style = remember(plate, strength) { HazeStyle(backgroundColor = plate,
+        tint = HazeTint(plate.copy(alpha = (1f - strength) * 0.88f)),
+        blurRadius = (10f * (1f - strength)).dp, noiseFactor = 0f,
+        fallbackTint = HazeTint(plate.copy(alpha = 1f - strength))) }
+    val sourceFilter = remember(sourceLimit) {
+        { area: dev.chrisbanes.haze.HazeArea -> area.zIndex < sourceLimit }
+    }
     Box(modifier.onGloballyPositioned { group.coordinates = it }
         .semantics { this[GlassFusionAmount] = snapshot.fraction }) {
-        // Use a fixed acrylic surface for this GPU sensitive fusion group. Haze's
-        // live backdrop pass was the source of persistent whole-surface corruption
-        // on affected devices; the other glass surfaces keep their Haze treatment.
+        // Keep live Haze when idle. During active drag, remove its offscreen sampling
+        // pass and paint a fixed translucent acrylic fill for the held frame.
         val backplate = Modifier.matchParentSize()
             .outsideShadow(unionShape, floatingPanel = false, dark = dark)
             .drawWithContent {
                 val path = group.snapshot.value.path
                 clipPath(path) {
                     this@drawWithContent.drawContent()
-                    drawPath(path, plate)
+                    if (dragging) drawPath(path, plate.copy(alpha = 0.88f))
                 }
                 drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
                     Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
@@ -146,7 +161,12 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
                     Color.White.copy(alpha = if (dark) 0.085f else 0.12f))),
                     style = Stroke(0.55.dp.toPx()))
             }
-        Box(backplate)
+        var material = backplate
+        if (!dragging && strength < 1f) material = material.hazeEffect(state, style = style) {
+            blurEnabled = Build.VERSION.SDK_INT >= 32
+            canDrawArea = sourceFilter
+        }
+        Box(material)
         CompositionLocalProvider(LocalGlassFusion provides group, content = { content() })
     }
 }

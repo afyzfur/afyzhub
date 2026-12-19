@@ -273,6 +273,7 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                         val delta = contact.position - origin
                         if (!dragStarted && delta.getDistance() > dragThreshold) {
                             dragStarted = true
+                            if (fusionMember != null) fusionMember.dragging = true
                             if (activateOnDrag) motion.begin()
                             dragCallback()
                         }
@@ -284,6 +285,7 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                         // on the very next frame, including long uninterrupted swipes.
                         if (!activateOnDrag || dragStarted) lightPosition.value = contact.position
                     } else {
+                        if (fusionMember != null) fusionMember.dragging = false
                         motion.release(event.changes.maxOfOrNull { it.uptimeMillis } ?: 0L)
                         dragStarted = false
                         dragTarget = Offset.Zero
@@ -292,6 +294,7 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                 }
             } finally {
                 if (pressed) contactCallback(false)
+                if (fusionMember != null) fusionMember.dragging = false
                 pressed = false
                 motion.release(Long.MAX_VALUE)
                 dragTarget = Offset.Zero
