@@ -132,8 +132,15 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
     // Publish a new immutable Shape for each geometry snapshot. Compose caches
     // outlines by Shape equality; a stable Shape reading mutable paths can leave
     // the clipping layer on an older frame while the border draws the new path.
-    val unionShape = remember(snapshot) { object : Shape {
-        private val outlinePath = Path().apply { addPath(snapshot.path) }
+    // The union path is published as an immutable Shape only when the CONTACT
+    // STATE flips (disconnected <-> touching) — never on every quantised dragStep.
+    // outsideShadow runs in drawWithCache; handing it a fresh Shape instance per
+    // step rebuilt the whole cache mid-gesture and caused the visible repaint
+    // jump on real devices. The rim still follows the live path every frame.
+    val touching = snapshot.fraction > 0f
+    val frozenUnion = remember(touching) { snapshot }
+    val unionShape = remember(frozenUnion) { object : Shape {
+        private val outlinePath = Path().apply { addPath(frozenUnion.path) }
         override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
             Outline.Generic(outlinePath)
     } }
@@ -153,56 +160,28 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
         // Never cross-fade translucent materials: their combined opacity is not
         // linear, and swapping Haze/AGSL pipelines causes visible brightness jumps.
         //
-        // The clip path here uses the LAYOUT-SPACE union path (no motion baked in).
-        // Each member's visual translation is applied by its own graphicsLayer, so
-        // the clip stays stable across drag frames and does not invalidate Haze's
-        // offscreen pass every frame, which was the source of whole-surface flashing.
-        // Architecture: Haze must always see a stable rectangular canvas to avoid
-        // per-frame offscreen tile invalidation. The union-path clip must NOT wrap
-        // drawContent(), because every dragStep change would vary the clip region,
-        // causing Haze to re-sample the backdrop on every quantised step and flash.
-        //
-        // Solution: two separate layers.
-        //   Layer 1 (hazeBox): full matchParentSize(), Haze samples this rectangle
-        //                      without any path clip. Its Modifier chain never changes
-        //                      shape during a gesture.
-        //   Layer 2 (maskBox): sits on top, uses graphicsLayer with compositingStrategy
-        //                      OFFSCREEN + BlendMode.DstIn to mask hazeBox output to
-        //                      the union path. graphicsLayer clips are GPU-side and do
-        //                      not change Haze's recorded canvas bounds.
-        //
-        // The shadow and rim are drawn separately on top of the mask so they are
-        // not composited into the offscreen buffer.
+        // unionShape only updates when contact state flips (touching <-> separated),
+        // so outsideShadow's drawWithCache is not rebuilt on every dragStep.
+        // The canvas clipPath wrapping drawContent() does not change Haze's sampled
+        // input area — hazeEffect attaches before the drawWithContent lambda runs —
+        // so the quantised dragStep keeps both Haze and the shadow repaint-stable.
         run {
-            // Shadow drawn below everything, shape follows union.
-            Box(Modifier.matchParentSize()
-                .outsideShadow(unionShape, floatingPanel = false, dark = dark))
-
-            // Haze layer: full rectangle, no path clip.
-            var hazeBox = Modifier.matchParentSize()
-            if (strength < 1f) hazeBox = hazeBox.hazeEffect(state, style = style) {
+            var backplate = Modifier.matchParentSize()
+                .outsideShadow(unionShape, floatingPanel = false, dark = dark)
+                .drawWithContent {
+                    val path = group.snapshot.value.path
+                    clipPath(path) { this@drawWithContent.drawContent() }
+                    drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
+                        Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
+                        Color.White.copy(alpha = 0.015f),
+                        Color.White.copy(alpha = if (dark) 0.085f else 0.12f))),
+                        style = Stroke(0.55.dp.toPx()))
+                }
+            if (strength < 1f) backplate = backplate.hazeEffect(state, style = style) {
                 blurEnabled = Build.VERSION.SDK_INT >= 32
                 canDrawArea = sourceFilter
             }
-            // Mask layer: composites hazeBox output within the union path using an
-            // offscreen graphicsLayer. The path is read in drawWithContent so it
-            // picks up dragStep changes, but Haze above sees a fixed rectangle.
-            Box(hazeBox.graphicsLayer {
-                compositingStrategy = CompositingStrategy.Offscreen
-            }.drawWithContent {
-                drawContent()
-                // Keep only what the union path covers: DstIn zeroes every pixel
-                // outside the filled path, exposing the live backdrop in the gap.
-                // ClipOp.Difference was unreliable here; DstIn needs no clip at all.
-                val path = group.snapshot.value.path
-                drawPath(path, Color.White, blendMode = BlendMode.DstIn)
-                // Rim highlight on top.
-                drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
-                    Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
-                    Color.White.copy(alpha = 0.015f),
-                    Color.White.copy(alpha = if (dark) 0.085f else 0.12f))),
-                    style = Stroke(0.55.dp.toPx()))
-            })
+            Box(backplate)
         }
         CompositionLocalProvider(LocalGlassFusion provides group, content = { content() })
     }
