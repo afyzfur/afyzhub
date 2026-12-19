@@ -154,7 +154,7 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
                     // graphicsLayer clip around Haze also changes its offscreen
                     // recording bounds and can retain stale backdrop tiles.
                     val path = group.snapshot.value.path
-                    clipPath(path) { drawContent() }
+                    clipPath(path) { this@drawWithContent.drawContent() }
                     drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
                         Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
                         Color.White.copy(alpha = 0.015f),
