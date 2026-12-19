@@ -1,6 +1,4 @@
 package com.afyzfur.afyzhub.ui.components
-
-import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.MaterialTheme
@@ -21,10 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
+
 
 /** Only peer plates in the same local group may fuse. A popup is a different window/layer. */
 internal val LocalGlassFusion = staticCompositionLocalOf<GlassFusionState?> { null }
@@ -111,7 +106,6 @@ internal fun smoothGlassUnion(paths: List<Path>, radius: Float): Path {
 }
 
 /** One persistent backdrop paints disconnected and connected peers; content stays separate. */
-@OptIn(ExperimentalHazeApi::class)
 @Composable
 internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
     modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
@@ -134,39 +128,26 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
     val plate = MaterialTheme.colorScheme.surfaceContainerHigh
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.45f
     val strength = transparency.coerceIn(0f, 1f)
-    val style = remember(plate, strength) { HazeStyle(backgroundColor = plate,
-        tint = HazeTint(plate.copy(alpha = (1f - strength) * 0.88f)),
-        blurRadius = (10f * (1f - strength)).dp, noiseFactor = 0f,
-        fallbackTint = HazeTint(plate.copy(alpha = 1f - strength))) }
-    val sourceFilter = remember(sourceLimit) {
-        { area: dev.chrisbanes.haze.HazeArea -> area.zIndex < sourceLimit }
-    }
     Box(modifier.onGloballyPositioned { group.coordinates = it }
         .semantics { this[GlassFusionAmount] = snapshot.fraction }) {
-        // One persistent material owns both disconnected bubbles and their neck.
-        // Never cross-fade translucent materials: their combined opacity is not
-        // linear, and swapping Haze/AGSL pipelines causes visible brightness jumps.
-        run {
-            var backplate = Modifier.matchParentSize()
-                .outsideShadow(unionShape, floatingPanel = false, dark = dark)
-                .drawWithContent {
-                    // Clip the rendered material on the canvas. A changing generic
-                    // graphicsLayer clip around Haze also changes its offscreen
-                    // recording bounds and can retain stale backdrop tiles.
-                    val path = group.snapshot.value.path
-                    clipPath(path) { this@drawWithContent.drawContent() }
-                    drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
-                        Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
-                        Color.White.copy(alpha = 0.015f),
-                        Color.White.copy(alpha = if (dark) 0.085f else 0.12f))),
-                        style = Stroke(0.55.dp.toPx()))
+        // The fused top bubbles avoid Haze's per-frame offscreen sampling path.
+        // A translucent acrylic fill keeps the live backdrop visible through the
+        // shape while removing the GPU backdrop blur that is unstable on affected devices.
+        val backplate = Modifier.matchParentSize()
+            .outsideShadow(unionShape, floatingPanel = false, dark = dark)
+            .drawWithContent {
+                val path = group.snapshot.value.path
+                clipPath(path) {
+                    this@drawWithContent.drawContent()
+                    drawPath(path, plate.copy(alpha = (1f - strength) * 0.88f))
                 }
-            if (strength < 1f) backplate = backplate.hazeEffect(state, style = style) {
-                blurEnabled = Build.VERSION.SDK_INT >= 32
-                canDrawArea = sourceFilter
+                drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
+                    Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
+                    Color.White.copy(alpha = 0.015f),
+                    Color.White.copy(alpha = if (dark) 0.085f else 0.12f))),
+                    style = Stroke(0.55.dp.toPx()))
             }
-            Box(backplate)
-        }
+        Box(backplate)
         CompositionLocalProvider(LocalGlassFusion provides group, content = { content() })
     }
 }
