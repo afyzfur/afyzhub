@@ -34,9 +34,11 @@ internal class GlassFusionMember {
     var coordinates by mutableStateOf<LayoutCoordinates?>(null)
     var layoutBounds by mutableStateOf(Rect.Zero)
     // Returns the outline path in the member's OWN local coordinate space,
-    // WITHOUT any motion translation applied. Translation is handled exclusively
-    // by the member's graphicsLayer. This keeps the fusion snapshot stable across
-    // frames where only position changes, preventing per-frame Haze clip invalidation.
+    // Quantised projection of the member's motion translation, updated only when
+    // the drag travels a coarse step (limit/3). Snapshot recomputation therefore
+    // happens a handful of times per gesture instead of on every pointer frame,
+    // which kept rebuilding the Haze clip and caused whole-surface flashing.
+    var dragStep by mutableStateOf(Offset.Zero)
     var geometry: () -> Path? = { null }
 }
 

@@ -173,23 +173,28 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     val units = LocalDensity.current
     val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
     val fusionGroup = if (fusionMember != null) LocalGlassFusion.current else null
-    // The fusion geometry must NOT read motion.position or any animation state.
-    // Those values change every frame while dragging, which would cause derivedStateOf
-    // to recompute the union path on every pointer-move frame, rebuild unionShape,
-    // and change the Haze clip — producing the whole-surface flash on real devices.
-    // The outline returned here is the STATIC layout shape (no translation, no bow).
-    // All motion transforms are applied by the member's own graphicsLayer.
+    // geometry() returns the layout outline translated by the member's quantised
+    // dragStep. dragStep only advances in coarse steps (limit/3 of travel), so the
+    // fusion snapshot recomputes a few times per gesture — enough for overlap
+    // detection and neck rendering, but never on every pointer-move frame, which
+    // rebuilt the Haze clip each frame and flashed the whole surface.
     val geometry = remember(shape, direction, units, fusionMember) {
         fun currentGeometry(): Path? {
             val dimensions = fusionMember?.coordinates?.size
             return if (dimensions == null || dimensions.width <= 0 || dimensions.height <= 0) null else {
                 val extent = Size(dimensions.width.toFloat(), dimensions.height.toFloat())
                 val outline = shape.createOutline(extent, direction, units)
+                val offset = fusionMember?.dragStep ?: Offset.Zero
                 Path().apply {
                     when (outline) {
                         is Outline.Rounded -> addRoundRect(outline.roundRect)
                         is Outline.Rectangle -> addRect(outline.rect)
                         is Outline.Generic -> addPath(outline.path)
+                    }
+                    if (offset != Offset.Zero) {
+                        val matrix = android.graphics.Matrix()
+                        matrix.setTranslate(offset.x, offset.y)
+                        asAndroidPath().transform(matrix)
                     }
                 }
             }
@@ -197,6 +202,20 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         ::currentGeometry
     }
     SideEffect { if (fusionMember != null) fusionMember.geometry = geometry }
+    // Update dragStep in coarse increments so the fusion snapshot only recomputes
+    // a few times per gesture rather than on every pointer-move frame.
+    // step size = limit/3 so the fusion group detects contact within ~3 steps.
+    if (fusionMember != null) {
+        val stepPx = (limit / 3f).coerceAtLeast(4f)
+        LaunchedEffect(fusionMember, stepPx) {
+            snapshotFlow { motion.position }.collect { pos ->
+                val qx = kotlin.math.round(pos.x / stepPx) * stepPx
+                val qy = kotlin.math.round(pos.y / stepPx) * stepPx
+                val newStep = Offset(qx, qy)
+                if (fusionMember.dragStep != newStep) fusionMember.dragStep = newStep
+            }
+        }
+    }
     val response = animateFloatAsState(if (moving) 1f else 0f,
         spring(dampingRatio = 0.85f, stiffness = 480f), label = "glass-contact")
     val supported = Build.VERSION.SDK_INT >= 32
