@@ -99,7 +99,7 @@ jobs:
           ./gradlew assembleDebug assembleDebugAndroidTest --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2048m -Dfile.encoding=UTF-8" --stacktrace
           ./gradlew --stop
       - name: Prepare Mesa for repeated Compose capture on API 35
-        if: matrix.suite == 'glass' || matrix.suite == 'top-bubbles'
+        if: matrix.suite == 'glass'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri libegl1 libgl1
@@ -114,9 +114,9 @@ jobs:
           arch: x86_64
           ram-size: 2048
           # Keep AGSL and accelerated HWUI. Use Mesa instead of the bundled
-          # SwiftShader for the material/capture suites that lose the emulator.
+          # SwiftShader for the long suite that repeatedly loses the emulator.
           emulator-build: '12414864'
-          emulator-options: -no-window -gpu ${{ (matrix.suite == 'glass' || matrix.suite == 'top-bubbles') && 'host' || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim -feature -Vulkan
+          emulator-options: -no-window -gpu ${{ matrix.suite == 'glass' && 'host' || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim -feature -Vulkan
           disable-animations: false
           # Each suite gets a fresh emulator, avoiding accumulated renderer state.
           script: |

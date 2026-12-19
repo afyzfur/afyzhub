@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import com.afyzhub.chat.R
 import com.afyzfur.afyzhub.ui.components.LocalGlassEnabled
 import com.afyzfur.afyzhub.ui.components.GlassPlate
-import com.afyzfur.afyzhub.ui.components.GlassFusionGroup
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 
 /** Exactly two floating surfaces. The row/gap never paints a full-width app bar.
@@ -59,8 +58,6 @@ internal fun ChatBubbleTopBar(
             else summaryStyle.lineHeight.toDp() + 12.dp
         maxOf(48.dp, lines)
     }
-    GlassFusionGroup(transparency = if (transparent) 0.49f else 0f, sourceLimit = backdropLimit,
-        modifier = Modifier.testTag("chat-top-fusion")) {
     Row(
         modifier.fillMaxWidth()
             .then(if (applyWindowInsets) Modifier.windowInsetsPadding(
@@ -117,6 +114,5 @@ internal fun ChatBubbleTopBar(
                 }
             }
         }
-    }
     }
 }
