@@ -342,4 +342,34 @@ class ChatBubbleTopBarTest {
         assertEquals(Color.Magenta, root[((a.right + b.left)/2).toInt(), a.center.y.toInt()])
         compose.runOnIdle { assertEquals(0, clicks) }
     }
+    @Test fun realTopBubblesJoinWithinExistingDragLimitAndSeparateAgain() {
+        compose.setContent { MaterialTheme {
+            val haze = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides haze, LocalGlassEnabled provides true) {
+                Box(Modifier.fillMaxWidth()) {
+                    Box(Modifier.matchParentSize().background(Color.Red).glassSource(0f))
+                    ChatBubbleTopBar("Fusion", false, {}, {}, applyWindowInsets = false)
+                }
+            }
+        } }
+        val peer = compose.onNodeWithTag("chat-drawer-bubble")
+        val group = compose.onNodeWithTag("chat-top-fusion")
+        fun amount() = group.fetchSemanticsNode().config[GlassFusionAmount]
+        compose.waitForIdle()
+        assertEquals(0f, amount(), 0.001f)
+        val units = compose.density.density
+        peer.performTouchInput {
+            down(center)
+            moveBy(Offset(180f * units, 0f), 120L)
+        }
+        compose.waitForIdle()
+        assertTrue("Real top-bar gesture visibly activates shared material", amount() > 0.9f)
+        val travel = peer.fetchSemanticsNode().config[GlassDragOffset]
+        assertTrue("No increased drag cap", travel.x <= 8f * units)
+        peer.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1800)
+        compose.waitForIdle()
+        assertEquals("Shared material releases at rest", 0f, amount(), 0.001f)
+    }
+
 }

@@ -58,7 +58,7 @@ internal class GlassFusionState(private val density: Float) {
             for (i in paths.indices) for (j in i + 1 until paths.size) {
                 fraction = maxOf(fraction, glassFusionFraction(paths[i].getBounds(), paths[j].getBounds(), 5f * density))
             }
-            GlassFusionSnapshot(if (fraction > 0f) smoothGlassUnion(paths, 2.5f * density) else Path(), fraction)
+            GlassFusionSnapshot(if (fraction > 0f) smoothGlassUnion(paths, 12f * density) else Path(), fraction)
         }
     }
 }
@@ -71,7 +71,10 @@ internal fun glassFusionFraction(a: Rect, b: Rect, reach: Float): Float {
     // Avoid merging merely diagonal bounding corners that do not share an edge.
     if (dx > 0f && dy > 0f) return 0f
     val gap = maxOf(dx, dy)
-    val t = (1f - gap / reach.coerceAtLeast(1f)).coerceIn(0f, 1f)
+    // Full shared material just before contact, so a reachable narrow gap
+    // is not left half-faded behind two separately painted silhouettes.
+    val fullGap = minOf(2f * reach / 5f, reach * 0.5f)
+    val t = ((reach - gap) / (reach - fullGap).coerceAtLeast(1f)).coerceIn(0f, 1f)
     return t * t * (3f - 2f * t)
 }
 
@@ -87,13 +90,18 @@ internal fun smoothGlassUnion(paths: List<Path>, radius: Float): Path {
         strokeJoin = android.graphics.Paint.Join.ROUND
         strokeCap = android.graphics.Paint.Cap.ROUND
     }.getFillPath(union, expanded)
+    // Resolve overlapping expanded strokes before erosion. Otherwise the
+    // internal boundaries of the two dilated peers can cut the neck apart.
+    val merged = android.graphics.Path().apply {
+        op(expanded, expanded, android.graphics.Path.Op.UNION)
+    }
     val boundary = android.graphics.Path()
     android.graphics.Paint().apply {
         style = android.graphics.Paint.Style.STROKE
         strokeWidth = radius * 2f
         strokeJoin = android.graphics.Paint.Join.ROUND
-    }.getFillPath(expanded, boundary)
-    val closed = android.graphics.Path().apply { op(expanded, boundary, android.graphics.Path.Op.DIFFERENCE) }
+    }.getFillPath(merged, boundary)
+    val closed = android.graphics.Path().apply { op(merged, boundary, android.graphics.Path.Op.DIFFERENCE) }
     // The original silhouettes must never shrink as they begin to join.
     closed.op(union, android.graphics.Path.Op.UNION)
     return closed.asComposePath()

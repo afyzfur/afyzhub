@@ -1291,9 +1291,11 @@ class CondensedGlassTest {
             }
         }
         val upRegion = region(up.path)
-        assertTrue("Leading tip reaches the original bound", upRegion.contains(1200, 3))
-        assertFalse("Shoulders compress while the tip stays forward", upRegion.contains(300, 3))
-        assertTrue(region(down.path).contains(1200, 597))
+        assertFalse("No protruding midpoint tip", upRegion.contains(1200, 3))
+        assertFalse("Leading shoulder matches the smooth inset", upRegion.contains(300, 3))
+        assertEquals("Straight leading edge has no midpoint bulge",
+            upRegion.contains(300, 10), upRegion.contains(1200, 10))
+        assertFalse("No downward midpoint tip", region(down.path).contains(1200, 597))
         assertTrue("The live background covers the complete contour", up.path.getBounds().top >= -0.01f)
         val capped = region((outline(0f, -800f) as androidx.compose.ui.graphics.Outline.Generic).path)
         capped.op(upRegion, android.graphics.Region.Op.XOR)
@@ -1410,6 +1412,29 @@ class CondensedGlassTest {
         assertFalse("Do not flatten the pair into one rectangular bar", contains(joined, 47, 1))
         val detached = smoothGlassUnion(listOf(pill(0f), pill(64f)), 3f)
         assertFalse(contains(detached, 56, 24))
+    }
+
+    @Test fun fusionPathReallyCoversReachableCircleCapsuleGap() {
+        fun shape(left: Float, width: Float) = androidx.compose.ui.graphics.Path().apply {
+            addRoundRect(androidx.compose.ui.geometry.RoundRect(
+                androidx.compose.ui.geometry.Rect(left, 20f, left + width, 68f),
+                androidx.compose.ui.geometry.CornerRadius(24f)))
+        }
+        val circle = shape(20f, 48f)
+        val pill = shape(70f, 140f)
+        assertEquals("Narrow reachable gap uses the full shared material", 1f,
+            glassFusionFraction(circle.getBounds(), pill.getBounds(), 5f), 0.0001f)
+        val joined = smoothGlassUnion(listOf(circle, pill), 12f)
+        val mask = android.graphics.Region().apply {
+            setPath(joined.asAndroidPath(), android.graphics.Region(0, 0, 240, 100))
+        }
+        for (x in 66..72) {
+            assertTrue("Actual neck covers gap at x=$x", mask.contains(x, 44))
+        }
+        assertFalse("No full rectangular strip above the neck", mask.contains(69, 20))
+        val detached = shape(78f, 140f)
+        assertEquals("Resting 10dp gap does not fuse", 0f,
+            glassFusionFraction(circle.getBounds(), detached.getBounds(), 5f), 0.0001f)
     }
 
 }
