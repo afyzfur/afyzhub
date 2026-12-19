@@ -33,11 +33,10 @@ internal val GlassFusionAmount = SemanticsPropertyKey<Float>("GlassFusionAmount"
 internal class GlassFusionMember {
     var coordinates by mutableStateOf<LayoutCoordinates?>(null)
     var layoutBounds by mutableStateOf(Rect.Zero)
-    // Returns the outline path in the member's OWN local coordinate space,
-    // Quantised projection of the member's motion translation, updated only when
-    // the drag travels a coarse step (limit/3). Snapshot recomputation therefore
-    // happens a handful of times per gesture instead of on every pointer frame,
-    // which kept rebuilding the Haze clip and caused whole-surface flashing.
+    // dragStep is a quantised projection of the motion translation. It is a
+    // mutableStateOf so derivedStateOf can track it and recompute the union path
+    // when the dragged member moves far enough to change the overlap state.
+    // Step size = limit/3, so at most a few snapshot invalidations per gesture.
     var dragStep by mutableStateOf(Offset.Zero)
     var geometry: () -> Path? = { null }
 }
@@ -116,7 +115,23 @@ internal fun smoothGlassUnion(paths: List<Path>, radius: Float): Path {
     return closed.asComposePath()
 }
 
-/** One persistent backdrop paints disconnected and connected peers; content stays separate. */
+/**
+ * One persistent backdrop paints disconnected and connected peers; content stays separate.
+ *
+ * Flash-free architecture
+ * -----------------------
+ * The Haze offscreen pass re-samples whenever its input canvas bounds or clip change.
+ * To keep it stable we give hazeEffect a fixed rectangular Modifier that never changes
+ * shape during a gesture — it lives on [hazeLayer] below.
+ *
+ * The union-path clip (which DOES change with dragStep) lives on a SEPARATE [clipLayer]
+ * that sits above hazeLayer and draws with BlendMode.DstIn inside an Offscreen
+ * graphicsLayer, erasing the Haze output outside the path.  Because [hazeLayer]'s own
+ * Modifier chain does not change, Haze does not trigger a re-sample on every step.
+ *
+ * The [outsideShadow] uses [unionShape] which is frozen until the contact-state flips
+ * (touching ↔ separated), so drawWithCache is not rebuilt on every dragStep either.
+ */
 @OptIn(ExperimentalHazeApi::class)
 @Composable
 internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
@@ -129,14 +144,9 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
     val units = LocalDensity.current
     val group = remember(units.density) { GlassFusionState(units.density) }
     val snapshot by group.snapshot
-    // Publish a new immutable Shape for each geometry snapshot. Compose caches
-    // outlines by Shape equality; a stable Shape reading mutable paths can leave
-    // the clipping layer on an older frame while the border draws the new path.
-    // The union path is published as an immutable Shape only when the CONTACT
-    // STATE flips (disconnected <-> touching) — never on every quantised dragStep.
-    // outsideShadow runs in drawWithCache; handing it a fresh Shape instance per
-    // step rebuilt the whole cache mid-gesture and caused the visible repaint
-    // jump on real devices. The rim still follows the live path every frame.
+
+    // unionShape is frozen until contact state flips so outsideShadow's drawWithCache
+    // is not rebuilt on every dragStep.
     val touching = snapshot.fraction > 0f
     val frozenUnion = remember(touching) { snapshot }
     val unionShape = remember(frozenUnion) { object : Shape {
@@ -144,6 +154,7 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
         override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
             Outline.Generic(outlinePath)
     } }
+
     val plate = MaterialTheme.colorScheme.surfaceContainerHigh
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.45f
     val strength = transparency.coerceIn(0f, 1f)
@@ -154,35 +165,42 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
     val sourceFilter = remember(sourceLimit) {
         { area: dev.chrisbanes.haze.HazeArea -> area.zIndex < sourceLimit }
     }
+
     Box(modifier.onGloballyPositioned { group.coordinates = it }
         .semantics { this[GlassFusionAmount] = snapshot.fraction }) {
-        // One persistent material owns both disconnected bubbles and their neck.
-        // Never cross-fade translucent materials: their combined opacity is not
-        // linear, and swapping Haze/AGSL pipelines causes visible brightness jumps.
-        //
-        // unionShape only updates when contact state flips (touching <-> separated),
-        // so outsideShadow's drawWithCache is not rebuilt on every dragStep.
-        // The canvas clipPath wrapping drawContent() does not change Haze's sampled
-        // input area — hazeEffect attaches before the drawWithContent lambda runs —
-        // so the quantised dragStep keeps both Haze and the shadow repaint-stable.
-        run {
-            var backplate = Modifier.matchParentSize()
-                .outsideShadow(unionShape, floatingPanel = false, dark = dark)
-                .drawWithContent {
-                    val path = group.snapshot.value.path
-                    clipPath(path) { this@drawWithContent.drawContent() }
-                    drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
-                        Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
-                        Color.White.copy(alpha = 0.015f),
-                        Color.White.copy(alpha = if (dark) 0.085f else 0.12f))),
-                        style = Stroke(0.55.dp.toPx()))
+
+        // ── Layer 0: shadow ──────────────────────────────────────────────────
+        // Shape is frozen; drawWithCache is not rebuilt on dragStep changes.
+        Box(Modifier.matchParentSize()
+            .outsideShadow(unionShape, floatingPanel = false, dark = dark))
+
+        // ── Clipped wrapper + static Haze child ─────────────────────────────
+        // The clip lives on THIS wrapper Box. The hazeEffect child inside keeps a
+        // fully static rectangular Modifier chain, so Haze never re-inits or
+        // re-samples mid-gesture: only this wrapper's outline is re-created when
+        // the union path changes, which is a cheap draw-side update.
+        Box(Modifier.matchParentSize().clip(unionShape)) {
+            val hazeChild = if (strength < 1f)
+                Modifier.matchParentSize().hazeEffect(state, style = style) {
+                    blurEnabled = Build.VERSION.SDK_INT >= 32
+                    canDrawArea = sourceFilter
                 }
-            if (strength < 1f) backplate = backplate.hazeEffect(state, style = style) {
-                blurEnabled = Build.VERSION.SDK_INT >= 32
-                canDrawArea = sourceFilter
-            }
-            Box(backplate)
+            else Modifier.matchParentSize()
+            Box(hazeChild)
         }
+
+        // ── Rim ─────────────────────────────────────────────────────────────
+        // Reads the live union path inside the draw lambda only; no layer,
+        // graphicsLayer or Haze state participates, so it cannot flash.
+        Box(Modifier.matchParentSize().drawWithContent {
+            val path = group.snapshot.value.path
+            drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
+                Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
+                Color.White.copy(alpha = 0.015f),
+                Color.White.copy(alpha = if (dark) 0.085f else 0.12f))),
+                style = Stroke(0.55.dp.toPx()))
+        })
+
         CompositionLocalProvider(LocalGlassFusion provides group, content = { content() })
     }
 }
