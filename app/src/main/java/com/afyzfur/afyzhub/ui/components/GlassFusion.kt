@@ -127,19 +127,18 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
     } }
     val plate = MaterialTheme.colorScheme.surfaceContainerHigh
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.45f
-    val strength = transparency.coerceIn(0f, 1f)
     Box(modifier.onGloballyPositioned { group.coordinates = it }
         .semantics { this[GlassFusionAmount] = snapshot.fraction }) {
-        // The fused top bubbles avoid Haze's per-frame offscreen sampling path.
-        // A translucent acrylic fill keeps the live backdrop visible through the
-        // shape while removing the GPU backdrop blur that is unstable on affected devices.
+        // Use a fixed acrylic surface for this GPU sensitive fusion group. Haze's
+        // live backdrop pass was the source of persistent whole-surface corruption
+        // on affected devices; the other glass surfaces keep their Haze treatment.
         val backplate = Modifier.matchParentSize()
             .outsideShadow(unionShape, floatingPanel = false, dark = dark)
             .drawWithContent {
                 val path = group.snapshot.value.path
                 clipPath(path) {
                     this@drawWithContent.drawContent()
-                    drawPath(path, plate.copy(alpha = (1f - strength) * 0.88f))
+                    drawPath(path, plate)
                 }
                 drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
                     Color.White.copy(alpha = if (dark) 0.20f else 0.30f),

@@ -140,7 +140,7 @@ class ChatBubbleTopBarTest {
             .assertIsDisplayed()
     }
 
-    @Test fun transparentBubblesSeeLiveMessagesButNotTheEditor() {
+    @Test fun fusedBubblesKeepFixedMaterialInsteadOfLiveBackdropSampling() {
         var message by mutableStateOf(Color.Red)
         compose.setContent { MaterialTheme {
             val state = remember { HazeState() }
@@ -160,10 +160,7 @@ class ChatBubbleTopBarTest {
             val after = node.captureToImage().toPixelMap()
             val x = (8 * compose.density.density).toInt()
             val y = after.height / 2
-            if (Build.VERSION.SDK_INT >= 32) {
-                assertTrue(before[index][x,y].red > after[x,y].red + 0.08f)
-                assertTrue(after[x,y].blue > before[index][x,y].blue + 0.08f)
-            }
+            assertEquals("Fusion material remains stable", before[index][x,y], after[x,y])
         }
     }
 
