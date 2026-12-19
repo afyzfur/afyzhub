@@ -420,11 +420,16 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
 
 /** Limit strain in pixels as well as percent, so a long title never stretches like a ribbon. */
 private fun glassStretch(travel: Offset, size: Size, density: Float, small: Boolean): Offset {
-    val cap = density * if (small) 2.2f else 5f
-    val x = minOf(abs(travel.x) * 0.48f, cap)
-    val y = minOf(abs(travel.y) * 0.48f, cap)
-    return Offset(((x - y * 0.22f) / size.width.coerceAtLeast(1f)).coerceIn(-0.016f, 0.022f),
-        ((y - x * 0.22f) / size.height.coerceAtLeast(1f)).coerceIn(-0.016f, 0.022f))
+    // Keep the deformation directional: a left/up drag must not produce the
+    // same positive stretch as a right/down drag. The cap stays deliberately
+    // restrained so the contour remains stable on real devices.
+    val cap = density * if (small) 2.0f else 4.0f
+    val x = travel.x.coerceIn(-cap, cap) * 0.42f
+    val y = travel.y.coerceIn(-cap, cap) * 0.42f
+    val width = size.width.coerceAtLeast(1f)
+    val height = size.height.coerceAtLeast(1f)
+    return Offset(((x - y * 0.18f) / width).coerceIn(-0.012f, 0.012f),
+        ((y - x * 0.18f) / height).coerceIn(-0.012f, 0.012f))
 }
 
 /** Soft occlusion outside the actual moving outline only. Never paint behind a clear plate. */
