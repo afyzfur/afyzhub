@@ -363,8 +363,9 @@ class ChatBubbleTopBarTest {
         val pill = bounds("chat-title-bubble")
         val gapX = ((menu.right + pill.left) / 2f).toInt()
         val gapY = menu.center.y.toInt()
-        fun backgroundDistance(c: Color) = kotlin.math.abs(c.red - 1f) +
-            kotlin.math.abs(c.green) + kotlin.math.abs(c.blue)
+        var background = Color.Red
+        fun backgroundDistance(c: Color) = kotlin.math.abs(c.red - background.red) +
+            kotlin.math.abs(c.green - background.green) + kotlin.math.abs(c.blue - background.blue)
         fun channelDistance(a: Color, b: Color) = kotlin.math.abs(a.red - b.red) +
             kotlin.math.abs(a.green - b.green) + kotlin.math.abs(a.blue - b.blue)
         val fusionNode = compose.onNode(SemanticsMatcher.keyIsDefined(GlassFusionFraction))
@@ -382,7 +383,7 @@ class ChatBubbleTopBarTest {
         compose.mainClock.advanceTimeBy(240)
         val hold = root()
         assertEquals("Held contact must keep a stable frame", during[gapX, gapY], hold[gapX, gapY])
-        compose.runOnIdle { color = Color.Blue }
+        compose.runOnIdle { color = Color.Blue; background = Color.Blue }
         val blueFused = root()
         assertTrue("Bridged material still samples the live backdrop",
             blueFused[gapX, gapY].blue > during[gapX, gapY].blue + 0.03f)
