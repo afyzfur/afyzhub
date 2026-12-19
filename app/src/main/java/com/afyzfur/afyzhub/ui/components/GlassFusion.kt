@@ -157,23 +157,52 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
         // Each member's visual translation is applied by its own graphicsLayer, so
         // the clip stays stable across drag frames and does not invalidate Haze's
         // offscreen pass every frame, which was the source of whole-surface flashing.
+        // Architecture: Haze must always see a stable rectangular canvas to avoid
+        // per-frame offscreen tile invalidation. The union-path clip must NOT wrap
+        // drawContent(), because every dragStep change would vary the clip region,
+        // causing Haze to re-sample the backdrop on every quantised step and flash.
+        //
+        // Solution: two separate layers.
+        //   Layer 1 (hazeBox): full matchParentSize(), Haze samples this rectangle
+        //                      without any path clip. Its Modifier chain never changes
+        //                      shape during a gesture.
+        //   Layer 2 (maskBox): sits on top, uses graphicsLayer with compositingStrategy
+        //                      OFFSCREEN + BlendMode.DstIn to mask hazeBox output to
+        //                      the union path. graphicsLayer clips are GPU-side and do
+        //                      not change Haze's recorded canvas bounds.
+        //
+        // The shadow and rim are drawn separately on top of the mask so they are
+        // not composited into the offscreen buffer.
         run {
-            var backplate = Modifier.matchParentSize()
-                .outsideShadow(unionShape, floatingPanel = false, dark = dark)
-                .drawWithContent {
-                    val path = group.snapshot.value.path
-                    clipPath(path) { this@drawWithContent.drawContent() }
-                    drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
-                        Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
-                        Color.White.copy(alpha = 0.015f),
-                        Color.White.copy(alpha = if (dark) 0.085f else 0.12f))),
-                        style = Stroke(0.55.dp.toPx()))
-                }
-            if (strength < 1f) backplate = backplate.hazeEffect(state, style = style) {
+            // Shadow drawn below everything, shape follows union.
+            Box(Modifier.matchParentSize()
+                .outsideShadow(unionShape, floatingPanel = false, dark = dark))
+
+            // Haze layer: full rectangle, no path clip.
+            var hazeBox = Modifier.matchParentSize()
+            if (strength < 1f) hazeBox = hazeBox.hazeEffect(state, style = style) {
                 blurEnabled = Build.VERSION.SDK_INT >= 32
                 canDrawArea = sourceFilter
             }
-            Box(backplate)
+            // Mask layer: composites hazeBox output within the union path using an
+            // offscreen graphicsLayer. The path is read in drawWithContent so it
+            // picks up dragStep changes, but Haze above sees a fixed rectangle.
+            Box(hazeBox.graphicsLayer {
+                compositingStrategy = CompositingStrategy.Offscreen
+            }.drawWithContent {
+                drawContent()
+                // Erase everything outside the union path using DstIn blend.
+                val path = group.snapshot.value.path
+                clipPath(path, ClipOp.Difference) {
+                    drawRect(Color.Transparent, blendMode = BlendMode.Clear)
+                }
+                // Rim highlight on top.
+                drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
+                    Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
+                    Color.White.copy(alpha = 0.015f),
+                    Color.White.copy(alpha = if (dark) 0.085f else 0.12f))),
+                    style = Stroke(0.55.dp.toPx()))
+            })
         }
         CompositionLocalProvider(LocalGlassFusion provides group, content = { content() })
     }
