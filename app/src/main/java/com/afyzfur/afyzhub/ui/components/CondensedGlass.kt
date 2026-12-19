@@ -173,29 +173,26 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     val units = LocalDensity.current
     val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
     val fusionGroup = if (fusionMember != null) LocalGlassFusion.current else null
-    val geometry = remember(shape, direction, units, motion, contactScale, fusionMember, limit, controlSurface) {
+    // The fusion geometry must NOT read motion.position or any animation state.
+    // Those values change every frame while dragging, which would cause derivedStateOf
+    // to recompute the union path on every pointer-move frame, rebuild unionShape,
+    // and change the Haze clip — producing the whole-surface flash on real devices.
+    // The outline returned here is the STATIC layout shape (no translation, no bow).
+    // All motion transforms are applied by the member's own graphicsLayer.
+    val geometry = remember(shape, direction, units, fusionMember) {
         fun currentGeometry(): Path? {
-        val dimensions = fusionMember?.coordinates?.size
-        return if (dimensions == null || dimensions.width <= 0 || dimensions.height <= 0) null else {
-            val extent = Size(dimensions.width.toFloat(), dimensions.height.toFloat())
-            val liveShape = ElasticGlassShape(shape, { motion.position }, limit, controlSurface)
-            val outline = liveShape.createOutline(extent, direction, units)
-            val path = Path().apply {
-                when (outline) {
-                    is Outline.Rounded -> addRoundRect(outline.roundRect)
-                    is Outline.Rectangle -> addRect(outline.rect)
-                    is Outline.Generic -> addPath(outline.path)
+            val dimensions = fusionMember?.coordinates?.size
+            return if (dimensions == null || dimensions.width <= 0 || dimensions.height <= 0) null else {
+                val extent = Size(dimensions.width.toFloat(), dimensions.height.toFloat())
+                val outline = shape.createOutline(extent, direction, units)
+                Path().apply {
+                    when (outline) {
+                        is Outline.Rounded -> addRoundRect(outline.roundRect)
+                        is Outline.Rectangle -> addRect(outline.rect)
+                        is Outline.Generic -> addPath(outline.path)
+                    }
                 }
             }
-            val stretch = glassStretch(motion.position, extent, units.density, false)
-            val squeeze = (1f - contactScale.value) * minOf(1f, 72f * units.density / extent.maxDimension.coerceAtLeast(1f))
-            val matrix = android.graphics.Matrix().apply {
-                setScale(1f - squeeze + stretch.x, 1f - squeeze + stretch.y, extent.width / 2f, extent.height / 2f)
-                postTranslate(motion.position.x * 1.14f, motion.position.y * 1.14f)
-            }
-            path.asAndroidPath().transform(matrix)
-            path
-        }
         }
         ::currentGeometry
     }
@@ -273,7 +270,6 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                         val delta = contact.position - origin
                         if (!dragStarted && delta.getDistance() > dragThreshold) {
                             dragStarted = true
-                            if (fusionMember != null) fusionMember.dragging = true
                             if (activateOnDrag) motion.begin()
                             dragCallback()
                         }
@@ -285,7 +281,6 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                         // on the very next frame, including long uninterrupted swipes.
                         if (!activateOnDrag || dragStarted) lightPosition.value = contact.position
                     } else {
-                        if (fusionMember != null) fusionMember.dragging = false
                         motion.release(event.changes.maxOfOrNull { it.uptimeMillis } ?: 0L)
                         dragStarted = false
                         dragTarget = Offset.Zero
@@ -294,7 +289,6 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                 }
             } finally {
                 if (pressed) contactCallback(false)
-                if (fusionMember != null) fusionMember.dragging = false
                 pressed = false
                 motion.release(Long.MAX_VALUE)
                 dragTarget = Offset.Zero
