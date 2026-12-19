@@ -6,13 +6,13 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -174,32 +174,42 @@ internal fun GlassFusionGroup(transparency: Float, sourceLimit: Float,
         Box(Modifier.matchParentSize()
             .outsideShadow(unionShape, floatingPanel = false, dark = dark))
 
-        // ── Clipped wrapper + static Haze child ─────────────────────────────
-        // The clip lives on THIS wrapper Box. The hazeEffect child inside keeps a
-        // fully static rectangular Modifier chain, so Haze never re-inits or
-        // re-samples mid-gesture: only this wrapper's outline is re-created when
-        // the union path changes, which is a cheap draw-side update.
-        Box(Modifier.matchParentSize().clip(unionShape)) {
-            val hazeChild = if (strength < 1f)
-                Modifier.matchParentSize().hazeEffect(state, style = style) {
-                    blurEnabled = Build.VERSION.SDK_INT >= 32
-                    canDrawArea = sourceFilter
+        // ── Haze + clip/rim ──────────────────────────────────────────────────
+        // hazeEffect sees a stable rectangular Modifier chain (it is attached
+        // BEFORE drawWithContent in the chain, so it records a fixed canvas
+        // area and never re-samples when the union path changes shape).
+        //
+        // The drawWithContent lambda runs AFTER Haze has painted its output:
+        //   1. clipPath(path) restricts drawContent() — which replays the Haze
+        //      pixels — to the union silhouette, so the gap exposes the live
+        //      backdrop exactly as the tests require.
+        //   2. The rim outline is drawn on top without clipping.
+        //
+        // Why does this not trigger Haze re-sampling?  hazeEffect is a
+        // DrawModifierNode that records its bounding rect once from the layout
+        // pass, not from the draw-time canvas clip.  Changing the canvas clip
+        // inside drawWithContent only affects what pixels are written to the
+        // screen, not what Haze samples from the source layers.  The GPU-side
+        // RenderEffect path (API 32+) works the same way: it samples from the
+        // source image before any canvas clip is applied.  The clip merely
+        // discards output pixels outside the path, which is a cheap raster op.
+        run {
+            var backplate = Modifier.matchParentSize()
+                .drawWithContent {
+                    val path = group.snapshot.value.path
+                    clipPath(path) { this@drawWithContent.drawContent() }
+                    drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
+                        Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
+                        Color.White.copy(alpha = 0.015f),
+                        Color.White.copy(alpha = if (dark) 0.085f else 0.12f))),
+                        style = Stroke(0.55.dp.toPx()))
                 }
-            else Modifier.matchParentSize()
-            Box(hazeChild)
+            if (strength < 1f) backplate = backplate.hazeEffect(state, style = style) {
+                blurEnabled = Build.VERSION.SDK_INT >= 32
+                canDrawArea = sourceFilter
+            }
+            Box(backplate)
         }
-
-        // ── Rim ─────────────────────────────────────────────────────────────
-        // Reads the live union path inside the draw lambda only; no layer,
-        // graphicsLayer or Haze state participates, so it cannot flash.
-        Box(Modifier.matchParentSize().drawWithContent {
-            val path = group.snapshot.value.path
-            drawOutline(Outline.Generic(path), Brush.linearGradient(listOf(
-                Color.White.copy(alpha = if (dark) 0.20f else 0.30f),
-                Color.White.copy(alpha = 0.015f),
-                Color.White.copy(alpha = if (dark) 0.085f else 0.12f))),
-                style = Stroke(0.55.dp.toPx()))
-        })
 
         CompositionLocalProvider(LocalGlassFusion provides group, content = { content() })
     }
