@@ -16,6 +16,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -24,8 +27,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.afyzhub.chat.R
-import com.afyzfur.afyzhub.ui.components.LocalGlassEnabled
+import com.afyzfur.afyzhub.ui.components.GlassFusionVisualState
 import com.afyzfur.afyzhub.ui.components.GlassPlate
+import com.afyzfur.afyzhub.ui.components.LocalGlassEnabled
+import com.afyzfur.afyzhub.ui.components.glassFusionConnector
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 
 /** Exactly two floating surfaces. The row/gap never paints a full-width app bar.
@@ -58,21 +63,30 @@ internal fun ChatBubbleTopBar(
             else summaryStyle.lineHeight.toDp() + 12.dp
         maxOf(48.dp, lines)
     }
-    Row(
+    val fusion = remember { GlassFusionVisualState() }
+    Box(
         modifier.fillMaxWidth()
             .then(if (applyWindowInsets) Modifier.windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)) else Modifier)
-            .testTag("chat-top-bubbles")
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
     ) {
+        if (glass) Box(Modifier.matchParentSize()
+            .glassFusionConnector(fusion, colors.surfaceContainerHigh, enabled = !previewOnly)
+            .testTag("chat-top-fusion"))
+        Row(
+            Modifier.fillMaxWidth()
+                .testTag("chat-top-bubbles")
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
         var drawerDragged by remember { mutableStateOf(false) }
         GlassPlate(
             shape = AppShapeTokens.CircleButton, transparency = if (transparent) 0.49f else 0f,
-            modifier = Modifier.size(height).testTag("chat-drawer-bubble"),
+            modifier = Modifier.size(height).testTag("chat-drawer-bubble")
+                .onGloballyPositioned { fusion.leftBounds = it.boundsInRoot() },
             compactTop = true, sourceLimit = backdropLimit, interactionEnabled = !previewOnly, dragLimit = 8.dp,
             onContactChange = { if (it) drawerDragged = false }, onDrag = { drawerDragged = true },
+            onMotion = { fusion.leftMotion = it },
             action = Modifier.then(if (glass) Modifier else Modifier.clip(AppShapeTokens.CircleButton)
                 .background(colors.surfaceContainerHigh.copy(alpha = if (transparent) 0.82f else 1f)))
                 .clickable(interactionSource = remember { MutableInteractionSource() },
@@ -85,9 +99,11 @@ internal fun ChatBubbleTopBar(
         var titleDragged by remember { mutableStateOf(false) }
         GlassPlate(
             shape = AppShapeTokens.Pill, transparency = if (transparent) 0.49f else 0f,
-            modifier = Modifier.weight(1f).height(height).testTag("chat-title-bubble"),
+            modifier = Modifier.weight(1f).height(height).testTag("chat-title-bubble")
+                .onGloballyPositioned { fusion.rightBounds = it.boundsInRoot() },
             compactTop = true, sourceLimit = backdropLimit, interactionEnabled = !previewOnly, dragLimit = 8.dp,
             onContactChange = { if (it) titleDragged = false }, onDrag = { titleDragged = true },
+            onMotion = { fusion.rightMotion = it },
             action = Modifier.then(if (glass) Modifier else Modifier.clip(AppShapeTokens.Pill)
                 .background(colors.surfaceContainerHigh.copy(alpha = if (transparent) 0.82f else 1f)))
                 .clickable(interactionSource = remember { MutableInteractionSource() },
@@ -114,5 +130,6 @@ internal fun ChatBubbleTopBar(
                 }
             }
         }
+    }
     }
 }

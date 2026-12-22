@@ -58,6 +58,8 @@ class ChatBubbleTopBarTest {
         assertTrue("Separate bubbles need a visible wallpaper gap", b.left > a.right)
         assertTrue("Long title can use the available width", b.width > a.width * 2)
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(GlassBlurSupported)).assertCountEquals(2)
+        compose.onNodeWithTag("chat-top-fusion")
+            .assert(SemanticsMatcher.expectValue(GlassFusionProgress, 0f))
         compose.onNodeWithTag("chat-top-title", useUnmergedTree = true).assertTextEquals(title.orEmpty())
         compose.onNodeWithTag("chat-top-subtitle", useUnmergedTree = true).assertDoesNotExist()
         menu.performClick()
