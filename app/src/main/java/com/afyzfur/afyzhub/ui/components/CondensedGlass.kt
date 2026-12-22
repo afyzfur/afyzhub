@@ -5,7 +5,6 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalView
@@ -14,7 +13,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.currentCoroutineContext
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.platform.LocalDensity
-import kotlin.math.abs
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.*
@@ -254,8 +252,10 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         Modifier.edgeLens(shape, dark, strength)
     } else Modifier
     val shell = if (split) Modifier.graphicsLayer {
-        val stretch = glassStretch(displacement.value, size, density, false)
-        // Cap compression on long panels so the leading edge still extends.
+        val geometry = glassGeometry(displacement.value, size, density, false)
+        // The deformation is a draw-side geometry value. Haze and its clip remain
+        // attached to the fixed plate shape, so motion cannot rebuild sampling.
+        val stretch = geometry.stretch
         val squeeze = (1f - contactScale.value) * minOf(1f, 72.dp.toPx() / size.maxDimension.coerceAtLeast(1f))
         scaleX = 1f - squeeze + stretch.x
         scaleY = 1f - squeeze + stretch.y
@@ -293,7 +293,8 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                 androidx.compose.ui.geometry.Rect(edge, center.y - half, size.width - edge, center.y + half),
                 androidx.compose.ui.geometry.CornerRadius(half)))
         } else shape.createOutline(size, layoutDirection, this)
-        val stretch = if (controlSurface) glassStretch(travel, size, density, true) else Offset.Zero
+        val geometry = glassGeometry(travel, size, density, controlSurface)
+        val stretch = if (controlSurface) geometry.stretch else Offset.Zero
         val compression = if (controlSurface) contactScale.value else 1f
         val pivot = center
         withTransform({
@@ -348,26 +349,31 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         if (!split) drawContent()
         if (!controlSurface) {
             val shaped = (panel || compactTop) && !clear
-            val rim = Brush.linearGradient(listOf(
-                Color.White.copy(alpha = if (shaped) (if (dark) 0.20f else 0.30f) else if (dark) 0.14f else 0.24f),
-                Color.White.copy(alpha = 0.015f),
-                if (shaped) Color.White.copy(alpha = if (dark) 0.085f else 0.12f)
-                else if (inputMaterial) Color.White.copy(alpha = if (dark) 0.10f else 0.12f)
-                else Color.Black.copy(alpha = if (dark) 0.10f else 0.045f)
-            ), start = Offset.Zero, end = Offset(size.width, size.height))
+            val rim = if (geometry.strain <= 0.001f) {
+                Brush.linearGradient(listOf(
+                    Color.White.copy(alpha = if (shaped) (if (dark) 0.20f else 0.30f) else if (dark) 0.14f else 0.24f),
+                    Color.White.copy(alpha = 0.015f),
+                    if (shaped) Color.White.copy(alpha = if (dark) 0.085f else 0.12f)
+                    else if (inputMaterial) Color.White.copy(alpha = if (dark) 0.10f else 0.12f)
+                    else Color.Black.copy(alpha = if (dark) 0.10f else 0.045f)
+                ), start = Offset.Zero, end = Offset(size.width, size.height))
+            } else {
+                // During a drag, move only the rim's emphasis toward the leading
+                // edge. The resting rim remains byte-for-byte the old gradient.
+                val run = (size.width + size.height) * 0.5f
+                val axis = geometry.direction * run
+                val leading = if (dark) 0.20f else 0.30f
+                val trailing = if (dark) 0.055f else 0.09f
+                Brush.linearGradient(listOf(
+                    Color.White.copy(alpha = leading + geometry.strain * 0.035f),
+                    Color.Transparent,
+                    Color.White.copy(alpha = trailing)
+                ), start = center - axis, end = center + axis)
+            }
             drawOutline(outline, rim, style = Stroke(0.55.dp.toPx()))
         }
     }
     return GlassLayers(frame, if (split) skin.then(optics).then(material) else skin)
-}
-
-/** Limit strain in pixels as well as percent, so a long title never stretches like a ribbon. */
-private fun glassStretch(travel: Offset, size: Size, density: Float, small: Boolean): Offset {
-    val cap = density * if (small) 2.2f else 5f
-    val x = minOf(abs(travel.x) * 0.48f, cap)
-    val y = minOf(abs(travel.y) * 0.48f, cap)
-    return Offset(((x - y * 0.22f) / size.width.coerceAtLeast(1f)).coerceIn(-0.016f, 0.022f),
-        ((y - x * 0.22f) / size.height.coerceAtLeast(1f)).coerceIn(-0.016f, 0.022f))
 }
 
 /** Soft occlusion outside the actual moving outline only. Never paint behind a clear plate. */
