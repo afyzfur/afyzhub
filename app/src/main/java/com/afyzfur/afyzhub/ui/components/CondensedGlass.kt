@@ -43,9 +43,6 @@ val LocalGlassState = staticCompositionLocalOf<HazeState?> { null }
 val LocalGlassEnabled = staticCompositionLocalOf { false }
 /** Child controls pause the floating plate while keeping their own gestures. */
 internal val LocalGlassChildContact = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
-/** Fusion observers read live displacement without owning any rendering node. */
-internal val DefaultGlassMotionSink: (Offset) -> Unit = {}
-internal val LocalGlassMotionSink = staticCompositionLocalOf { DefaultGlassMotionSink }
 internal val GlassPressed = SemanticsPropertyKey<Boolean>("GlassPressed")
 internal val GlassDragOffset = SemanticsPropertyKey<Offset>("GlassDragOffset")
 internal val GlassLightPosition = SemanticsPropertyKey<Offset>("GlassLightPosition")
@@ -129,12 +126,6 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     }
     val displacement = remember(motion) { derivedStateOf { motion.position } }
     val suppressed by rememberUpdatedState(dragSuppressed)
-    // A fusion observer only mirrors displacement into its own state; it never owns
-    // a clip, shape or Haze node, so watching it cannot disturb this material.
-    val motionSink = LocalGlassMotionSink.current
-    if (motionSink !== DefaultGlassMotionSink) LaunchedEffect(motion, motionSink) {
-        snapshotFlow { motion.position }.collect { motionSink(it) }
-    }
     LaunchedEffect(motion) {
         while (currentCoroutineContext().isActive) {
             snapshotFlow { motion.returning }.first { it }
@@ -173,13 +164,27 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         lens -> 19f
         else -> 24f
     }
-    val style = glassPlateStyle(plate, dark, transmission, enhanced, adjustableMaterial, blurDp, tintColor)
+    val style = remember(plate, dark, transmission, enhanced, adjustableMaterial, blurDp, tintColor) { HazeStyle(
+        backgroundColor = plate,
+        tint = HazeTint(plate.copy(alpha = if (adjustableMaterial) (1f - transmission) * (if (enhanced) 0.72f else 0.88f)
+            else (if (dark) 0.88f else 0.82f) - 0.55f * transmission)),
+        blurRadius = if (adjustableMaterial) (blurDp * (1f - transmission)).dp else 24.dp,
+        noiseFactor = 0f,
+        fallbackTint = HazeTint(plate.copy(alpha = if (tintColor != null) 1f
+            else if (adjustableMaterial) 1f - transmission else 0.96f - 0.38f * transmission))
+    ) }
+    // Fully clear means no offscreen Haze pass either: on supported GPUs its
+    // zero-radius edge can still leave a bright sampling seam at the plate boundary.
     // Keep the source-selection predicate stable across focus/contact recompositions.
+    // Retain Haze's own modifier lifecycle rather than caching a rendering modifier.
     val sourceFilter = remember(sourceLimit) {
         sourceLimit?.let { limit -> { area: dev.chrisbanes.haze.HazeArea -> area.zIndex < limit } }
     }
     val material = if (controlSurface || clear) Modifier
-        else glassPlateMaterial(state, style, supported, sourceFilter)
+    else Modifier.hazeEffect(state, style = style) {
+        blurEnabled = supported
+        canDrawArea = sourceFilter
+    }
     // Observe in the stationary layout space, BEFORE the moving visual layer.
     // Otherwise translating the surface changes the next event's local position and
     // creates feedback/jitter. Never consume: text selection and child scroll keep working.
@@ -364,30 +369,6 @@ private fun glassStretch(travel: Offset, size: Size, density: Float, small: Bool
     return Offset(((x - y * 0.22f) / size.width.coerceAtLeast(1f)).coerceIn(-0.016f, 0.022f),
         ((y - x * 0.22f) / size.height.coerceAtLeast(1f)).coerceIn(-0.016f, 0.022f))
 }
-
-/** Shared material construction: plates and the fusion bridge must render identically. */
-@Composable
-internal fun glassPlateStyle(plate: Color, dark: Boolean, transmission: Float, enhanced: Boolean,
-    adjustableMaterial: Boolean, blurDp: Float, tintColor: Color?): HazeStyle =
-    remember(plate, dark, transmission, enhanced, adjustableMaterial, blurDp, tintColor) { HazeStyle(
-        backgroundColor = plate,
-        tint = HazeTint(plate.copy(alpha = if (adjustableMaterial) (1f - transmission) * (if (enhanced) 0.72f else 0.88f)
-            else (if (dark) 0.88f else 0.82f) - 0.55f * transmission)),
-        blurRadius = if (adjustableMaterial) (blurDp * (1f - transmission)).dp else 24.dp,
-        noiseFactor = 0f,
-        fallbackTint = HazeTint(plate.copy(alpha = if (tintColor != null) 1f
-            else if (adjustableMaterial) 1f - transmission else 0.96f - 0.38f * transmission))
-    ) }
-
-/** Keep the source-selection predicate stable across focus/contact recompositions. */
-@OptIn(ExperimentalHazeApi::class)
-@Composable
-internal fun glassPlateMaterial(state: HazeState, style: HazeStyle, supported: Boolean,
-    sourceFilter: ((dev.chrisbanes.haze.HazeArea) -> Boolean)?): Modifier =
-    Modifier.hazeEffect(state, style = style) {
-        blurEnabled = supported
-        canDrawArea = sourceFilter
-    }
 
 /** Soft occlusion outside the actual moving outline only. Never paint behind a clear plate. */
 private fun Modifier.outsideShadow(shape: Shape, floatingPanel: Boolean, dark: Boolean) = drawWithCache {
