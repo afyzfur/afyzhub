@@ -70,7 +70,7 @@ internal fun ChatBubbleTopBar(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)) else Modifier)
     ) {
         if (glass) Box(Modifier.matchParentSize()
-            .glassFusionConnector(fusion, colors.surfaceContainerHigh, enabled = !previewOnly)
+            .glassFusionConnector(fusion, colors.primary, enabled = !previewOnly)
             .testTag("chat-top-fusion"))
         Row(
             Modifier.fillMaxWidth()

@@ -6,10 +6,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -67,10 +68,40 @@ internal fun Modifier.glassFusionConnector(
         val bottom = min(left.bottom, right.bottom)
         if (bottom <= top) return@drawWithContent
         val origin = state.overlayBounds.topLeft
-        val bridge = Rect(left.right - origin.x, top - origin.y, right.left - origin.x, bottom - origin.y)
-        val radius = min(bridge.height / 2f, 10.dp.toPx())
-        drawRoundRect(color.copy(alpha = 0.20f * progress), bridge.topLeft, bridge.size,
-            CornerRadius(radius), style = androidx.compose.ui.graphics.drawscope.Fill)
-        drawRoundRect(color.copy(alpha = 0.07f * progress), bridge.topLeft, bridge.size,
-            CornerRadius(radius), style = Stroke(0.5.dp.toPx()))
+        val inset = 2.dp.toPx()
+        val bridge = Rect(
+            left.right - origin.x - inset, top - origin.y,
+            right.left - origin.x + inset, bottom - origin.y)
+        val width = bridge.width.coerceAtLeast(1f)
+        val centerY = bridge.center.y
+        val bend = ((state.leftMotion.y + state.rightMotion.y) * 0.18f)
+            .coerceIn(-bridge.height * 0.18f, bridge.height * 0.18f)
+        val thickness = (bridge.height * (0.18f + 0.55f * progress))
+            .coerceIn(2.dp.toPx(), bridge.height * 0.82f)
+        val cap = (thickness * 0.34f).coerceAtLeast(1.5f)
+        val ribbon = Path().apply {
+            moveTo(bridge.left, centerY - cap / 2f)
+            cubicTo(
+                bridge.left + width * 0.24f, centerY - thickness / 2f + bend,
+                bridge.left + width * 0.76f, centerY - thickness / 2f + bend,
+                bridge.right, centerY - cap / 2f
+            )
+            lineTo(bridge.right, centerY + cap / 2f)
+            cubicTo(
+                bridge.left + width * 0.76f, centerY + thickness / 2f + bend,
+                bridge.left + width * 0.24f, centerY + thickness / 2f + bend,
+                bridge.left, centerY + cap / 2f
+            )
+            close()
+        }
+        drawPath(ribbon, color.copy(alpha = 0.34f * progress), style = Fill)
+        val glint = Path().apply {
+            moveTo(bridge.left + inset, centerY - cap * 0.18f)
+            cubicTo(
+                bridge.left + width * 0.28f, centerY - thickness * 0.34f + bend,
+                bridge.left + width * 0.72f, centerY - thickness * 0.34f + bend,
+                bridge.right - inset, centerY - cap * 0.18f
+            )
+        }
+        drawPath(glint, Color.White.copy(alpha = 0.20f * progress), style = Stroke(0.7.dp.toPx()))
     }

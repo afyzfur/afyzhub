@@ -102,7 +102,44 @@ class ChatBubbleTopBarTest {
         pill.assertIsNotEnabled()
     }
 
-    @Test fun scrollViewportExtendsAboveTheBubblesButFirstRowStartsBelowThem() {
+    @Test fun pulseBridgeAppearsInTheRealGapAndRecedesAfterRelease() {
+        compose.setContent { MaterialTheme {
+            val state = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
+                Box(Modifier.width(360.dp).height(80.dp)) {
+                    Box(Modifier.matchParentSize().glassSource(0f).background(Color(0xFF4A4A4A)))
+                    ChatBubbleTopBar("Pulse bridge", true, {}, {}, applyWindowInsets = false)
+                }
+            }
+        } }
+        val fusion = compose.onNodeWithTag("chat-top-fusion")
+        val menu = compose.onNodeWithTag("chat-drawer-bubble")
+        val pill = compose.onNodeWithTag("chat-title-bubble")
+        val beforeBounds = menu.fetchSemanticsNode().boundsInRoot
+        val pillBounds = pill.fetchSemanticsNode().boundsInRoot
+        val before = fusion.captureToImage().toPixelMap()
+        val beforeX = ((beforeBounds.right + pillBounds.left) / 2f).toInt()
+        val beforeY = beforeBounds.center.y.toInt()
+        val backdropPixel = before[beforeX, beforeY]
+        menu.performTouchInput {
+            down(center)
+            moveTo(center + Offset(12f, 0f), 120)
+        }
+        compose.mainClock.advanceTimeBy(160)
+        val progress = fusion.fetchSemanticsNode().config[GlassFusionProgress]
+        assertTrue("Pulse bridge must engage before physical contact", progress > 0.1f)
+        val movedMenu = menu.fetchSemanticsNode().boundsInRoot
+        val movedPill = pill.fetchSemanticsNode().boundsInRoot
+        val after = fusion.captureToImage().toPixelMap()
+        val x = ((movedMenu.right + movedPill.left) / 2f).toInt().coerceIn(0, after.width - 1)
+        val y = movedMenu.center.y.toInt().coerceIn(0, after.height - 1)
+        assertNotEquals("The real gap must contain the visible pulse bridge", backdropPixel, after[x, y])
+        menu.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1600)
+        assertEquals(0f, fusion.fetchSemanticsNode().config[GlassFusionProgress], 0.01f)
+    }
+
+
         val appearance = com.afyzfur.afyzhub.data.settings.ChatAppearance(
             inputBarFloating = true, transparentTopBar = true, showUserAvatar = false)
         val rows = (1L..24L).map { id -> com.afyzfur.afyzhub.domain.model.Message(
