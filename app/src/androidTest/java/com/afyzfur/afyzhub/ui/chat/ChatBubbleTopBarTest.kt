@@ -139,7 +139,7 @@ class ChatBubbleTopBarTest {
         assertEquals(0f, fusion.fetchSemanticsNode().config[GlassFusionProgress], 0.01f)
     }
 
-
+    @Test fun scrollViewportExtendsAboveTheBubblesButFirstRowStartsBelowThem() {
         val appearance = com.afyzfur.afyzhub.data.settings.ChatAppearance(
             inputBarFloating = true, transparentTopBar = true, showUserAvatar = false)
         val rows = (1L..24L).map { id -> com.afyzfur.afyzhub.domain.model.Message(
