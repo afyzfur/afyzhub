@@ -118,4 +118,5 @@ internal fun ChatBubbleTopBar(
             }
         }
     }
+    }
 }
