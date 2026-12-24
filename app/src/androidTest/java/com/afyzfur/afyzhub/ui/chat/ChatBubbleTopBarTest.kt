@@ -118,9 +118,12 @@ class ChatBubbleTopBarTest {
         val beforeBounds = menu.fetchSemanticsNode().boundsInRoot
         val pillBounds = pill.fetchSemanticsNode().boundsInRoot
         val before = fusion.captureToImage().toPixelMap()
-        val beforeX = ((beforeBounds.right + pillBounds.left) / 2f).toInt()
-        val beforeY = beforeBounds.center.y.toInt()
+        val fusionBounds = fusion.fetchSemanticsNode().boundsInRoot
+        val beforeX = ((beforeBounds.right + pillBounds.left) / 2f - fusionBounds.left).toInt()
+        val beforeY = (beforeBounds.center.y - fusionBounds.top).toInt()
         val backdropPixel = before[beforeX, beforeY]
+        val upperEdgePixel = before[beforeX, (beforeY - before.height * 0.38f).toInt()]
+        val lowerEdgePixel = before[beforeX, (beforeY + before.height * 0.38f).toInt()]
         menu.performTouchInput {
             down(center)
             moveTo(center + Offset(12f, 0f), 120)
@@ -131,9 +134,15 @@ class ChatBubbleTopBarTest {
         val movedMenu = menu.fetchSemanticsNode().boundsInRoot
         val movedPill = pill.fetchSemanticsNode().boundsInRoot
         val after = fusion.captureToImage().toPixelMap()
-        val x = ((movedMenu.right + movedPill.left) / 2f).toInt().coerceIn(0, after.width - 1)
-        val y = movedMenu.center.y.toInt().coerceIn(0, after.height - 1)
+        val movedFusionBounds = fusion.fetchSemanticsNode().boundsInRoot
+        val x = ((movedMenu.right + movedPill.left) / 2f - movedFusionBounds.left)
+            .toInt().coerceIn(0, after.width - 1)
+        val y = (movedMenu.center.y - movedFusionBounds.top).toInt().coerceIn(0, after.height - 1)
         assertNotEquals("The real gap must contain the neutral contact silhouette", backdropPixel, after[x, y])
+        val upperY = (y - after.height * 0.38f).toInt().coerceIn(0, after.height - 1)
+        val lowerY = (y + after.height * 0.38f).toInt().coerceIn(0, after.height - 1)
+        assertEquals("Contact must not become a full-height third bubble", upperEdgePixel, after[x, upperY])
+        assertEquals("Contact must taper before the lower edge", lowerEdgePixel, after[x, lowerY])
         menu.performTouchInput { up() }
         compose.mainClock.advanceTimeBy(1600)
         assertEquals(0f, fusion.fetchSemanticsNode().config[GlassFusionProgress], 0.01f)

@@ -11,7 +11,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.SemanticsPropertyKey
@@ -78,9 +77,11 @@ internal fun Modifier.glassFusionConnector(
         val centerY = bridge.center.y
         val motionY = (state.leftMotion.y + state.rightMotion.y) * 0.5f
         val bend = (motionY * 0.16f).coerceIn(-bridge.height * 0.16f, bridge.height * 0.16f)
-        val bodyHeight = (bridge.height * (0.66f + 0.22f * progress))
-            .coerceIn(3.dp.toPx(), bridge.height * 0.90f)
-        val endHeight = max(bridge.height * 0.42f, bodyHeight * 0.66f)
+        // Keep the contact waist deliberately shallow. A full-height patch reads
+        // as a third bubble; this silhouette should only merge the inner rims.
+        val bodyHeight = (bridge.height * (0.28f + 0.20f * progress))
+            .coerceIn(3.dp.toPx(), bridge.height * 0.50f)
+        val endHeight = max(2.dp.toPx(), bodyHeight * 0.38f)
 
         val contact = Path().apply {
             moveTo(bridge.left, centerY - endHeight / 2f)
@@ -98,18 +99,7 @@ internal fun Modifier.glassFusionConnector(
             close()
         }
 
-        // The connector must read as the same dark glass mass, not as a thin
-        // accent-colored bridge. Its wide ends disappear under both plates.
-        drawPath(contact, materialColor.copy(alpha = 0.26f + 0.10f * progress), style = Fill)
-
-        // A very faint top fold gives the contact volume without making a stripe.
-        val fold = Path().apply {
-            moveTo(bridge.left + overlap * 0.35f, centerY - endHeight * 0.12f)
-            cubicTo(
-                bridge.left + width * 0.24f, centerY - bodyHeight * 0.34f + bend,
-                bridge.left + width * 0.76f, centerY - bodyHeight * 0.34f + bend,
-                bridge.right - overlap * 0.35f, centerY - endHeight * 0.12f
-            )
-        }
-        drawPath(fold, Color.White.copy(alpha = 0.035f * progress), style = Stroke(0.65.dp.toPx()))
+        // Blend a small amount of the existing neutral plate tone over the seam.
+        // No accent tint, rim, blur or extra material is introduced.
+        drawPath(contact, materialColor.copy(alpha = 0.12f + 0.06f * progress), style = Fill)
     }
