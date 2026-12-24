@@ -130,7 +130,10 @@ internal fun Modifier.glassFusionConnector(
             }
             // Only the Haze result is clipped. No accent tint, extra rim or flat
             // fill is drawn, so the bridge reads as the same backdrop glass mass.
-            clipPath(contact) { drawContent() }
+            // Keep the ContentDrawScope receiver explicitly; clipPath introduces
+            // its own DrawScope receiver while the Haze node remains the child.
+            val contentScope = this
+            clipPath(contact) { contentScope.drawContent() }
         }
         .hazeEffect(haze, style = style) {
             blurEnabled = supported
