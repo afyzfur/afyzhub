@@ -10,7 +10,6 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.currentCoroutineContext
 import androidx.compose.ui.input.pointer.PointerId
@@ -63,13 +62,13 @@ internal fun GlassPlate(
     shape: Shape, transparency: Float, modifier: Modifier = Modifier,
     enhanced: Boolean = false, sourceLimit: Float? = null, dragLimit: Dp = 8.dp,
     interactionEnabled: Boolean = true, dragSuppressed: Boolean = false,
-    onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {}, onMotion: (Offset) -> Unit = {},
+    onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {},
     compactTop: Boolean = false, action: Modifier = Modifier, content: @Composable BoxScope.() -> Unit
 ) {
     val layers = glassLayers(shape, transparency, enhanced, sourceLimit, adjustable = true,
         dragLimit = dragLimit, interactionEnabled = interactionEnabled, dragSuppressed = dragSuppressed,
         activateOnDrag = true, split = true, compactTop = compactTop, onContactChange = onContactChange,
-        onDrag = onDrag, onMotion = onMotion)
+        onDrag = onDrag)
     Box(modifier.then(layers.frame).then(action)) {
         if (layers.skin != Modifier) Box(Modifier.matchParentSize().then(layers.skin))
         content()
@@ -100,7 +99,7 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     dragSuppressed: Boolean, activateOnDrag: Boolean, controlSurface: Boolean = false,
     quietControl: Boolean = false, selectedControl: Boolean = false, paintControl: Boolean = true,
     horizontalDrag: Boolean = true, dragResistance: Float = 0.22f,
-    onContactChange: (Boolean) -> Unit, onDrag: () -> Unit, onMotion: (Offset) -> Unit = {}, split: Boolean = false, compactTop: Boolean = false): GlassLayers {
+    onContactChange: (Boolean) -> Unit, onDrag: () -> Unit, split: Boolean = false, compactTop: Boolean = false): GlassLayers {
     val state = LocalGlassState.current
     if (!LocalGlassEnabled.current || state == null) return GlassLayers(Modifier, Modifier)
     val plate = tintColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
@@ -127,11 +126,8 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         }, damping = if (controlSurface || compactTop) 0.82f else 0.78f, limit = limit)
     }
     val displacement = remember(motion) { derivedStateOf { motion.position } }
-    val motionCallback by rememberUpdatedState(onMotion)
-    LaunchedEffect(motion, motionCallback) {
-        snapshotFlow { motion.position }.collect { motionCallback(it) }
-    }
     val suppressed by rememberUpdatedState(dragSuppressed)
+
     LaunchedEffect(motion) {
         while (currentCoroutineContext().isActive) {
             snapshotFlow { motion.returning }.first { it }
