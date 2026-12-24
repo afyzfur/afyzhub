@@ -17,9 +17,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlin.math.max
 import kotlin.math.min
 
-/** State for the top-bar-only fusion experiment. It contains no material node. */
+/** Top-bar-only contact state. It owns no material, clip or Haze node. */
 @Stable
 internal class GlassFusionVisualState {
     var leftBounds by mutableStateOf(Rect.Zero)
@@ -34,8 +35,8 @@ internal class GlassFusionVisualState {
     val progress: Float
         get() {
             val gap = rightBounds.left - leftBounds.right - leftMotion.x + rightMotion.x
-            val start = restGap * 0.85f
-            val full = maxOf(2f, restGap * 0.30f)
+            val start = restGap * 0.82f
+            val full = maxOf(2f, restGap * 0.18f)
             return ((start - gap) / (start - full).coerceAtLeast(1f)).coerceIn(0f, 1f)
         }
 }
@@ -43,13 +44,13 @@ internal class GlassFusionVisualState {
 internal val GlassFusionProgress = SemanticsPropertyKey<Float>("GlassFusionProgress")
 
 /**
- * Draws only a low-contrast connector in the existing gap. It does not sample,
- * blur, clip or create a second material. Both bubbles keep their own fixed Haze
- * node and this layer is placed behind them.
+ * Draws AfyzHub's neutral contact silhouette over the two fixed plates.
+ * It is deliberately not a bridge, tint or second Haze surface: the narrow
+ * waist hides the two inner rims while the existing plates provide the glass.
  */
 internal fun Modifier.glassFusionConnector(
     state: GlassFusionVisualState,
-    color: Color,
+    materialColor: Color,
     enabled: Boolean
 ): Modifier = onGloballyPositioned { state.overlayBounds = it.boundsInRoot() }
     .semantics { this[GlassFusionProgress] = state.progress }
@@ -60,48 +61,53 @@ internal fun Modifier.glassFusionConnector(
         val right = state.rightBounds.translate(state.rightMotion)
         val restGap = state.restGap
         val gap = right.left - left.right
-        val start = restGap * 0.85f
-        val full = maxOf(2f, restGap * 0.30f)
+        val start = restGap * 0.82f
+        val full = maxOf(2f, restGap * 0.18f)
         val progress = ((start - gap) / (start - full).coerceAtLeast(1f)).coerceIn(0f, 1f)
-        if (progress <= 0f || gap <= 0f) return@drawWithContent
+        if (progress <= 0f) return@drawWithContent
+
         val top = maxOf(left.top, right.top)
         val bottom = min(left.bottom, right.bottom)
         if (bottom <= top) return@drawWithContent
         val origin = state.overlayBounds.topLeft
-        val inset = 2.dp.toPx()
-        val bridge = Rect(
-            left.right - origin.x - inset, top - origin.y,
-            right.left - origin.x + inset, bottom - origin.y)
+        val leftEdge = min(left.right, right.left) - 2.dp.toPx() * progress
+        val rightEdge = max(left.right, right.left) + 2.dp.toPx() * progress
+        val bridge = Rect(leftEdge - origin.x, top - origin.y, rightEdge - origin.x, bottom - origin.y)
         val width = bridge.width.coerceAtLeast(1f)
         val centerY = bridge.center.y
-        val bend = ((state.leftMotion.y + state.rightMotion.y) * 0.18f)
-            .coerceIn(-bridge.height * 0.18f, bridge.height * 0.18f)
-        val thickness = (bridge.height * (0.18f + 0.55f * progress))
-            .coerceIn(2.dp.toPx(), bridge.height * 0.82f)
-        val cap = (thickness * 0.34f).coerceAtLeast(1.5f)
-        val ribbon = Path().apply {
-            moveTo(bridge.left, centerY - cap / 2f)
+        val motionY = (state.leftMotion.y + state.rightMotion.y) * 0.5f
+        val bend = (motionY * 0.16f).coerceIn(-bridge.height * 0.16f, bridge.height * 0.16f)
+        val bodyHeight = (bridge.height * (0.20f + 0.44f * progress))
+            .coerceIn(3.dp.toPx(), bridge.height * 0.58f)
+        val endHeight = max(2.dp.toPx(), bodyHeight * 0.30f)
+
+        val contact = Path().apply {
+            moveTo(bridge.left, centerY - endHeight / 2f)
             cubicTo(
-                bridge.left + width * 0.24f, centerY - thickness / 2f + bend,
-                bridge.left + width * 0.76f, centerY - thickness / 2f + bend,
-                bridge.right, centerY - cap / 2f
+                bridge.left + width * 0.22f, centerY - bodyHeight / 2f + bend,
+                bridge.left + width * 0.78f, centerY - bodyHeight / 2f + bend,
+                bridge.right, centerY - endHeight / 2f
             )
-            lineTo(bridge.right, centerY + cap / 2f)
+            lineTo(bridge.right, centerY + endHeight / 2f)
             cubicTo(
-                bridge.left + width * 0.76f, centerY + thickness / 2f + bend,
-                bridge.left + width * 0.24f, centerY + thickness / 2f + bend,
-                bridge.left, centerY + cap / 2f
+                bridge.left + width * 0.78f, centerY + bodyHeight / 2f + bend,
+                bridge.left + width * 0.22f, centerY + bodyHeight / 2f + bend,
+                bridge.left, centerY + endHeight / 2f
             )
             close()
         }
-        drawPath(ribbon, color.copy(alpha = 0.34f * progress), style = Fill)
-        val glint = Path().apply {
-            moveTo(bridge.left + inset, centerY - cap * 0.18f)
+
+        // Neutral material only. No primary/accent colour and no independent blur.
+        drawPath(contact, materialColor.copy(alpha = 0.16f + 0.08f * progress), style = Fill)
+
+        // A very faint top fold gives the contact volume without making a stripe.
+        val fold = Path().apply {
+            moveTo(bridge.left + 1.dp.toPx(), centerY - endHeight * 0.08f)
             cubicTo(
-                bridge.left + width * 0.28f, centerY - thickness * 0.34f + bend,
-                bridge.left + width * 0.72f, centerY - thickness * 0.34f + bend,
-                bridge.right - inset, centerY - cap * 0.18f
+                bridge.left + width * 0.24f, centerY - bodyHeight * 0.30f + bend,
+                bridge.left + width * 0.76f, centerY - bodyHeight * 0.30f + bend,
+                bridge.right - 1.dp.toPx(), centerY - endHeight * 0.08f
             )
         }
-        drawPath(glint, Color.White.copy(alpha = 0.20f * progress), style = Stroke(0.7.dp.toPx()))
+        drawPath(fold, Color.White.copy(alpha = 0.035f * progress), style = Stroke(0.65.dp.toPx()))
     }

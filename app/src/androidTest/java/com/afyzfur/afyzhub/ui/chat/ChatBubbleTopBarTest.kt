@@ -102,7 +102,7 @@ class ChatBubbleTopBarTest {
         pill.assertIsNotEnabled()
     }
 
-    @Test fun pulseBridgeAppearsInTheRealGapAndRecedesAfterRelease() {
+    @Test fun organicContactAppearsInTheRealGapAndRecedesAfterRelease() {
         compose.setContent { MaterialTheme {
             val state = remember { HazeState() }
             CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides true) {
@@ -127,13 +127,13 @@ class ChatBubbleTopBarTest {
         }
         compose.mainClock.advanceTimeBy(160)
         val progress = fusion.fetchSemanticsNode().config[GlassFusionProgress]
-        assertTrue("Pulse bridge must engage before physical contact", progress > 0.1f)
+        assertTrue("Organic contact must engage before physical contact", progress > 0.1f)
         val movedMenu = menu.fetchSemanticsNode().boundsInRoot
         val movedPill = pill.fetchSemanticsNode().boundsInRoot
         val after = fusion.captureToImage().toPixelMap()
         val x = ((movedMenu.right + movedPill.left) / 2f).toInt().coerceIn(0, after.width - 1)
         val y = movedMenu.center.y.toInt().coerceIn(0, after.height - 1)
-        assertNotEquals("The real gap must contain the visible pulse bridge", backdropPixel, after[x, y])
+        assertNotEquals("The real gap must contain the neutral contact silhouette", backdropPixel, after[x, y])
         menu.performTouchInput { up() }
         compose.mainClock.advanceTimeBy(1600)
         assertEquals(0f, fusion.fetchSemanticsNode().config[GlassFusionProgress], 0.01f)
