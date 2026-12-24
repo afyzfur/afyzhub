@@ -70,16 +70,17 @@ internal fun Modifier.glassFusionConnector(
         val bottom = min(left.bottom, right.bottom)
         if (bottom <= top) return@drawWithContent
         val origin = state.overlayBounds.topLeft
-        val leftEdge = min(left.right, right.left) - 2.dp.toPx() * progress
-        val rightEdge = max(left.right, right.left) + 2.dp.toPx() * progress
+        val overlap = 8.dp.toPx() * progress
+        val leftEdge = min(left.right, right.left) - overlap
+        val rightEdge = max(left.right, right.left) + overlap
         val bridge = Rect(leftEdge - origin.x, top - origin.y, rightEdge - origin.x, bottom - origin.y)
         val width = bridge.width.coerceAtLeast(1f)
         val centerY = bridge.center.y
         val motionY = (state.leftMotion.y + state.rightMotion.y) * 0.5f
         val bend = (motionY * 0.16f).coerceIn(-bridge.height * 0.16f, bridge.height * 0.16f)
-        val bodyHeight = (bridge.height * (0.20f + 0.44f * progress))
-            .coerceIn(3.dp.toPx(), bridge.height * 0.58f)
-        val endHeight = max(2.dp.toPx(), bodyHeight * 0.30f)
+        val bodyHeight = (bridge.height * (0.66f + 0.22f * progress))
+            .coerceIn(3.dp.toPx(), bridge.height * 0.90f)
+        val endHeight = max(bridge.height * 0.42f, bodyHeight * 0.66f)
 
         val contact = Path().apply {
             moveTo(bridge.left, centerY - endHeight / 2f)
@@ -97,16 +98,17 @@ internal fun Modifier.glassFusionConnector(
             close()
         }
 
-        // Neutral material only. No primary/accent colour and no independent blur.
-        drawPath(contact, materialColor.copy(alpha = 0.16f + 0.08f * progress), style = Fill)
+        // The connector must read as the same dark glass mass, not as a thin
+        // accent-colored bridge. Its wide ends disappear under both plates.
+        drawPath(contact, materialColor.copy(alpha = 0.26f + 0.10f * progress), style = Fill)
 
         // A very faint top fold gives the contact volume without making a stripe.
         val fold = Path().apply {
-            moveTo(bridge.left + 1.dp.toPx(), centerY - endHeight * 0.08f)
+            moveTo(bridge.left + overlap * 0.35f, centerY - endHeight * 0.12f)
             cubicTo(
-                bridge.left + width * 0.24f, centerY - bodyHeight * 0.30f + bend,
-                bridge.left + width * 0.76f, centerY - bodyHeight * 0.30f + bend,
-                bridge.right - 1.dp.toPx(), centerY - endHeight * 0.08f
+                bridge.left + width * 0.24f, centerY - bodyHeight * 0.34f + bend,
+                bridge.left + width * 0.76f, centerY - bodyHeight * 0.34f + bend,
+                bridge.right - overlap * 0.35f, centerY - endHeight * 0.12f
             )
         }
         drawPath(fold, Color.White.copy(alpha = 0.035f * progress), style = Stroke(0.65.dp.toPx()))
