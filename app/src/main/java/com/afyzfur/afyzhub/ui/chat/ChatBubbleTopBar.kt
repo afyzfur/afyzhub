@@ -131,7 +131,12 @@ internal fun ChatBubbleTopBar(
         // Draw only the neutral contact silhouette after the plates. It has no
         // pointer input, so the two original click/scroll targets remain active.
         if (glass) Box(Modifier.matchParentSize()
-            .glassFusionConnector(fusion, colors.surfaceContainerHigh, enabled = !previewOnly)
+            .glassFusionConnector(
+                fusion,
+                transparency = if (transparent) 0.49f else 0f,
+                sourceLimit = backdropLimit,
+                enabled = !previewOnly
+            )
             .testTag("chat-top-fusion"))
     }
 }
