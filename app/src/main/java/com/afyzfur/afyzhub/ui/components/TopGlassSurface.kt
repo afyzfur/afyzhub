@@ -8,7 +8,6 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -77,14 +76,17 @@ internal fun Modifier.topGlassSurface(state: TopGlassState, transparency: Float,
             val b = state.visual(state.right, state.rightMotion, density)
             this[TopGlassJoined] = state.contact(a, b, density) > 0f
         }
+        // Haze is deliberately outside the animated clip. It samples one fixed
+        // rectangle, then the draw layer clips that already-rendered material to
+        // the moving union. This prevents Haze from rebuilding against a changing
+        // path and prevents the full rectangle from covering one scrolled row.
+        .hazeEffect(haze, style = style) { blurEnabled = supported; canDrawArea = filter }
         .drawWithCache {
-            // Reuse buffers and the record layer. Motion only rebuilds the path
-            // commands in onDrawWithContent, not the material or the cache block.
+            // Reuse paths and the cache block; motion only changes draw commands.
             val outline = Path()
             val peer = Path()
             val neck = Path()
             val combined = Path()
-            val sampled = obtainGraphicsLayer()
             val rim = Brush.verticalGradient(listOf(
                 Color.White.copy(alpha = if (dark) 0.15f else 0.24f),
                 Color.White.copy(alpha = 0.025f),
@@ -116,13 +118,10 @@ internal fun Modifier.topGlassSurface(state: TopGlassState, transparency: Float,
                     neck.close()
                     outline.op(combined, neck, PathOperation.Union)
                 } else { outline.rewind(); outline.addPath(combined) }
-                // Record Haze BEFORE applying the animated clip. The sampler sees
-                // a fixed rectangular canvas, not the moving outline canvas state.
-                val content = this
-                sampled.record { content.drawContent() }
-                clipPath(outline) { drawLayer(sampled) }
+                // Clip only the already-sampled material. Do not record a second
+                // layer here: that extra offscreen pass caused slow drag shimmer.
+                clipPath(outline) { drawContent() }
                 drawPath(outline, rim, style = stroke)
             }
         }
-        .hazeEffect(haze, style = style) { blurEnabled = supported; canDrawArea = filter }
 }
