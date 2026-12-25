@@ -100,6 +100,44 @@ class ChatBubbleTopBarTest {
         pill.assertIsNotEnabled()
     }
 
+    @Test fun sharedMaterialOutlineAlignsWithBothForegroundFrames() {
+        var inset by mutableStateOf(false)
+        compose.setContent { MaterialTheme(colorScheme = darkColorScheme()) {
+            val haze = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides haze, LocalGlassEnabled provides true) {
+                Box(Modifier.width(360.dp).height(140.dp).testTag("alignment-root")) {
+                    Box(Modifier.matchParentSize().glassSource(0f).background(Color.Red))
+                    Box(Modifier.padding(start = if (inset) 12.dp else 0.dp,
+                        top = if (inset) 8.dp else 0.dp)) {
+                        ChatBubbleTopBar("Title", true, {}, {}, applyWindowInsets = false)
+                    }
+                }
+            }
+        } }
+        val root = compose.onNodeWithTag("alignment-root")
+        val density = compose.density.density
+        for (placedInset in listOf(false, true)) {
+            compose.runOnIdle { inset = placedInset }
+            compose.waitForIdle()
+            val origin = root.fetchSemanticsNode().boundsInRoot.topLeft
+            val image = root.captureToImage().toPixelMap()
+            for (tag in listOf("chat-drawer-bubble", "chat-title-bubble")) {
+                val b = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                fun pixel(x: Float, y: Float) = image[(x - origin.x).toInt(), (y - origin.y).toInt()]
+                val inner = 3f * density
+                val outer = 2f * density
+                assertNotEquals("Top material must align: $tag", Color.Red, pixel(b.center.x, b.top + inner))
+                assertNotEquals("Bottom material must align: $tag", Color.Red, pixel(b.center.x, b.bottom - inner))
+                assertNotEquals("Left material must align: $tag", Color.Red, pixel(b.left + inner, b.center.y))
+                assertNotEquals("Right material must align: $tag", Color.Red, pixel(b.right - inner, b.center.y))
+                assertEquals("No material shifted left: $tag", Color.Red, pixel(b.left - outer, b.center.y))
+                assertEquals("No material shifted right: $tag", Color.Red, pixel(b.right + outer, b.center.y))
+                assertEquals("No material shifted up: $tag", Color.Red, pixel(b.center.x, b.top - outer))
+                assertEquals("No material shifted down: $tag", Color.Red, pixel(b.center.x, b.bottom + outer))
+            }
+        }
+    }
+
     @Test fun oneMaterialFusesWithoutAnInteriorPatchAndReleases() {
         var backdrop by mutableStateOf(Color.Red)
         compose.setContent { MaterialTheme(colorScheme = darkColorScheme()) {

@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -78,7 +78,10 @@ internal fun Modifier.topGlassSurface(state: TopGlassState, transparency: Float,
                 constraints.maxWidth + inset * 2, constraints.maxHeight + inset * 2))
             layout(constraints.maxWidth, constraints.maxHeight) { child.place(-inset, -inset) }
         }
-        .onGloballyPositioned { state.origin = it.boundsInRoot().topLeft }
+        // Overscan starts outside the parent. Clipped bounds lose the negative
+        // origin and displace both outlines away from their foreground content.
+        // Use the actual placement without changing the stable padded sampler.
+        .onGloballyPositioned { state.origin = it.positionInRoot() }
         .semantics {
             this[TopGlassMaterial] = true
             val a = state.visual(state.left, state.leftMotion(), density)
