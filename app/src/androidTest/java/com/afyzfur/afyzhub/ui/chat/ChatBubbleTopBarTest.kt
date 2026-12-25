@@ -178,7 +178,9 @@ class ChatBubbleTopBarTest {
         val rest = menu.fetchSemanticsNode().boundsInRoot
         val density = compose.density.density
         compose.mainClock.autoAdvance = false
-        menu.performTouchInput { down(center); moveTo(center + Offset(0f, 180f), 200) }
+        // Pointer coordinates are pixels; scale this gesture to dp so the
+        // rubber-band displacement actually crosses the old 60dp material edge.
+        menu.performTouchInput { down(center); moveTo(center + Offset(0f, 480f * density), 200) }
         compose.mainClock.advanceTimeBy(1200)
         compose.waitForIdle()
         val moved = menu.fetchSemanticsNode().boundsInRoot
