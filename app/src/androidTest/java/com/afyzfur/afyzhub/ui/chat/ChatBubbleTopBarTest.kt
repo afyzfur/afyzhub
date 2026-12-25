@@ -183,11 +183,13 @@ class ChatBubbleTopBarTest {
         menu.performTouchInput { down(center); moveTo(center + Offset(0f, 480f * density), 200) }
         compose.mainClock.advanceTimeBy(1200)
         compose.waitForIdle()
-        val moved = menu.fetchSemanticsNode().boundsInRoot
-        assertTrue(moved.bottom > rest.bottom + 3f * density)
-        val x = (moved.center.x - rb.left).toInt()
+        // Semantic bounds are clipped to stationary ancestor bounds. Check the
+        // delivered motion, then sample the actual root image beyond that crop.
+        val travel = menu.fetchSemanticsNode().config[GlassDragOffset]
+        assertTrue(travel.y > 7f * density)
+        val x = (rest.center.x - rb.left).toInt()
         val startY = (rest.bottom - rb.top + 3f * density).toInt()
-        val endY = (moved.bottom - rb.top - 0.75f * density).toInt()
+        val endY = (rest.bottom - rb.top + 7f * density).toInt()
         assertTrue("Exercise the old 60dp crop boundary", endY > (60f * density).toInt())
         val image = root.captureToImage().toPixelMap()
         for (y in startY..endY) assertNotEquals("Lower material must not be cut off", Color.Red, image[x,y])
