@@ -87,7 +87,7 @@ internal fun ChatBubbleTopBar(
             modifier = Modifier.size(height).testTag("chat-drawer-bubble"),
             compactTop = true, sourceLimit = backdropLimit, interactionEnabled = !previewOnly, dragLimit = 8.dp,
             sharedSurface = shared,
-            onVisualChange = if (shared) { offset, scale -> topGlass.leftMotion = offset to scale } else null,
+            onVisualChange = if (shared) { reader -> topGlass.leftMotion = reader } else null,
             onContactChange = { if (it) drawerDragged = false }, onDrag = { drawerDragged = true },
             action = Modifier.then(if (glass) Modifier else Modifier.clip(AppShapeTokens.CircleButton)
                 .background(colors.surfaceContainerHigh.copy(alpha = if (transparent) 0.82f else 1f)))
@@ -106,7 +106,7 @@ internal fun ChatBubbleTopBar(
             modifier = Modifier.fillMaxSize().testTag("chat-title-bubble"),
             compactTop = true, sourceLimit = backdropLimit, interactionEnabled = !previewOnly, dragLimit = 8.dp,
             sharedSurface = shared,
-            onVisualChange = if (shared) { offset, scale -> topGlass.rightMotion = offset to scale } else null,
+            onVisualChange = if (shared) { reader -> topGlass.rightMotion = reader } else null,
             onContactChange = { if (it) titleDragged = false }, onDrag = { titleDragged = true },
             action = Modifier.then(if (glass) Modifier else Modifier.clip(AppShapeTokens.Pill)
                 .background(colors.surfaceContainerHigh.copy(alpha = if (transparent) 0.82f else 1f)))

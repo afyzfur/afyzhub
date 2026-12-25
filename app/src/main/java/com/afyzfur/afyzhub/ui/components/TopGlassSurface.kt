@@ -9,10 +9,12 @@ import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Constraints
 import dev.chrisbanes.haze.*
 import kotlin.math.*
 
@@ -24,8 +26,8 @@ internal class TopGlassState {
     var left by mutableStateOf(Rect.Zero)
     var right by mutableStateOf(Rect.Zero)
     var origin by mutableStateOf(Offset.Zero)
-    var leftMotion by mutableStateOf(Offset.Zero to 1f)
-    var rightMotion by mutableStateOf(Offset.Zero to 1f)
+    var leftMotion by mutableStateOf<() -> Pair<Offset, Float>>({ Offset.Zero to 1f })
+    var rightMotion by mutableStateOf<() -> Pair<Offset, Float>>({ Offset.Zero to 1f })
 
     fun visual(rect: Rect, motion: Pair<Offset, Float>, density: Float): Rect {
         val travel = motion.first
@@ -49,7 +51,7 @@ internal class TopGlassState {
 }
 
 /**
- * One fixed rectangular Haze sampler, one cached render layer, one final outline.
+ * One padded fixed rectangular sampler, one isolated render node, one final outline.
  * Neither peer draws a material. The original peer frames retain their gestures
  * and foregrounds. Motion is read in drawing, not when creating the Haze node.
  */
@@ -69,18 +71,20 @@ internal fun Modifier.topGlassSurface(state: TopGlassState, transparency: Float,
     val filter = remember(sourceLimit) { { area: HazeArea -> area.zIndex < sourceLimit } }
     val density = LocalDensity.current.density
     val supported = Build.VERSION.SDK_INT >= 32
-    return onGloballyPositioned { state.origin = it.boundsInRoot().topLeft }
+    return layout { measurable, constraints ->
+            // Drawing overscan only; do not change the bar layout or hit targets.
+            val inset = 16.dp.roundToPx()
+            val child = measurable.measure(Constraints.fixed(
+                constraints.maxWidth + inset * 2, constraints.maxHeight + inset * 2))
+            layout(constraints.maxWidth, constraints.maxHeight) { child.place(-inset, -inset) }
+        }
+        .onGloballyPositioned { state.origin = it.boundsInRoot().topLeft }
         .semantics {
             this[TopGlassMaterial] = true
-            val a = state.visual(state.left, state.leftMotion, density)
-            val b = state.visual(state.right, state.rightMotion, density)
+            val a = state.visual(state.left, state.leftMotion(), density)
+            val b = state.visual(state.right, state.rightMotion(), density)
             this[TopGlassJoined] = state.contact(a, b, density) > 0f
         }
-        // Haze is deliberately outside the animated clip. It samples one fixed
-        // rectangle, then the draw layer clips that already-rendered material to
-        // the moving union. This prevents Haze from rebuilding against a changing
-        // path and prevents the full rectangle from covering one scrolled row.
-        .hazeEffect(haze, style = style) { blurEnabled = supported; canDrawArea = filter }
         .drawWithCache {
             // Reuse paths and the cache block; motion only changes draw commands.
             val outline = Path()
@@ -93,8 +97,8 @@ internal fun Modifier.topGlassSurface(state: TopGlassState, transparency: Float,
                 Color.Black.copy(alpha = if (dark) 0.18f else 0.09f)))
             val stroke = Stroke(0.7.dp.toPx())
             onDrawWithContent {
-                val a = state.visual(state.left, state.leftMotion, density)
-                val b = state.visual(state.right, state.rightMotion, density)
+                val a = state.visual(state.left, state.leftMotion(), density)
+                val b = state.visual(state.right, state.rightMotion(), density)
                 if (a.width <= 0f || b.width <= 0f) return@onDrawWithContent
                 outline.rewind(); peer.rewind(); neck.rewind(); combined.rewind()
                 outline.addRoundRect(RoundRect(a, CornerRadius(a.height / 2)))
@@ -104,7 +108,8 @@ internal fun Modifier.topGlassSurface(state: TopGlassState, transparency: Float,
                 if (progress > 0f) {
                     // Tangent points on the existing rounded caps. The handles
                     // point inward: top and bottom are CONCAVE, never a third oval.
-                    val angle = (16f + 38f * progress) * (PI.toFloat() / 180f)
+                    val blend = progress * progress * (3f - 2f * progress)
+                    val angle = 54f * sqrt(blend) * (PI.toFloat() / 180f)
                     val ra = a.height / 2f; val rb = b.height / 2f
                     val ax = a.center.x + ra * cos(angle)
                     val bx = b.left + rb - rb * cos(angle)
@@ -120,8 +125,13 @@ internal fun Modifier.topGlassSurface(state: TopGlassState, transparency: Float,
                 } else { outline.rewind(); outline.addPath(combined) }
                 // Clip only the already-sampled material. Do not record a second
                 // layer here: that extra offscreen pass caused slow drag shimmer.
-                clipPath(outline) { drawContent() }
+                val content = this
+                clipPath(outline) { content.drawContent() }
                 drawPath(outline, rim, style = stroke)
             }
         }
+        // A stable isolated render node prevents the dynamic clip from entering
+        // Haze recording. The sampler itself always sees an unclipped rectangle.
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .hazeEffect(haze, style = style) { blurEnabled = supported; canDrawArea = filter }
 }

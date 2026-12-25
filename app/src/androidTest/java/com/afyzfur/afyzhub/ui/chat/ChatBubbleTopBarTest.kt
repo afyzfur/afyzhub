@@ -161,6 +161,48 @@ class ChatBubbleTopBarTest {
         compose.mainClock.autoAdvance = true
     }
 
+    @Test fun downwardDragKeepsLowerStripAndOutsideBackgroundLive() {
+        var backdrop by mutableStateOf(Color.Red)
+        compose.setContent { MaterialTheme(colorScheme = darkColorScheme()) {
+            val haze = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides haze, LocalGlassEnabled provides true) {
+                Box(Modifier.width(360.dp).height(120.dp).testTag("down-root")) {
+                    Box(Modifier.matchParentSize().glassSource(0f).background(backdrop))
+                    ChatBubbleTopBar(null, true, {}, {}, applyWindowInsets = false)
+                }
+            }
+        } }
+        val root = compose.onNodeWithTag("down-root")
+        val menu = compose.onNodeWithTag("chat-drawer-bubble")
+        val rb = root.fetchSemanticsNode().boundsInRoot
+        val rest = menu.fetchSemanticsNode().boundsInRoot
+        val density = compose.density.density
+        compose.mainClock.autoAdvance = false
+        menu.performTouchInput { down(center); moveTo(center + Offset(0f, 180f), 200) }
+        compose.mainClock.advanceTimeBy(1200)
+        compose.waitForIdle()
+        val moved = menu.fetchSemanticsNode().boundsInRoot
+        assertTrue(moved.bottom > rest.bottom + 3f * density)
+        val x = (moved.center.x - rb.left).toInt()
+        val startY = (rest.bottom - rb.top + 3f * density).toInt()
+        val endY = (moved.bottom - rb.top - 0.75f * density).toInt()
+        assertTrue("Exercise the old 60dp crop boundary", endY > (60f * density).toInt())
+        val image = root.captureToImage().toPixelMap()
+        for (y in startY..endY) assertNotEquals("Lower material must not be cut off", Color.Red, image[x,y])
+        val outsideX = image.width / 2
+        val outsideY = (rest.bottom - rb.top + 12f * density).toInt()
+        assertEquals("No rectangle over scrolled content", Color.Red, image[outsideX,outsideY])
+        compose.runOnIdle { backdrop = Color.Blue }
+        compose.mainClock.advanceTimeBy(64)
+        val updated = root.captureToImage().toPixelMap()
+        assertEquals(Color.Blue, updated[outsideX,outsideY])
+        if (Build.VERSION.SDK_INT >= 32) assertTrue(updated[x,endY].blue > image[x,endY].blue + 0.04f)
+        menu.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1600)
+        assertEquals(Color.Blue, root.captureToImage().toPixelMap()[x,endY])
+        compose.mainClock.autoAdvance = true
+    }
+
     @Test fun scrollViewportExtendsAboveTheBubblesButFirstRowStartsBelowThem() {
         val appearance = com.afyzfur.afyzhub.data.settings.ChatAppearance(
             inputBarFloating = true, transparentTopBar = true, showUserAvatar = false)

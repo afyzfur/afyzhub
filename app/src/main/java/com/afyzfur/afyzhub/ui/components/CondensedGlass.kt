@@ -9,7 +9,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalView
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.currentCoroutineContext
@@ -64,7 +63,7 @@ internal fun GlassPlate(
     enhanced: Boolean = false, sourceLimit: Float? = null, dragLimit: Dp = 8.dp,
     interactionEnabled: Boolean = true, dragSuppressed: Boolean = false,
     onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {},
-    sharedSurface: Boolean = false, onVisualChange: ((Offset, Float) -> Unit)? = null,
+    sharedSurface: Boolean = false, onVisualChange: ((() -> Pair<Offset, Float>) -> Unit)? = null,
     compactTop: Boolean = false, action: Modifier = Modifier, content: @Composable BoxScope.() -> Unit
 ) {
     val layers = glassLayers(shape, transparency, enhanced, sourceLimit, adjustable = true,
@@ -102,7 +101,7 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     quietControl: Boolean = false, selectedControl: Boolean = false, paintControl: Boolean = true,
     horizontalDrag: Boolean = true, dragResistance: Float = 0.22f,
     onContactChange: (Boolean) -> Unit, onDrag: () -> Unit, split: Boolean = false, compactTop: Boolean = false,
-    onVisualChange: ((Offset, Float) -> Unit)? = null): GlassLayers {
+    onVisualChange: ((() -> Pair<Offset, Float>) -> Unit)? = null): GlassLayers {
     val state = LocalGlassState.current
     if (!LocalGlassEnabled.current || state == null) return GlassLayers(Modifier, Modifier)
     val plate = tintColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
@@ -151,10 +150,10 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         spring(dampingRatio = 0.62f, stiffness = 420f), label = "glass-elastic-contact")
     val contactScale = remember(deformation) { derivedStateOf { 1f - deformation.value.coerceIn(-0.25f, 1f) * 0.012f } }
     val visualCallback by rememberUpdatedState(onVisualChange)
-    if (onVisualChange != null) LaunchedEffect(motion) {
-        snapshotFlow { motion.position to contactScale.value }.collect { (offset, scale) ->
-            visualCallback?.invoke(offset, scale)
-        }
+    if (onVisualChange != null) DisposableEffect(motion, contactScale) {
+        // The union and foreground read the very same frame, without a flow copy.
+        visualCallback?.invoke { motion.position to contactScale.value }
+        onDispose { visualCallback?.invoke { Offset.Zero to 1f } }
     }
     val response = animateFloatAsState(if (moving) 1f else 0f,
         spring(dampingRatio = 0.85f, stiffness = 480f), label = "glass-contact")
