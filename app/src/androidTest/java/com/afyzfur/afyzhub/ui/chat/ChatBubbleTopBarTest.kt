@@ -100,6 +100,67 @@ class ChatBubbleTopBarTest {
         pill.assertIsNotEnabled()
     }
 
+    @Test fun oneMaterialFusesWithoutAnInteriorPatchAndReleases() {
+        var backdrop by mutableStateOf(Color.Red)
+        compose.setContent { MaterialTheme(colorScheme = darkColorScheme()) {
+            val haze = remember { HazeState() }
+            CompositionLocalProvider(LocalGlassState provides haze, LocalGlassEnabled provides true) {
+                Box(Modifier.width(360.dp).height(80.dp).testTag("fusion-root")) {
+                    Box(Modifier.matchParentSize().glassSource(0f).background(backdrop))
+                    ChatBubbleTopBar("Title", true, {}, {}, applyWindowInsets = false)
+                }
+            }
+        } }
+        val root = compose.onNodeWithTag("fusion-root")
+        val material = compose.onNodeWithTag("top-glass-surface")
+        val menu = compose.onNodeWithTag("chat-drawer-bubble")
+        val pill = compose.onNodeWithTag("chat-title-bubble")
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(TopGlassMaterial)).assertCountEquals(1)
+        material.assert(SemanticsMatcher.expectValue(TopGlassJoined, false))
+        val rootBounds = root.fetchSemanticsNode().boundsInRoot
+        val left = menu.fetchSemanticsNode().boundsInRoot
+        val right = pill.fetchSemanticsNode().boundsInRoot
+        val gapX = ((left.right + right.left) / 2 - rootBounds.left).toInt()
+        val restY = (left.center.y - rootBounds.top).toInt()
+        assertEquals(Color.Red, root.captureToImage().toPixelMap()[gapX, restY])
+        compose.mainClock.autoAdvance = false
+        menu.performTouchInput {
+            down(center)
+            moveTo(center + Offset(180f, 0f), 200)
+        }
+        compose.mainClock.advanceTimeBy(1200)
+        compose.waitForIdle()
+        material.assert(SemanticsMatcher.expectValue(TopGlassJoined, true))
+        val moved = menu.fetchSemanticsNode().boundsInRoot
+        val b = pill.fetchSemanticsNode().boundsInRoot
+        val y = (moved.center.y - rootBounds.top).toInt()
+        val startX = (moved.right - rootBounds.left - 3).toInt()
+        val endX = (b.left - rootBounds.left + 8).toInt()
+        val red = root.captureToImage().toPixelMap()
+        val reference = red[startX, y]
+        fun distance(a: Color, b: Color) = kotlin.math.abs(a.red - b.red) +
+            kotlin.math.abs(a.green - b.green) + kotlin.math.abs(a.blue - b.blue)
+        for (x in startX..endX) {
+            assertTrue("Single material must not double-tint the inner seam at $x", distance(reference, red[x,y]) < 0.10f)
+        }
+        compose.runOnIdle { backdrop = Color.Blue }
+        compose.mainClock.advanceTimeBy(48)
+        val blue = root.captureToImage().toPixelMap()
+        val x = ((moved.right + b.left) / 2 - rootBounds.left).toInt()
+        if (Build.VERSION.SDK_INT >= 32) {
+            assertTrue("Joined material still samples wallpaper", blue[x,y].blue > red[x,y].blue + 0.04f)
+        }
+        compose.mainClock.advanceTimeBy(4000)
+        val held = root.captureToImage().toPixelMap()
+        for (px in startX..endX) assertTrue("No held-frame drift", distance(blue[px,y], held[px,y]) < 0.015f)
+        menu.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1600)
+        compose.waitForIdle()
+        material.assert(SemanticsMatcher.expectValue(TopGlassJoined, false))
+        assertEquals(Color.Blue, root.captureToImage().toPixelMap()[gapX, restY])
+        compose.mainClock.autoAdvance = true
+    }
+
     @Test fun scrollViewportExtendsAboveTheBubblesButFirstRowStartsBelowThem() {
         val appearance = com.afyzfur.afyzhub.data.settings.ChatAppearance(
             inputBarFloating = true, transparentTopBar = true, showUserAvatar = false)

@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalView
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.currentCoroutineContext
@@ -63,14 +64,15 @@ internal fun GlassPlate(
     enhanced: Boolean = false, sourceLimit: Float? = null, dragLimit: Dp = 8.dp,
     interactionEnabled: Boolean = true, dragSuppressed: Boolean = false,
     onContactChange: (Boolean) -> Unit = {}, onDrag: () -> Unit = {},
+    sharedSurface: Boolean = false, onVisualChange: ((Offset, Float) -> Unit)? = null,
     compactTop: Boolean = false, action: Modifier = Modifier, content: @Composable BoxScope.() -> Unit
 ) {
     val layers = glassLayers(shape, transparency, enhanced, sourceLimit, adjustable = true,
         dragLimit = dragLimit, interactionEnabled = interactionEnabled, dragSuppressed = dragSuppressed,
         activateOnDrag = true, split = true, compactTop = compactTop, onContactChange = onContactChange,
-        onDrag = onDrag)
+        onDrag = onDrag, onVisualChange = onVisualChange)
     Box(modifier.then(layers.frame).then(action)) {
-        if (layers.skin != Modifier) Box(Modifier.matchParentSize().then(layers.skin))
+        if (!sharedSurface && layers.skin != Modifier) Box(Modifier.matchParentSize().then(layers.skin))
         content()
     }
 }
@@ -99,7 +101,8 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     dragSuppressed: Boolean, activateOnDrag: Boolean, controlSurface: Boolean = false,
     quietControl: Boolean = false, selectedControl: Boolean = false, paintControl: Boolean = true,
     horizontalDrag: Boolean = true, dragResistance: Float = 0.22f,
-    onContactChange: (Boolean) -> Unit, onDrag: () -> Unit, split: Boolean = false, compactTop: Boolean = false): GlassLayers {
+    onContactChange: (Boolean) -> Unit, onDrag: () -> Unit, split: Boolean = false, compactTop: Boolean = false,
+    onVisualChange: ((Offset, Float) -> Unit)? = null): GlassLayers {
     val state = LocalGlassState.current
     if (!LocalGlassEnabled.current || state == null) return GlassLayers(Modifier, Modifier)
     val plate = tintColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
@@ -147,6 +150,12 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     val deformation = animateFloatAsState(if (moving) 1f else 0f,
         spring(dampingRatio = 0.62f, stiffness = 420f), label = "glass-elastic-contact")
     val contactScale = remember(deformation) { derivedStateOf { 1f - deformation.value.coerceIn(-0.25f, 1f) * 0.012f } }
+    val visualCallback by rememberUpdatedState(onVisualChange)
+    if (onVisualChange != null) LaunchedEffect(motion) {
+        snapshotFlow { motion.position to contactScale.value }.collect { (offset, scale) ->
+            visualCallback?.invoke(offset, scale)
+        }
+    }
     val response = animateFloatAsState(if (moving) 1f else 0f,
         spring(dampingRatio = 0.85f, stiffness = 480f), label = "glass-contact")
     val supported = Build.VERSION.SDK_INT >= 32
