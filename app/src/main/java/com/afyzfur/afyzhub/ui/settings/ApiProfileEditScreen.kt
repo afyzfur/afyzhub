@@ -137,7 +137,7 @@ fun ApiProfileEditScreen(
                     body = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_profile_edit_body),
                     icon = com.afyzfur.afyzhub.ui.components.IconTag
                 )
-                SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzfur.afyzhub.chat.R.string.ui_ab79fd0a625e))
+                SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ab79fd0a625e))
                 SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                     SettingsTextFieldItem(
                         // 切换配置组时重建输入框，否则会留着上一组的值
