@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-MAX_BULLETS = 12
+MAX_BULLETS = 16
 MAX_CHARS = 150
 
 def compact(text):

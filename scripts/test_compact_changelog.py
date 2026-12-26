@@ -27,7 +27,7 @@ class CompactNotesTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             compact(self.notes('- ' + '长' * 151))
         with self.assertRaises(ValueError):
-            compact(self.notes('\n'.join('- 条目' + str(i) for i in range(13))))
+            compact(self.notes('\n'.join('- 条目' + str(i) for i in range(17))))
 
     def test_prose_requires_explicit_merge(self):
         with self.assertRaises(ValueError):
