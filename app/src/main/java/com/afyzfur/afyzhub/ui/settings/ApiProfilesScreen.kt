@@ -194,7 +194,7 @@ private fun ProfileRow(
         color = if (selected) {
             MaterialTheme.colorScheme.surfaceContainerHigh
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MaterialTheme.colorScheme.surfaceContainerLowest
         },
         shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
         modifier = Modifier
