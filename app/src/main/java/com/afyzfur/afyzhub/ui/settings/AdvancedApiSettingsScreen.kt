@@ -61,7 +61,12 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,custo
         }
         Spacer(Modifier.height(10.dp))
         SettingsCategoryTitle("参数类别")
-        SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest) { SettingsDropdownItem(Icons.Default.Tune,"选择类别",categories[category],categories.indices.toList(),category,{categories[it]},vm::selectCategory) }
+        SettingsGroup(
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            modifier = Modifier.padding(vertical = 4.dp)
+        ) {
+            SettingsDropdownItem(Icons.Default.Tune,"选择类别",categories[category],categories.indices.toList(),category,{categories[it]},vm::selectCategory)
+        }
         Spacer(Modifier.height(8.dp))
         when(category){
             3 -> {

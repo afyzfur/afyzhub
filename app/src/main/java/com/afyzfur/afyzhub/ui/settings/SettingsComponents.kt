@@ -118,7 +118,7 @@ fun SettingsGroup(
         shape = shape,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
     ) {
         // 内容层再裁一次圆角。形状定义在 Surface 上时，组内各项的
         // clickable 拿不到这个形状，涟漪按整行矩形扩散，首尾两项按下
