@@ -16,8 +16,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -26,9 +24,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.afyzhub.chat.R
-import com.afyzfur.afyzhub.ui.components.TopGlassState
-import com.afyzfur.afyzhub.ui.components.topGlassSurface
-import com.afyzfur.afyzhub.ui.components.LocalGlassState
 import com.afyzfur.afyzhub.ui.components.GlassPlate
 import com.afyzfur.afyzhub.ui.components.LocalGlassEnabled
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
@@ -63,16 +58,11 @@ internal fun ChatBubbleTopBar(
             else summaryStyle.lineHeight.toDp() + 12.dp
         maxOf(48.dp, lines)
     }
-    val shared = glass && LocalGlassState.current != null
-    val topGlass = remember { TopGlassState() }
     Box(
         modifier.fillMaxWidth()
             .then(if (applyWindowInsets) Modifier.windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)) else Modifier)
     ) {
-        if (shared) Box(Modifier.matchParentSize().topGlassSurface(
-            topGlass, if (transparent) 0.49f else 0f, backdropLimit
-        ).testTag("top-glass-surface"))
         Row(
             Modifier.fillMaxWidth()
                 .testTag("chat-top-bubbles")
@@ -81,13 +71,10 @@ internal fun ChatBubbleTopBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
         var drawerDragged by remember { mutableStateOf(false) }
-        Box(Modifier.size(height).onGloballyPositioned { topGlass.left = it.boundsInRoot() }) {
         GlassPlate(
             shape = AppShapeTokens.CircleButton, transparency = if (transparent) 0.49f else 0f,
             modifier = Modifier.size(height).testTag("chat-drawer-bubble"),
             compactTop = true, sourceLimit = backdropLimit, interactionEnabled = !previewOnly, dragLimit = 8.dp,
-            sharedSurface = shared,
-            onVisualChange = if (shared) { reader -> topGlass.leftMotion = reader } else null,
             onContactChange = { if (it) drawerDragged = false }, onDrag = { drawerDragged = true },
             action = Modifier.then(if (glass) Modifier else Modifier.clip(AppShapeTokens.CircleButton)
                 .background(colors.surfaceContainerHigh.copy(alpha = if (transparent) 0.82f else 1f)))
@@ -98,15 +85,11 @@ internal fun ChatBubbleTopBar(
             Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.ui_0bb4ba2d2e46),
                 tint = colors.onSurface, modifier = Modifier.align(Alignment.Center).size(22.dp))
         }
-        }
         var titleDragged by remember { mutableStateOf(false) }
-        Box(Modifier.weight(1f).height(height).onGloballyPositioned { topGlass.right = it.boundsInRoot() }) {
         GlassPlate(
             shape = AppShapeTokens.Pill, transparency = if (transparent) 0.49f else 0f,
-            modifier = Modifier.fillMaxSize().testTag("chat-title-bubble"),
+            modifier = Modifier.weight(1f).height(height).testTag("chat-title-bubble"),
             compactTop = true, sourceLimit = backdropLimit, interactionEnabled = !previewOnly, dragLimit = 8.dp,
-            sharedSurface = shared,
-            onVisualChange = if (shared) { reader -> topGlass.rightMotion = reader } else null,
             onContactChange = { if (it) titleDragged = false }, onDrag = { titleDragged = true },
             action = Modifier.then(if (glass) Modifier else Modifier.clip(AppShapeTokens.Pill)
                 .background(colors.surfaceContainerHigh.copy(alpha = if (transparent) 0.82f else 1f)))
@@ -135,6 +118,5 @@ internal fun ChatBubbleTopBar(
             }
         }
     }
-        }
     }
 }
