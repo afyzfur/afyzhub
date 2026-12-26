@@ -88,7 +88,7 @@ fun SettingsHomeScreen(
             ) {
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_1a0fdce8f88f))
 
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                     // 下拉而非循环点击：循环时点之前看不到有哪些选项，
                     // 而且从"深色"回到"跟随系统"要连点两次
                     SettingsDropdownItem(
@@ -110,7 +110,7 @@ fun SettingsHomeScreen(
 
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_143c45e7f0f7))
 
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                     SettingsNavItem(
                         icon = IconKey,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_64f968b0cf1d),
@@ -144,7 +144,7 @@ fun SettingsHomeScreen(
                 }
 
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_00d4cbafeabc))
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                     SettingsNavItem(
                         icon = IconTextLines,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_76598035e91b),
@@ -167,7 +167,7 @@ fun SettingsHomeScreen(
                 }
 
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_e0b478941707))
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                     SettingsNavItem(
                         icon = IconDocument,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_d9d4d4e7ddce),
@@ -177,7 +177,7 @@ fun SettingsHomeScreen(
                 }
 
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_bed172efc953))
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                     SettingsNavItem(
                         icon = Icons.Default.Info,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a53e89da8563),

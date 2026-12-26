@@ -137,8 +137,8 @@ fun ApiProfileEditScreen(
                     body = androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.settings_intro_profile_edit_body),
                     icon = com.afyzfur.afyzhub.ui.components.IconTag
                 )
-                SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ab79fd0a625e))
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzfur.afyzhub.chat.R.string.ui_ab79fd0a625e))
+                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                     SettingsTextFieldItem(
                         // 切换配置组时重建输入框，否则会留着上一组的值
                         identityKey = profileId,
@@ -160,7 +160,7 @@ fun ApiProfileEditScreen(
                 }
 
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_f73eee9e85c6))
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                     SettingsDropdownItem(
                         icon = IconKey,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_219c099b6e14),
@@ -189,7 +189,7 @@ fun ApiProfileEditScreen(
                 }
 
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_4c16e86779d2))
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                     // 地址放在 Key 前面，配置时先确认请求发往哪里。
                     SettingsTextFieldItem(
                         identityKey = profileId,
@@ -218,7 +218,7 @@ fun ApiProfileEditScreen(
                 }
 
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_19398128e0f8))
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                     SettingsDropdownItem(
                         icon = IconBolt, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7f362bad0c29), subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_e928ced77864),
                         options = profile.availablePrompts, selected = profile.activePrompt, label = { it.name },
@@ -251,7 +251,7 @@ fun ApiProfileEditScreen(
                 }
 
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_3f09fccffabd))
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                     SettingsActionItem(
                         icon = Icons.Default.NetworkCheck,
                         title = if (testing) com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.profile_test_running, testSeconds) else com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_27fc3c44360f),
@@ -269,7 +269,7 @@ fun ApiProfileEditScreen(
                 // 一个入口行, 副标题直接显示当前模型, 不进二级页也能
                 // 看到生效值
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_98fd0cbd9c31))
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                     SettingsNavItem(
                         icon = Icons.Default.Hub,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_183414408d44),
@@ -279,13 +279,13 @@ fun ApiProfileEditScreen(
                 }
 
                 SettingsCategoryTitle("思考配置")
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                     SettingsSwitchItem(Icons.Default.Psychology, "启用思考", "未指定强度时使用模型默认值", thinkingEnabled, parametersViewModel::setThinkingEnabled)
                     SettingsItemDivider()
                     SettingsDropdownItem(Icons.Default.Speed, "思考强度", thinkingEffort.label, com.afyzfur.afyzhub.domain.model.ThinkingEffort.entries, thinkingEffort, { it.label }, parametersViewModel::setThinkingEffort)
                 }
                 SettingsCategoryTitle("生成与自定义参数")
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                     SettingsNavItem(Icons.Default.Tune,"生成与自定义参数","采样、长度与自定义请求配置（仅当前 API 配置）",onClick=onNavigateToAdvancedSettings)
                 }
                 Spacer(Modifier.height(12.dp))
@@ -297,7 +297,7 @@ fun ApiProfileEditScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_fcfcc873ed3c))
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                     SettingsActionItem(
                         icon = Icons.Default.Delete,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_2054f14a2346),

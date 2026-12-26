@@ -109,7 +109,7 @@ fun Modifier.settingsRowClickable(onClick: () -> Unit): Modifier {
 @Composable
 fun SettingsGroup(
     modifier: Modifier = Modifier,
-    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerLowest,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp),
     content: @Composable () -> Unit
 ) {

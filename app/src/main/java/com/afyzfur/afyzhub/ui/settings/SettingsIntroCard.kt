@@ -33,7 +33,7 @@ fun SettingsIntroCard(
     val scheme = MaterialTheme.colorScheme
     val foreground = scheme.onSurfaceVariant
     Surface(
-        color = scheme.surfaceContainerLow,
+        color = scheme.surfaceContainerLowest,
         contentColor = foreground,
         shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)

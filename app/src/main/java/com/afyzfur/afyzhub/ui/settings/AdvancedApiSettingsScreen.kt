@@ -32,7 +32,7 @@ fun AdvancedApiSettingsScreen(profileId:String,onNavigateBack:()->Unit,viewModel
     val customJson by viewModel.customJson.collectAsState()
     val errors by viewModel.errors.collectAsState()
     LaunchedEffect(profile?.id){ profile?.let{viewModel.selectApi(it.id)} }
-    Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.surfaceContainerLow){
+    Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.surfaceContainer){
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()){
             SettingsPageHeader("高级设置",onNavigateBack)
             val parameters=params
@@ -48,7 +48,7 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,custo
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=24.dp)){
         SettingsIntroCard(title="专属参数",body="参数仅作用于当前 API 配置；同组其他配置互不影响。",icon=Icons.Default.Tune)
         Spacer(Modifier.height(4.dp))
-        Surface(shape=AppShapeTokens.SettingsGroup,color=MaterialTheme.colorScheme.surfaceContainerLowest,modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=4.dp)){
+        Surface(shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.surfaceContainerLowest,modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=4.dp)){
             Row(Modifier.padding(horizontal=16.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
                 Icon(Icons.Default.Tune,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
@@ -61,12 +61,12 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,custo
         }
         Spacer(Modifier.height(10.dp))
         SettingsCategoryTitle("参数类别")
-        SettingsGroup { SettingsDropdownItem(Icons.Default.Tune,"选择类别",categories[category],categories.indices.toList(),category,{categories[it]},vm::selectCategory) }
+        SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest) { SettingsDropdownItem(Icons.Default.Tune,"选择类别",categories[category],categories.indices.toList(),category,{categories[it]},vm::selectCategory) }
         Spacer(Modifier.height(8.dp))
         when(category){
             3 -> {
                 SectionHeading("自定义参数","以 JSON 对象形式添加协议支持的扩展字段")
-                SettingsGroup { Column(Modifier.padding(16.dp)){
+                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest) { Column(Modifier.padding(16.dp)){
                     SettingsSwitchItem(Icons.Default.Tune,"启用自定义参数","随当前 API 请求发送",p.customEnabled,vm::setCustomEnabled)
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(customJson,vm::setCustomJson,label={Text("JSON 对象")},minLines=4,modifier=Modifier.fillMaxWidth().keepEditorVisible().testTag("advanced-custom-json"),shape=RoundedCornerShape(18.dp))
@@ -82,7 +82,7 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,custo
                     val number=if(isTokens) unit.parse(text) else text.toDoubleOrNull()
                     val enableValue=number ?: if(text.isBlank()) spec.initial else null
                     SectionHeading(spec.title,spec.description)
-                    SettingsGroup { Column(Modifier.padding(16.dp)){
+                    SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest) { Column(Modifier.padding(16.dp)){
                         Row(verticalAlignment=Alignment.CenterVertically){
                             Text(if(active==null) "关闭" else "已启用",style=MaterialTheme.typography.labelLarge,color=if(active==null)MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,modifier=Modifier.weight(1f))
                             Switch(checked=active!=null,onCheckedChange={on->if(on){enableValue?.let { value -> if(isTokens) text=unit.display(value) else text=value.toString(); vm.setParameter(spec.apiName,value) }}else vm.setParameter(spec.apiName,null)},modifier=Modifier.testTag("advanced-switch-${spec.apiName}"))
