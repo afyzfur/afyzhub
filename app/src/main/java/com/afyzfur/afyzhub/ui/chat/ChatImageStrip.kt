@@ -45,8 +45,13 @@ internal fun ChatImageStrip(content: String, large: Boolean, onRemove: ((String)
                     Row(Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.widthIn(max = 156.dp).padding(end = 6.dp)) {
                             Text(item.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
-                            Text(if (item.isVideo) "视频 · ${item.extension.uppercase()}" else if (item.extension == "pdf") "PDF 文档" else "文本文件",
-                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val type = when {
+                                item.isVideo -> "视频"
+                                item.mime == "application/pdf" -> "PDF 文档"
+                                item.extension == "txt" -> "文本文件"
+                                else -> "文件"
+                            }
+                            Text(type, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (onRemove != null) IconButton(onClick = { onRemove(id) }, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Default.Close, "移除附件 ${item.name}", modifier = Modifier.size(18.dp))

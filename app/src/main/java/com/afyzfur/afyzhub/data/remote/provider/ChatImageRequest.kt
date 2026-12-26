@@ -49,7 +49,6 @@ internal fun expandChatImages(
         val attachments = ChatImages.attachments(text)
         if (attachments.isEmpty()) return@map element
         require(attachments.size <= 4) { "每条消息最多添加 4 个附件" }
-        require(protocol == "gemini" || attachments.none { it.isVideo }) { "包含视频附件的对话需要支持视频的 Gemini 模型" }
         changed = true
         val blocks = buildJsonArray {
             val plain = ChatImages.text(text)
@@ -69,6 +68,10 @@ internal fun expandChatImages(
                             protocol == "gemini" -> putJsonObject("inlineData") {
                                 put("mimeType", attachment.mime)
                                 put("data", payload)
+                            }
+                            attachment.isVideo && protocol == "openai" -> {
+                                put("type", "video_url")
+                                putJsonObject("video_url") { put("url", "data:${attachment.mime};base64,$payload") }
                             }
                             protocol == "anthropic" -> {
                                 put("type", "document")

@@ -18,26 +18,36 @@ object ChatImages {
     private lateinit var directory: File
     // 图片、文件及短视频共用私有目录。路径只由校验后的 UUID 构造，文件名仅作展示。
     private const val ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-    private val marker = Regex("!\\[图片附件\\]\\(afyzhub-image:($ID)\\)|!\\[([^\\[\\]\\r\\n]{1,100})\\]\\(afyzhub-file:($ID)\\.(pdf|txt|mp4|webm|mov)\\)")
-    data class Attachment(val id: String, val extension: String, val name: String) {
-        val isImage get() = extension == "jpg"
-        val mime get() = when (extension) {
+    private const val MIME = "[a-z0-9][a-z0-9!#&^_.+-]{0,126}/[a-z0-9][a-z0-9!#&^_.+-]{0,126}"
+    private val mimePattern = Regex(MIME)
+    // Keep old references readable. Generic files use a fixed storage suffix, never their display name.
+    private val marker = Regex("!\\[图片附件\\]\\(afyzhub-image:($ID)\\)|!\\[([^\\[\\]\\r\\n]{1,100})\\]\\(afyzhub-file:($ID)\\.(?:(pdf|txt|mp4|webm|mov)|bin:($MIME))\\)")
+    data class Attachment(val id: String, val extension: String, val name: String, val mime: String = when (extension) {
             "jpg" -> "image/jpeg"
             "txt" -> "text/plain"
             "pdf" -> "application/pdf"
             "mp4" -> "video/mp4"
             "webm" -> "video/webm"
             "mov" -> "video/quicktime"
-            else -> error("不支持的附件类型")
+            else -> "application/octet-stream"
         }
+    ) {
+        val isImage get() = extension == "jpg"
         val isVideo get() = mime.startsWith("video/")
-        val reference get() = if (isImage) ChatImages.reference(id) else "![$name](afyzhub-file:$id.$extension)"
+        val reference get() = if (isImage) ChatImages.reference(id) else {
+            val format = if (extension == "bin") "bin:$mime" else extension
+            "![$name](afyzhub-file:$id.$format)"
+        }
         fun file(): File = attachmentFile(id, extension)
     }
     fun initialize(context: Context) { directory = File(context.filesDir, "chat_images") }
     fun attachments(content: String): List<Attachment> = marker.findAll(content).map { match ->
-        val (image, name, id, ext) = match.destructured
-        if (image.isNotEmpty()) Attachment(image, "jpg", "图片附件") else Attachment(id, ext, name)
+        val (image, name, id, ext, mime) = match.destructured
+        when {
+            image.isNotEmpty() -> Attachment(image, "jpg", "图片附件")
+            mime.isNotEmpty() -> Attachment(id, "bin", name, mime)
+            else -> Attachment(id, ext, name)
+        }
     }.distinctBy { it.id }.toList()
     fun ids(content: String): List<String> = attachments(content).filter { it.isImage }.map { it.id }
     fun draft(text: String, attachments: List<Attachment>): String = if (attachments.isEmpty()) text
@@ -52,7 +62,7 @@ object ChatImages {
     fun text(content: String): String = marker.replace(content, "").trim()
     fun reference(id: String) = "![图片附件](afyzhub-image:$id)"
     private fun attachmentFile(id: String, ext: String): File {
-        require(Regex(ID).matches(id) && ext in setOf("jpg", "txt", "pdf", "mp4", "webm", "mov"))
+        require(Regex(ID).matches(id) && ext in setOf("jpg", "txt", "pdf", "mp4", "webm", "mov", "bin"))
         return File(directory, "$id.$ext")
     }
     fun file(id: String): File = attachmentFile(id, "jpg")
@@ -61,22 +71,18 @@ object ChatImages {
 
     suspend fun importFile(context: Context, uri: Uri, video: Boolean): Attachment = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
-        val type = resolver.getType(uri)?.substringBefore(';')?.lowercase().orEmpty()
-        val ext = when {
-            video && type == "video/mp4" -> "mp4"
-            video && type == "video/webm" -> "webm"
-            video && type == "video/quicktime" -> "mov"
-            video -> error("请选择 MP4、WebM 或 MOV 视频")
-            type == "application/pdf" -> "pdf"
-            type.startsWith("text/") || type == "application/json" -> "txt"
-            else -> error("请选择 PDF 或 UTF-8 文本文件")
-        }
         val column = android.provider.OpenableColumns.DISPLAY_NAME
         val name = resolver.query(uri, arrayOf(column), null, null, null)?.use {
-            if (it.moveToFirst()) it.getString(0) else null
-        }.orEmpty().replace(Regex("[\\[\\]\\p{Cntrl}/\\\\]"), "_").trim().take(100).ifBlank { "附件.$ext" }
-        val item = Attachment(UUID.randomUUID().toString(), ext, name)
-        val limit = if (ext == "txt") 256 * 1024 else 8 * 1024 * 1024
+            val index = it.getColumnIndex(column)
+            if (index >= 0 && it.moveToFirst()) it.getString(index) else null
+        }.orEmpty().replace(Regex("[\\[\\]\\p{Cntrl}/\\\\]"), "_").trim().take(100).ifBlank { if (video) "视频" else "附件" }
+        val declared = resolver.getType(uri)?.substringBefore(';')?.trim()?.lowercase()
+        val mime = declared?.takeIf { it != "application/octet-stream" && mimePattern.matches(it) }
+            ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
+                ?.takeIf { mimePattern.matches(it) }
+            ?: if (video) "video/unknown" else "application/octet-stream"
+        val item = Attachment(UUID.randomUUID().toString(), "bin", name, mime)
+        val limit = 8 * 1024 * 1024
         directory.mkdirs()
         val target = item.file()
         try {
@@ -88,15 +94,20 @@ object ChatImages {
                         val count = input.read(buffer)
                         if (count < 0) break
                         size += count
-                        require(size <= limit) { if (ext == "txt") "文本文件不能超过 256 KB" else "单个 PDF 或视频不能超过 8 MB" }
+                        require(size <= limit) { "单个文件或视频不能超过 8 MB" }
                         output.write(buffer, 0, count)
                     }
                     require(size > 0) { "附件为空" }
                 }
             }
-            if (ext == "txt") {
+            // Keep small UTF-8 documents readable to text-only models. Binary, non-UTF-8 and
+            // larger documents use the same byte-preserving path as every other file.
+            if ((mime.startsWith("text/") || mime == "application/json") && target.length() <= 256 * 1024L) {
                 val text = target.readText()
-                require(text.isNotBlank() && '\u0000' !in text && '\uFFFD' !in text) { "请选择有效的 UTF-8 文本文件" }
+                if (text.isNotBlank() && '\u0000' !in text && '\uFFFD' !in text) {
+                    val plain = Attachment(item.id, "txt", name)
+                    if (target.renameTo(plain.file())) return@withContext plain
+                }
             }
             item
         } catch (e: Exception) {

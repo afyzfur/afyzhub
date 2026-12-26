@@ -176,10 +176,12 @@ internal fun chatTextShadow(transmission: Float): Shadow {
 }
 
 @Composable
-internal fun ChatSelectorHeader(icon: ImageVector, title: String, shadow: Shadow, trailing: @Composable () -> Unit = {}) {
+internal fun ChatSelectorHeader(icon: ImageVector?, title: String, shadow: Shadow, trailing: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(10.dp))
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(10.dp))
+        }
         Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.copy(shadow = shadow),
             fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
         trailing()

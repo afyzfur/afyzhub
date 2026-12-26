@@ -65,16 +65,31 @@ class ChatImageRequestTest {
         }
     }
 
-    @Test fun videoIsInlineOnlyForGemini() {
-        val video = ChatImages.Attachment(id, "mp4", "clip.mp4").reference
-        val result = expandChatImages(body("gemini", video), "gemini", json, loadFile = { "VIDEO_DATA" }) { error("unexpected image") }
-        assertTrue(result.contains("video/mp4"))
-        assertTrue(result.contains("VIDEO_DATA"))
-        assertFalse(redactRequestBody(result).orEmpty().contains("VIDEO_DATA"))
-        val failure = runCatching {
-            expandChatImages(body("openai", video), "openai", json, loadFile = { error("unexpected read") }) { error("unexpected image") }
-        }.exceptionOrNull()
-        assertTrue(failure is IllegalArgumentException)
+    @Test fun videosAndArbitraryFilesRoundTripAndReachEveryChatProtocol() {
+        val video = ChatImages.Attachment(id, "mp4", "clip.mp4")
+        val file = ChatImages.Attachment("12345678-1234-1234-1234-123456789abd", "bin", "资料.zip", "application/zip")
+        val draft = ChatImages.draft("问题", listOf(video, file))
+        assertEquals(listOf(video, file), ChatImages.attachments(draft))
+        assertEquals("问题", ChatImages.editableText(ChatImages.remove(draft, video.id)))
+        for (protocol in listOf("openai", "openai_responses", "anthropic", "gemini")) {
+            val result = expandChatImages(body(protocol, draft), protocol, json, loadFile = {
+                if (it == video) "VIDEO_DATA" else "ARCHIVE_DATA"
+            }) { error("unexpected image") }
+            assertFalse(result.contains("afyzhub-file"))
+            assertTrue(result.contains("video/mp4"))
+            assertTrue(result.contains("application/zip"))
+            assertTrue(result.contains(when (protocol) {
+                "openai" -> "video_url"
+                "openai_responses" -> "file_data"
+                "anthropic" -> "document"
+                else -> "inlineData"
+            }))
+            val log = redactRequestBody(result).orEmpty()
+            for (payload in listOf("VIDEO_DATA", "ARCHIVE_DATA")) {
+                assertTrue(result.contains(payload))
+                assertFalse(log.contains(payload))
+            }
+        }
     }
 
     @Test fun imageOnlyAndMultipleImagesRemainValid() {

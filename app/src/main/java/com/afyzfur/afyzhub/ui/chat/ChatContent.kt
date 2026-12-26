@@ -140,7 +140,7 @@ internal fun ChatContent(
     onTopBarBounds: (Rect?) -> Unit = {},
     summary: String? = null,
     conversationId: Long? = null,
-    attachmentProvider: com.afyzfur.afyzhub.domain.model.AiProvider? = null
+    imageGenerationMode: Boolean = false
 ) {
     DisposableEffect(onTopBarBounds) { onDispose { onTopBarBounds(null) } }
     var readingTitle by remember(conversationId) { mutableStateOf(false) }
@@ -356,7 +356,7 @@ internal fun ChatContent(
                         deepSeeThrough = appearance.inputBarDeepSeeThrough,
                         focusRequestToken = focusRequestToken,
                         conversationKey = conversationId,
-                        attachmentProvider = attachmentProvider,
+                        imageGenerationMode = imageGenerationMode,
                         value = inputText,
                         onValueChange = onInputChange,
                         onSend = onSend,

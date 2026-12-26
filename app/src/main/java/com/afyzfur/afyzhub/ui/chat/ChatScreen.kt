@@ -15,10 +15,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Hub
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoFixHigh
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.*
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -380,9 +379,7 @@ fun ChatScreen(
             conversationId = currentConversationId,
             onTopBarBounds = reportTopBarBounds,
             providerLabel = profileName,
-            attachmentProvider = settings.provider.takeIf {
-                settings.imageGeneration.resolved(it, settings.model, settings.baseUrl) == null
-            },
+            imageGenerationMode = settings.imageGeneration.resolved(settings.provider, settings.model, settings.baseUrl) != null,
             modelName = settings.model,
             searchEngine = settings.searchEngine,
             thinkingEnabled = settings.thinkingEnabled,
@@ -586,10 +583,38 @@ onSettingsClick = { animateDrawer(false) { onNavigateToSettings() } },
             onSelect = apiProfilesViewModel::selectModelAndProfile,
             onDismiss = { showModelPicker = false },
             onManageProfiles = onNavigateToProvider,
-            onImageSettings = { showImageSettings = true },
-            modelName = settings.model
+            onImageSettings = { showImageSettings = true }
         )
     }
+    }
+}
+
+@Composable
+internal fun ModelPickerHeader(
+    shadow: androidx.compose.ui.graphics.Shadow,
+    enabled: Boolean,
+    onImageSettings: () -> Unit,
+    onManageProfiles: () -> Unit
+) {
+    Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp)) {
+        val compact = LocalDensity.current.fontScale > 1.3f
+        ChatSelectorHeader(null, stringResource(com.afyzhub.chat.R.string.ui_4e769dd289db), shadow) {
+            if (compact) {
+                IconButton(onClick = onImageSettings, enabled = enabled) {
+                    Icon(Icons.Outlined.AutoFixHigh, "生图设置", Modifier.size(22.dp))
+                }
+            } else {
+                TextButton(onClick = onImageSettings, enabled = enabled,
+                    contentPadding = PaddingValues(horizontal = 10.dp)) {
+                    Icon(Icons.Outlined.AutoFixHigh, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("生图设置", style = MaterialTheme.typography.labelLarge.copy(shadow = shadow))
+                }
+            }
+            IconButton(onClick = onManageProfiles, enabled = enabled) {
+                Icon(Icons.Outlined.Tune, stringResource(com.afyzhub.chat.R.string.ui_8d9fe7d003c0), Modifier.size(22.dp))
+            }
+        }
     }
 }
 
@@ -601,8 +626,7 @@ internal fun ModelPickerSheet(
     onSelect: (String, String, () -> Unit) -> Unit,
     onDismiss: () -> Unit,
     onManageProfiles: () -> Unit,
-    onImageSettings: () -> Unit = {},
-    modelName: String = ""
+    onImageSettings: () -> Unit = {}
 ) {
     val activeId = store.active?.id
     val labelShadow = chatTextShadow(LocalPanelAppearance.current.modelPanelSeeThrough)
@@ -625,35 +649,12 @@ internal fun ModelPickerSheet(
                 close()
             }
         }
-        Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 4.dp)) {
-            ChatSelectorHeader(Icons.Default.Hub, androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.ui_4e769dd289db), labelShadow) {
-                TextButton(onClick = {
-                    if (pending == null && !manage) {
-                        manage = true
-                        close()
-                    }
-                }) {
-                    Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.ui_8d9fe7d003c0),
-                        style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(AppShapeTokens.Pill)
-                .clickable(enabled = pending == null && !manage) { imageSettings = true; close() }
-                .heightIn(min = 48.dp).padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Default.Image, null, Modifier.size(20.dp))
-            Spacer(Modifier.width(12.dp))
-            Text("生图设置", style = MaterialTheme.typography.titleSmall.copy(shadow = labelShadow))
-            Spacer(Modifier.width(12.dp))
-            Text(modelName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall.copy(shadow = labelShadow),
-                maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp))
-        }
+        ModelPickerHeader(
+            shadow = labelShadow,
+            enabled = pending == null && !manage && !imageSettings,
+            onImageSettings = { imageSettings = true; close() },
+            onManageProfiles = { manage = true; close() }
+        )
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
@@ -690,7 +691,7 @@ internal fun ModelPickerSheet(
                                 .semantics { selected = isSelected }
                                 .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                     indication = if (glass) null else ripple()) {
-                                    if ((!glass || !optionDragged) && pending == null && !manage) {
+                                    if ((!glass || !optionDragged) && pending == null && !manage && !imageSettings) {
                                         pending = profile.id to model
                                         view.selectionTick()
                                         if (isSelected) saved = true

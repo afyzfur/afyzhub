@@ -31,6 +31,8 @@ private fun redactJson(element: JsonElement): JsonElement = when (element) {
                 JsonObject(value + ("data" to JsonPrimitive("[image data omitted]")))
             } else if (key == "file_data" || (key == "text" && value is JsonPrimitive && value.content.startsWith("[文本附件] "))) {
                 JsonPrimitive("[file data omitted]")
+            } else if (key in setOf("url", "video_url") && value is JsonPrimitive && value.content.startsWith("data:video/")) {
+                JsonPrimitive("[video data omitted]")
             } else if (key in setOf("url", "image_url") && value is JsonPrimitive && value.content.startsWith("data:image/")) {
                 JsonPrimitive("[image data omitted]")
             } else redactJson(value))

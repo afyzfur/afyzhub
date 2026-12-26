@@ -18,12 +18,10 @@ import androidx.compose.ui.platform.testTag
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Hub
+import com.afyzfur.afyzhub.ui.chat.ModelPickerHeader
 import com.afyzfur.afyzhub.ui.chat.ChatSelectorHeader
 import com.afyzfur.afyzhub.ui.components.IconThinking
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -231,15 +229,15 @@ internal fun FloatingPanelsPreview(appearance: ChatAppearance, modifier: Modifie
                         modifier = Modifier.fillMaxWidth().testTag("preview-floating-plate"), selector = true
                     ) {
                         val labelShadow = com.afyzfur.afyzhub.ui.chat.chatTextShadow(strength)
-                        Box(Modifier.padding(horizontal = 20.dp)) {
-                            ChatSelectorHeader(if (thinking) IconThinking else Icons.Default.Hub,
-                                stringResource(if (thinking) R.string.thinking_mode else R.string.ui_4e769dd289db), labelShadow)
-                        }
                         if (thinking) {
+                            Box(Modifier.padding(horizontal = 20.dp)) {
+                                ChatSelectorHeader(IconThinking, stringResource(R.string.thinking_mode), labelShadow)
+                            }
                             Box(Modifier.padding(horizontal = 20.dp)) {
                                 com.afyzfur.afyzhub.ui.chat.AnimatedThinkingEffortSelector(effort, true, feedbackEnabled = false) { effort = it }
                             }
                         } else {
+                            ModelPickerHeader(labelShadow, enabled = false, onImageSettings = {}, onManageProfiles = {})
                             listOf("✓  GPT-4o", "    Claude Sonnet").forEachIndexed { index, name ->
                                 val selected = index == 0
                                 Text(name, Modifier.fillMaxWidth().padding(horizontal = 8.dp)

@@ -12,7 +12,6 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import com.afyzfur.afyzhub.domain.model.AiProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
@@ -144,7 +143,7 @@ fun ChatInputBar(
     modifier: Modifier = Modifier,
     onSurfacePositioned: (LayoutCoordinates) -> Unit = {},
     conversationKey: Long? = null,
-    attachmentProvider: AiProvider? = null
+    imageGenerationMode: Boolean = false
 ) {
     val reportBounds = LocalInputSurfaceBounds.current
     androidx.compose.runtime.DisposableEffect(reportBounds) { onDispose { reportBounds(null) } }
@@ -184,11 +183,8 @@ fun ChatInputBar(
     var attachmentMenu by remember(conversationKey) { mutableStateOf(false) }
     var cameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     val attachments = remember(value) { ChatImages.attachments(value) }
-    val unsupported = when {
-        attachmentProvider == null && attachments.any { !it.isImage } -> "生图模式只支持图片，请移除文件或视频"
-        attachmentProvider != AiProvider.GEMINI && attachments.any { it.isVideo } -> "视频需要使用支持视频的 Gemini 协议模型"
-        else -> null
-    }
+    val unsupported = if (imageGenerationMode && attachments.any { !it.isImage })
+        "生图模式只支持图片，请移除文件或视频" else null
     fun importAttachments(uris: List<Uri>, kind: String, camera: Uri? = null) {
         if (uris.isEmpty() || importing || pickerKey != latestKey || latestLoading) {
             camera?.let { context.contentResolver.delete(it, null, null) }
@@ -432,6 +428,12 @@ fun ChatInputBar(
                             onClick = { launchPicker { picker.launch("image/*") } }
                         )
                         DropdownMenuItem(
+                            text = { Text("视频") },
+                            leadingIcon = { Icon(Icons.Default.Videocam, null) },
+                            enabled = !imageGenerationMode,
+                            onClick = { launchPicker { videoPicker.launch(arrayOf("video/*")) } }
+                        )
+                        DropdownMenuItem(
                             text = { Text("拍照") },
                             leadingIcon = { Icon(Icons.Default.CameraAlt, null) },
                             onClick = { launchPicker {
@@ -443,16 +445,10 @@ fun ChatInputBar(
                             } }
                         )
                         DropdownMenuItem(
-                            text = { Text(if (attachmentProvider == null) "文件（生图不可用）" else "文件 · PDF / 文本") },
+                            text = { Text("文件") },
                             leadingIcon = { Icon(Icons.Default.AttachFile, null) },
-                            enabled = attachmentProvider != null,
-                            onClick = { launchPicker { filePicker.launch(arrayOf("application/pdf", "text/*", "application/json")) } }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(if (attachmentProvider == AiProvider.GEMINI) "视频 · 最大 8 MB" else "视频（需 Gemini 对话）") },
-                            leadingIcon = { Icon(Icons.Default.Videocam, null) },
-                            enabled = attachmentProvider == AiProvider.GEMINI,
-                            onClick = { launchPicker { videoPicker.launch(arrayOf("video/mp4", "video/webm", "video/quicktime")) } }
+                            enabled = !imageGenerationMode,
+                            onClick = { launchPicker { filePicker.launch(arrayOf("*/*")) } }
                         )
                     }
                 }

@@ -20,7 +20,8 @@ class OpenAiResponsesClient(private val transport: Transport, private val json: 
                 turns.forEach { turn -> add(buildJsonObject { put("role", turn.role); put("content", turn.content) }) }
             }
         }
-        val expanded = json.parseToJsonElement(withChatImages(chat.toString(), "openai", json)).jsonObject
+        // Responses accepts input_file rather than the video_url extension of Chat Completions.
+        val expanded = json.parseToJsonElement(withChatImages(chat.toString(), "openai_responses", json)).jsonObject
         val input = expanded.getValue("messages").jsonArray.map { element ->
             val item = element.jsonObject
             val content = item.getValue("content")

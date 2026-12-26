@@ -167,6 +167,23 @@ class ChatBubbleTopBarTest {
         }
     }
 
+    @Test fun modelPickerActionsShareHeaderAndOpenIndependently() {
+        var image = 0
+        var manage = 0
+        compose.setContent { MaterialTheme {
+            ModelPickerHeader(androidx.compose.ui.graphics.Shadow.None, true, { image++ }, { manage++ })
+        } }
+        val title = compose.onNodeWithText("选择模型").fetchSemanticsNode().boundsInRoot
+        val generate = compose.onNodeWithText("生图设置")
+        val profiles = compose.onNodeWithContentDescription("管理配置")
+        assertTrue(generate.fetchSemanticsNode().boundsInRoot.center.y in title.top..title.bottom)
+        assertTrue(profiles.fetchSemanticsNode().boundsInRoot.center.y in title.top..title.bottom)
+        generate.performClick()
+        compose.runOnIdle { assertEquals(1, image); assertEquals(0, manage) }
+        profiles.performClick()
+        compose.runOnIdle { assertEquals(1, image); assertEquals(1, manage) }
+    }
+
     @Test fun modelSelectionWaitsForSaveThenFadesExactlyOnce() {
         val profile = com.afyzfur.afyzhub.domain.model.ApiProfile("id", "Test API",
             model = "old-model", cachedModels = listOf("old-model", "new-model"))
