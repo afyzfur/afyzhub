@@ -111,7 +111,7 @@ fun ApiProfilesScreen(
                     }
                 }
 
-                SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_4989b5cf9483))
+                SettingsCategoryTitle("配置操作")
                 SettingsGroup {
                     SettingsActionItem(
                         icon = Icons.Default.Add,
@@ -128,7 +128,11 @@ fun ApiProfilesScreen(
                             subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.profile_copy_hint, active.displayName),
                             onClick = { viewModel.duplicateProfile(active.id) }
                         )
-                        SettingsItemDivider()
+                    }
+                }
+                store.active?.let { active ->
+                    SettingsCategoryTitle("危险操作")
+                    SettingsGroup {
                         SettingsActionItem(
                             icon = Icons.Default.Delete,
                             title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a42184082e99),

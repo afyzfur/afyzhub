@@ -170,7 +170,7 @@ Google Fonts downloadable fonts 方案同样绕不开这个问题，因为缺字
 
 #### 一级页面版式
 
-本轮设置样板约定：页面以 `surfaceContainer` 作不透明底色，同类入口使用 `surfaceContainerLow` 与 18dp 圆角分组；API 配置列表每项使用独立卡片，避免配置卡片再嵌入通用分组。编辑页沿用字段顺序与即时保存，保留既有交互行为。
+本轮设置界面层级约定：页面使用 `surfaceContainer`；通用分组使用不透明的 `surfaceContainerLow` 与 18dp 圆角，标题及简短说明留在组外。API 配置行保留独立卡片，不在外面再套组；新建/复制与危险删除分开呈现。设置中的聊天和浮层预览仍由原组件负责，不改预览本身。
 
 - 页面标题「设置」独立成行，大字号（`headlineLarge` 量级），不使用标准 `TopAppBar` 标题栏
 - 返回键为左上角圆形按钮，浮于内容之上

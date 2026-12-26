@@ -31,11 +31,11 @@ fun SettingsIntroCard(
     footer: (@Composable () -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
-    val foreground = scheme.onPrimaryContainer
+    val foreground = scheme.onSurfaceVariant
     Surface(
-        color = scheme.primaryContainer,
+        color = scheme.surfaceContainerLow,
         contentColor = foreground,
-        shape = AppShapeTokens.SettingsGroup,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.Top) {

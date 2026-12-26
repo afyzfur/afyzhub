@@ -105,12 +105,12 @@ fun Modifier.settingsRowClickable(onClick: () -> Unit): Modifier {
     )
 }
 
-/** 同类设置项的圆角容器；样板页可显式覆盖底色与圆角。 */
+/** 设置模块的实色分组；不修改聊天界面共用的形状令牌。 */
 @Composable
 fun SettingsGroup(
     modifier: Modifier = Modifier,
-    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainer,
-    shape: androidx.compose.ui.graphics.Shape = AppShapeTokens.SettingsGroup, 
+    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp),
     content: @Composable () -> Unit
 ) {
     Surface(
