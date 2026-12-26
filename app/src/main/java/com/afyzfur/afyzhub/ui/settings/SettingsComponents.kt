@@ -105,15 +105,17 @@ fun Modifier.settingsRowClickable(onClick: () -> Unit): Modifier {
     )
 }
 
-/** 同类设置项的圆角容器 */
+/** 同类设置项的圆角容器；样板页可显式覆盖底色与圆角。 */
 @Composable
 fun SettingsGroup(
     modifier: Modifier = Modifier,
+    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainer,
+    shape: androidx.compose.ui.graphics.Shape = AppShapeTokens.SettingsGroup, 
     content: @Composable () -> Unit
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shape = AppShapeTokens.SettingsGroup,
+        color = color,
+        shape = shape,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
@@ -126,7 +128,7 @@ fun SettingsGroup(
         // 一段距离，涟漪止步于内边距的直边而非圆角轮廓，看起来仍是
         // 方的——上一版就是这么写的，所以只改了一半。条目自身已有
         // 足够的高度与内边距，不需要在组这一层再补
-        Column(modifier = Modifier.clip(AppShapeTokens.SettingsGroup)) {
+        Column(modifier = Modifier.clip(shape)) {
             content()
         }
     }

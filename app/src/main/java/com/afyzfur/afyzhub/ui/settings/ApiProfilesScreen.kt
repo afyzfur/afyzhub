@@ -1,6 +1,5 @@
 package com.afyzfur.afyzhub.ui.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,8 +44,7 @@ import org.koin.androidx.compose.koinViewModel
  * 一组配置 = 一份 Key + 地址 + 模型，可自定义名称并归入分组。
  * 同一家有多个 Key（不同额度、不同中转）时不必再来回覆盖。
  *
- * 点一行即把这组设为生效，点行尾铅笔进入编辑。切换是高频操作
- * 给整行，编辑是低频操作收进按钮。
+ * 点卡片进入编辑，点行尾状态按钮切换生效配置。
  */
 @Composable
 fun ApiProfilesScreen(
@@ -103,15 +101,13 @@ fun ApiProfilesScreen(
                 // 按分组分块展示，未分组的排在最后
                 store.grouped().forEach { (group, profiles) ->
                     SettingsCategoryTitle(group.ifBlank { com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_8de957a7b7a2) })
-                    SettingsGroup {
-                        profiles.forEach { profile ->
-                            ProfileRow(
-                                profile = profile,
-                                selected = profile.id == store.active?.id,
-                                onSelect = { viewModel.selectProfile(profile.id) },
-                                onEdit = { onEditProfile(profile.id) }
-                            )
-                        }
+                    profiles.forEach { profile ->
+                        ProfileRow(
+                            profile = profile,
+                            selected = profile.id == store.active?.id,
+                            onSelect = { viewModel.selectProfile(profile.id) },
+                            onEdit = { onEditProfile(profile.id) }
+                        )
                     }
                 }
 
@@ -177,11 +173,7 @@ fun ApiProfilesScreen(
 }
 
 /**
- * 配置组的一行。
- *
- * 整行点击把这组设为生效——切换是这里最高频的操作；编辑收进
- * 行尾的铅笔按钮。生效状态只用一个单选圆点表达，不再叠加
- * 背景高亮、多重对勾这些视觉噪音。
+ * 配置组卡片：主体进入编辑，行尾按钮切换当前生效配置。
  */
 @Composable
 private fun ProfileRow(
@@ -196,14 +188,14 @@ private fun ProfileRow(
     Surface(
         onClick = onEdit,
         color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
+            MaterialTheme.colorScheme.surfaceContainerHigh
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
-        shape = AppShapeTokens.SettingsGroup,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 4.dp)
+            .padding(horizontal = 16.dp, vertical = 5.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -214,11 +206,7 @@ private fun ProfileRow(
                     text = profile.displayName,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -231,8 +219,6 @@ private fun ProfileRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = if (profile.apiKey.isBlank()) {
                         MaterialTheme.colorScheme.error
-                    } else if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },

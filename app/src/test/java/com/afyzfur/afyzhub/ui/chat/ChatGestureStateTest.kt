@@ -59,11 +59,27 @@ class ChatGestureStateTest {
         repeat(3) { assertEquals(0, s.move(0f, -2f).keyboardAction) }
         assertEquals(-1, s.move(0f, -67f).keyboardAction)
     }
-    @Test fun keyboardShowRequiresListAtBottomAtGestureStart() {
+    @Test fun keyboardShowRequiresListAtBottomAndGestureStartingOutsideInput() {
         val awayFromBottom = ChatGestureState(8f, 32f, 144f, drawerEligible = true, drawerInitiallyOpen = false, keyboardCanShow = false)
         assertEquals(0, awayFromBottom.move(0f, -200f).keyboardAction)
-        val atBottom = ChatGestureState(8f, 32f, 144f, drawerEligible = true, drawerInitiallyOpen = false, keyboardCanShow = true)
-        assertEquals(-1, atBottom.move(0f, -145f).keyboardAction)
+
+        val fromInput = ChatGestureState(8f, 32f, 72f, drawerEligible = true, drawerInitiallyOpen = false,
+            keyboardCanShow = true, keyboardGestureEligible = false)
+        assertEquals(0, fromInput.move(0f, -100f).keyboardAction)
+        // Starting inside the input surface still allows the existing hide action.
+        assertEquals(1, fromInput.move(0f, 72f).keyboardAction)
+
+        // Eligibility is fixed at pointer-down; moving into the message area
+        // cannot turn this gesture into a keyboard-show request.
+        val startsInInput = ChatGestureState(8f, 32f, 72f, drawerEligible = true, drawerInitiallyOpen = false,
+            keyboardCanShow = true, keyboardGestureEligible = false)
+        assertEquals(0, startsInInput.move(0f, -40f).keyboardAction)
+        assertEquals(0, startsInInput.move(0f, -80f).keyboardAction)
+
+        val fromMessages = ChatGestureState(8f, 32f, 72f, drawerEligible = true, drawerInitiallyOpen = false,
+            keyboardCanShow = true, keyboardGestureEligible = true)
+        assertEquals(-1, fromMessages.move(0f, -73f).keyboardAction)
+        assertEquals(1, fromMessages.move(0f, 73f).keyboardAction)
     }
 
     @Test fun inputStartDoesNotOpenDrawerButOutsideStartAndExistingCloseKeepWorking() {

@@ -318,6 +318,7 @@ fun ChatScreen(
                         // Only a second upward swipe that starts at the bottom may show the keyboard.
                         keyboardTrigger = with(density) { 48.dp.toPx() },
                         keyboardCanShow = keyboardBottomState.value && !listState.isScrollInProgress,
+                        keyboardGestureEligible = inputSurfaceScreenBounds.value?.contains(down.position + rootScreenOrigin.value) != true,
                         // 主聊天页全屏横向唤出/收起；方向锁定后不与竖向键盘手势混用。
                         drawerEligible = drawerGestureEligible(openAtDown,
                             down.position.x >= drawerWidthState.value - with(density) { 24.dp.toPx() },
