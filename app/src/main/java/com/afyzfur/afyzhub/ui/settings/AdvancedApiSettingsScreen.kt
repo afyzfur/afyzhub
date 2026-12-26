@@ -61,6 +61,7 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,custo
         }
         Spacer(Modifier.height(10.dp))
         SettingsCategoryTitle("参数类别")
+        Spacer(Modifier.height(4.dp))
         SettingsGroup(
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
             modifier = Modifier.padding(vertical = 4.dp)
@@ -71,6 +72,7 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,custo
         when(category){
             3 -> {
                 SectionHeading("自定义参数","以 JSON 对象形式添加协议支持的扩展字段")
+                Spacer(Modifier.height(4.dp))
                 SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest) { Column(Modifier.padding(16.dp)){
                     SettingsSwitchItem(Icons.Default.Tune,"启用自定义参数","随当前 API 请求发送",p.customEnabled,vm::setCustomEnabled)
                     Spacer(Modifier.height(12.dp))
@@ -87,6 +89,7 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,custo
                     val number=if(isTokens) unit.parse(text) else text.toDoubleOrNull()
                     val enableValue=number ?: if(text.isBlank()) spec.initial else null
                     SectionHeading(spec.title,spec.description)
+                    Spacer(Modifier.height(4.dp))
                     SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest) { Column(Modifier.padding(16.dp)){
                         Row(verticalAlignment=Alignment.CenterVertically){
                             Text(if(active==null) "关闭" else "已启用",style=MaterialTheme.typography.labelLarge,color=if(active==null)MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,modifier=Modifier.weight(1f))

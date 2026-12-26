@@ -3,9 +3,13 @@ package com.afyzfur.afyzhub.ui.chat
 import com.afyzfur.afyzhub.data.image.ChatImages
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import android.net.Uri
+import java.io.File
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import androidx.compose.animation.Crossfade
@@ -40,9 +44,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
+import android.content.ActivityNotFoundException
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -166,6 +168,29 @@ fun ChatInputBar(
     var importing by remember { mutableStateOf(false) }
     var imageError by remember { mutableStateOf<String?>(null) }
     var pickerKey by remember { mutableStateOf<Long?>(null) }
+    var attachmentMenu by remember { mutableStateOf(false) }
+    var cameraUri by remember { mutableStateOf<Uri?>(null) }
+    val appendImportedImage: (Uri) -> Unit = { uri ->
+        if (!importing && pickerKey == latestKey && !latestLoading && ChatImages.ids(latestValue).size < 4) {
+            val origin = latestKey
+            importing = true
+            imageError = null
+            importScope.launch {
+                try {
+                    val imported = ChatImages.import(context, uri)
+                    if (origin == latestKey && !latestLoading) latestChange(latestValue + "\\n" + ChatImages.reference(imported))
+                    else ChatImages.file(imported).delete()
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) { imageError = e.message ?: "图片添加失败，请重试" }
+                finally { importing = false }
+            }
+        }
+    }
+    val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val uri = cameraUri
+        cameraUri = null
+        if (ok && uri != null) appendImportedImage(uri)
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isNotEmpty() && !importing && pickerKey == latestKey && !latestLoading) {
             val origin = latestKey
@@ -320,41 +345,30 @@ fun ChatInputBar(
                     .fillMaxWidth()
                     .padding(start = 20.dp, end = 12.dp, bottom = 8.dp)
             ) {
-                IconButton(
-                    onClick = { pickerKey = conversationKey; picker.launch("image/*") },
-                    enabled = !isLoading && !importing && !previewOnly && ChatImages.ids(value).size < 4,
-                    modifier = Modifier.size(34.dp).testTag("attach-image-button")
-                ) { Icon(Icons.Default.Add, "添加图片附件", modifier = Modifier.size(20.dp)) }
-                Spacer(Modifier.width(4.dp))
-                // 最左是模型图标，其次思考程度，与 statusLabel 同一行。
-                // 把"以什么模型、想多久"放在离发送键最远的一侧：
-                // 它们是发送前要确认的信息，不该和发送键挤在一起误触
-                // 图标合成一个可点区域，直通模型切换页。此前要换模型
-                // 得走设置 → API 配置 → 进某组 → 找到模型区，而换模型是
-                // 聊天时最频繁的操作，值得一个就近入口。
-                // 生成中禁用：这次请求已经带着旧模型发出去了
+                Spacer(Modifier.width(8.dp))
+                // 模型与思考只保留图标/文字，不再铺独立底板；发送按钮仍保留强调底色。
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                     modifier = Modifier
                         .testTag("model-picker-button")
-                        .inputControlGlass(AppShapeTokens.CircleButton, androidx.compose.ui.graphics.lerp(
-                            MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.primaryContainer, 0.32f),
+                        .inputControlGlass(
+                            AppShapeTokens.CircleButton,
+                            Color.Transparent,
                             !isLoading && !previewOnly,
                             onContactChange = { controlContact = it; if (it) modelDragged = false },
-                            onDrag = { modelDragged = true })
-                        .then(if (glass) Modifier.size(secondaryControlHeight) else Modifier.clip(AppShapeTokens.CircleButton))
-                        .clip(AppShapeTokens.CircleButton)
-                        .clickable(interactionSource = remember { MutableInteractionSource() },
-                            indication = if (glass) null else androidx.compose.material3.ripple(), enabled = !isLoading && !previewOnly, onClick = { if (!glass || !modelDragged) {
-                                feedbackView.selectionTick()
-                                onPickModel()
-                            } })
+                            onDrag = { modelDragged = true },
+                            paintSurface = false
+                        )
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            enabled = !isLoading && !previewOnly,
+                            onClick = { if (!glass || !modelDragged) { feedbackView.selectionTick(); onPickModel() } }
+                        )
                         .padding(horizontal = 4.dp, vertical = 2.dp)
                 ) {
-                    Box(Modifier.testTag("model-button-content"), contentAlignment = Alignment.Center) {
-                        ModelIcon(modelName = modelName, size = 18.dp)
-                    }
+                    ModelIcon(modelName = modelName, size = 18.dp)
                 }
 
                 Spacer(Modifier.width(8.dp))
@@ -364,15 +378,12 @@ fun ChatInputBar(
                     thinkingEnabled = thinkingEnabled,
                     effort = thinkingEffort,
                     controlHeight = secondaryControlHeight,
-                    // 生成中不允许改：这次请求已经发出，改了会让人
-                    // 以为对当前回复生效
                     onClick = { feedbackView.selectionTick(); onOpenThinkingSettings() },
                     onContactChange = { controlContact = it }
                 )
 
                 Spacer(Modifier.width(8.dp))
 
-                // 这里仅显示生成阶段，空闲时不占位。
                 if (statusLabel.isNotEmpty()) {
                     Text(
                         text = statusLabel,
@@ -383,11 +394,48 @@ fun ChatInputBar(
                         modifier = Modifier.padding(horizontal = 6.dp)
                     )
                 }
-                // 单个带 weight 的 Spacer 吃掉剩余宽度。此前这里是
-                // 文字带 weight(1f, fill = false) 再跟一个 Box(weight(1f))，
-                // 两个 weight 争抢剩余空间，Row 的高度与基线对齐都被打乱，
-                // 发送键因此偏离左侧那一行
                 Spacer(modifier = Modifier.weight(1f))
+
+                Box {
+                    IconButton(
+                        onClick = { attachmentMenu = true },
+                        enabled = !isLoading && !importing && !previewOnly && ChatImages.ids(value).size < 4,
+                        modifier = Modifier.size(34.dp).testTag("attach-menu-button")
+                    ) { Icon(Icons.Default.AttachFile, "添加附件", modifier = Modifier.size(20.dp)) }
+                    DropdownMenu(
+                        expanded = attachmentMenu,
+                        onDismissRequest = { attachmentMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("图片") },
+                            leadingIcon = { Icon(Icons.Default.AttachFile, null) },
+                            onClick = {
+                                attachmentMenu = false
+                                pickerKey = conversationKey
+                                picker.launch("image/*")
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("拍照") },
+                            leadingIcon = { Icon(Icons.Default.CameraAlt, null) },
+                            onClick = {
+                                attachmentMenu = false
+                                val file = File(context.cacheDir, "shared_images").apply { mkdirs() }
+                                    .resolve("camera-${System.currentTimeMillis()}.jpg")
+                                val uri = FileProvider.getUriForFile(context, "${context.packageName}.images", file)
+                                cameraUri = uri
+                                pickerKey = conversationKey
+                                try {
+                                    cameraPicker.launch(uri)
+                                } catch (_: ActivityNotFoundException) {
+                                    cameraUri = null
+                                    imageError = "未找到可用的相机"
+                                }
+                            }
+                        )
+                    }
+                }
+                Spacer(Modifier.width(4.dp))
                 SendButton(
                     canSend = canSend && !previewOnly,
                     isLoading = isLoading,
