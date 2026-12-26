@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -495,7 +496,7 @@ private fun ThinkingEffortButton(
         shape = AppShapeTokens.Pill,
         modifier = Modifier
             .testTag("thinking-effort-button")
-            .heightIn(min = controlHeight)
+            .then(if (glass) Modifier.height(controlHeight) else Modifier.heightIn(min = controlHeight))
             .glassControl(AppShapeTokens.Pill, Color.Transparent, enabled,
                 { onContactChange(it); if (it) dragged = false }, { dragged = true }, paintSurface = false)
             .alpha(if (enabled) 1f else 0.5f)
@@ -504,10 +505,11 @@ private fun ThinkingEffortButton(
                 indication = if (glass) null else androidx.compose.material3.ripple(), enabled = enabled,
                 role = androidx.compose.ui.semantics.Role.Button) { if (!dragged) onClick() }
     ) {
+        // Let the shared control height centre the label, including enlarged font metrics.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.testTag("thinking-button-content")
-                .padding(horizontal = if (glass) 8.dp else 10.dp, vertical = if (glass) 5.dp else 6.dp)
+                .padding(horizontal = if (glass) 8.dp else 10.dp, vertical = if (glass) 0.dp else 6.dp)
         ) {
             Icon(
                 imageVector = IconThinking,

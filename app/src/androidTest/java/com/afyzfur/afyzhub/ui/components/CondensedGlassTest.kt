@@ -113,7 +113,7 @@ class CondensedGlassTest {
         compose.onNodeWithTag("thinking-sheet").assertDoesNotExist()
     }
 
-    @Test fun enhancedInputAdmitsMessagesButNormalGlassOnlySamplesWallpaperAndControlsStayOpaque() {
+    @Test fun enhancedInputShowsThroughBareModelAndThinkingButSendStaysOpaque() {
         var enhanced by mutableStateOf(false)
         var messageColor by mutableStateOf(Color.Blue)
         var value by mutableStateOf("Editable input")
@@ -140,17 +140,24 @@ class CondensedGlassTest {
                 if (a[x,y] != b[x,y]) result++
             return result
         }
+        // Sample inside each former fill, but clear of its glyphs and curved edges.
+        fun controlPixel(tag: String): Color {
+            val map = compose.onNodeWithTag(tag, useUnmergedTree = true).captureToImage().toPixelMap()
+            return map[map.width / 2, map.height / 8]
+        }
         val normal = pixels()
-        val controls = compose.onNodeWithTag("thinking-effort-button").captureToImage().toPixelMap()
+        val thinking = controlPixel("thinking-effort-button")
+        val model = controlPixel("model-picker-button")
+        val send = controlPixel("send-button")
         compose.runOnIdle { messageColor = Color.Green }
         val normalChangedMessage = pixels()
         if (Build.VERSION.SDK_INT >= 32)
             assertEquals("Normal material must not include z1 messages", 0, differences(normal, normalChangedMessage))
         compose.runOnIdle { enhanced = true }
         val deep = pixels()
-        val deepControls = compose.onNodeWithTag("thinking-effort-button").captureToImage().toPixelMap()
-        assertEquals("Thinking control center keeps identical accent", controls[controls.width/2, controls.height/2],
-            deepControls[deepControls.width/2, deepControls.height/2])
+        assertTrue("Thinking must show the underlying input plate", controlPixel("thinking-effort-button").green > thinking.green + 0.3f)
+        assertTrue("Model must show the underlying input plate", controlPixel("model-picker-button").green > model.green + 0.3f)
+        assertEquals("Send keeps its independent accent", send, controlPixel("send-button"))
         compose.runOnIdle { messageColor = Color.Blue }
         val deepChangedMessage = pixels()
         if (Build.VERSION.SDK_INT >= 32)
