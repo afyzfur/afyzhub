@@ -109,7 +109,6 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     var pressed by remember { mutableStateOf(false) }
     val lightPosition = remember { mutableStateOf(Offset.Unspecified) }
     var dragStarted by remember { mutableStateOf(false) }
-    var dragTarget by remember { mutableStateOf(Offset.Zero) }
     val limit = with(LocalDensity.current) { dragLimit.toPx().coerceAtLeast(1f) }
     val contactCallback by rememberUpdatedState(onContactChange)
     val dragCallback by rememberUpdatedState(onDrag)
@@ -216,7 +215,7 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                             dragCallback()
                         }
                         fun rubber(value: Float) = limit * value / (abs(value) + limit / dragResistance.coerceIn(0.05f, 1f))
-                        dragTarget = if (!activateOnDrag || dragStarted)
+                        val dragTarget = if (!activateOnDrag || dragStarted)
                             Offset(if (horizontalDrag) rubber(delta.x) else 0f, rubber(delta.y)) else Offset.Zero
                         if (!suppressed && (!activateOnDrag || dragStarted)) motion.drag(dragTarget, contact.uptimeMillis)
                         // No per-move cancellable animation. Every delivered move is visible
@@ -225,7 +224,6 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                     } else {
                         motion.release(event.changes.maxOfOrNull { it.uptimeMillis } ?: 0L)
                         dragStarted = false
-                        dragTarget = Offset.Zero
                         if (event.changes.none { it.pressed }) active = null
                     }
                 }
@@ -233,7 +231,6 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                 if (pressed) contactCallback(false)
                 pressed = false
                 motion.release(Long.MAX_VALUE)
-                dragTarget = Offset.Zero
                 dragStarted = false
             }
         }

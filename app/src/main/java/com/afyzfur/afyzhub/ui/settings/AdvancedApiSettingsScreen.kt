@@ -29,20 +29,22 @@ fun AdvancedApiSettingsScreen(profileId:String,onNavigateBack:()->Unit,viewModel
     val profile=profiles.profiles.firstOrNull{it.id==profileId}
     val category by viewModel.category.collectAsState()
     val params by viewModel.parameters.collectAsState()
+    val customJson by viewModel.customJson.collectAsState()
     val errors by viewModel.errors.collectAsState()
     LaunchedEffect(profile?.id){ profile?.let{viewModel.selectApi(it.id)} }
     Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.surfaceContainerLow){
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()){
             SettingsPageHeader("高级设置",onNavigateBack)
+            val parameters=params
             if(profile==null) Text("此 API 配置已不存在",Modifier.padding(24.dp))
-            else if(params==null) LinearProgressIndicator(Modifier.fillMaxWidth())
-            else Content(params!!,profile,category?.takeIf { it in categories.indices } ?: 0,errors,viewModel)
+            else if(parameters==null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else Content(parameters,profile,category?.takeIf { it in categories.indices } ?: 0,customJson,errors,viewModel)
         }
     }
 }
 
 @Composable
-private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,errors:Map<String,String>,vm:ModelParametersViewModel){
+private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,customJson:String,errors:Map<String,String>,vm:ModelParametersViewModel){
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=24.dp)){
         SettingsIntroCard(title="专属参数",body="参数仅作用于当前 API 配置；同组其他配置互不影响。",icon=Icons.Default.Tune)
         Spacer(Modifier.height(4.dp))
@@ -59,20 +61,20 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,error
         }
         Spacer(Modifier.height(10.dp))
         SettingsCategoryTitle("参数类别")
-        SettingsGroup { SettingsDropdownItem(Icons.Default.Tune,"选择类别",categories[category?:0],categories.indices.toList(),category?:0,{categories[it]},vm::selectCategory) }
+        SettingsGroup { SettingsDropdownItem(Icons.Default.Tune,"选择类别",categories[category],categories.indices.toList(),category,{categories[it]},vm::selectCategory) }
         Spacer(Modifier.height(8.dp))
-        when(category?:0){
+        when(category){
             3 -> {
                 SectionHeading("自定义参数","以 JSON 对象形式添加协议支持的扩展字段")
                 SettingsGroup { Column(Modifier.padding(16.dp)){
                     SettingsSwitchItem(Icons.Default.Tune,"启用自定义参数","随当前 API 请求发送",p.customEnabled,vm::setCustomEnabled)
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(p.customJson,vm::setCustomJson,label={Text("JSON 对象")},minLines=4,modifier=Modifier.fillMaxWidth().keepEditorVisible().testTag("advanced-custom-json"),shape=RoundedCornerShape(18.dp))
+                    OutlinedTextField(customJson,vm::setCustomJson,label={Text("JSON 对象")},minLines=4,modifier=Modifier.fillMaxWidth().keepEditorVisible().testTag("advanced-custom-json"),shape=RoundedCornerShape(18.dp))
                     errors["custom"]?.let{Text(it,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(top=8.dp))}
                 } }
             }
             else -> {
-                val cat=when(category?:0){0->0;1->1;else->2}
+                val cat=when(category){0->0;1->1;else->2}
                 GenerationParameter.entries.filter{it.category==cat}.forEach{spec->
                     val active=p.values[spec.apiName]; val isTokens=spec==GenerationParameter.MAX_TOKENS
                     var unit by remember(profile.id,spec.apiName,p.tokenUnit){ mutableStateOf(p.tokenUnit) }
