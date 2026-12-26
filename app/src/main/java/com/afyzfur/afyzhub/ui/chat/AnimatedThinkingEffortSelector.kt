@@ -122,6 +122,7 @@ internal fun AnimatedThinkingEffortSelector(
         }
     }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val labelShadow = chatTextShadow(LocalPanelAppearance.current.thinkingPanelSeeThrough)
     val primary = MaterialTheme.colorScheme.primary
     val inactive = MaterialTheme.colorScheme.surfaceContainerHighest
     val outline = MaterialTheme.colorScheme.outlineVariant
@@ -297,10 +298,13 @@ internal fun AnimatedThinkingEffortSelector(
                                 modifier = Modifier.testTag("effort-${effort.id}-content"),
                                 maxLines = 1,
                                 softWrap = false,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(shadow = labelShadow),
                                 fontWeight = if (highlighted == effort) FontWeight.Bold else FontWeight.Medium,
-                                color = if (highlighted == effort && enabled) MaterialTheme.colorScheme.onSurface
-                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 0.78f else 0.38f)
+                                color = when {
+                                    !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                    highlighted == effort -> MaterialTheme.colorScheme.onSurface
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                             )
 
                         }

@@ -54,7 +54,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -259,13 +260,17 @@ fun ChatInputBar(
     val secondaryControlHeight = secondaryInputControlHeight()
     var controlContact by remember { mutableStateOf(false) }
     var modelDragged by remember { mutableStateOf(false) }
-    // A small glyph-local shadow protects text against busy wallpaper without fogging the plate.
-    val inputShadow = if (transparent || deepSeeThrough || glass) androidx.compose.ui.graphics.Shadow(
-        color = if (MaterialTheme.colorScheme.onSurface.luminance() > 0.5f)
-            Color.Black.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.8f),
-        offset = androidx.compose.ui.geometry.Offset.Zero,
-        blurRadius = with(density) { 1.5.dp.toPx() }
-    ) else androidx.compose.ui.graphics.Shadow.None
+    val transmission = when {
+        transparent || deepSeeThrough -> seeThrough
+        glass -> 0.35f
+        else -> 0f
+    }
+    val colors = MaterialTheme.colorScheme
+    val ink = lerp(colors.onSurface, if (colors.onSurface.luminance() > 0.5f) Color.White else Color.Black, 0.72f)
+    val inputShadow = chatTextShadow(transmission)
+    val editorStyle = MaterialTheme.typography.bodyLarge.copy(
+        color = ink, fontSize = 17.sp, fontWeight = FontWeight.Medium, shadow = inputShadow
+    )
 
     val containerShape = if (floating) {
         AppShapeTokens.FloatingInputContainer
@@ -283,7 +288,7 @@ fun ChatInputBar(
     ) {
         GlassPlate(
             shape = containerShape,
-            transparency = if (transparent || deepSeeThrough) seeThrough else 0.35f,
+            transparency = transmission,
             enhanced = deepSeeThrough, sourceLimit = if (deepSeeThrough) 2f else 1f,
             dragSuppressed = controlContact, interactionEnabled = !previewOnly,
             modifier = Modifier.fillMaxWidth()
@@ -322,8 +327,8 @@ fun ChatInputBar(
             })
             if (importing || attachmentError != null || unsupported != null) Text(
                 text = if (importing) "正在处理附件…" else unsupported ?: attachmentError.orEmpty(),
-                color = if (importing) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.labelSmall,
+                color = if (importing) ink else MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.labelMedium.copy(shadow = inputShadow),
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
             )
             // 上层：文本输入。用 BasicTextField 而非 TextField，
@@ -332,12 +337,8 @@ fun ChatInputBar(
                 value = ChatImages.editableText(value),
                 onValueChange = { text -> onValueChange(ChatImages.draft(text, attachments)) },
                 enabled = !isLoading && !previewOnly,
-                textStyle = LocalTextStyle.current.merge(
-                    MaterialTheme.typography.bodyLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface, shadow = inputShadow
-                    )
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                textStyle = editorStyle,
+                cursorBrush = SolidColor(lerp(colors.primary, ink, 0.4f)),
                 maxLines = 6,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -349,8 +350,7 @@ fun ChatInputBar(
                     if (ChatImages.editableText(value).isEmpty()) {
                         Text(
                             text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a274f5f3a0f0),
-                            style = MaterialTheme.typography.bodyLarge.copy(shadow = inputShadow),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = editorStyle.copy(color = lerp(colors.onSurfaceVariant, ink, 0.38f), fontSize = 16.sp)
                         )
                     }
                     innerTextField()
@@ -402,6 +402,7 @@ fun ChatInputBar(
                     thinkingEnabled = thinkingEnabled,
                     effort = thinkingEffort,
                     controlHeight = secondaryControlHeight,
+                    textShadow = inputShadow,
                     onClick = { feedbackView.selectionTick(); onOpenThinkingSettings() },
                     onContactChange = { controlContact = it }
                 )
@@ -411,8 +412,8 @@ fun ChatInputBar(
                 Box(Modifier.weight(1f)) {
                     if (statusLabel.isNotEmpty()) Text(
                         text = statusLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelMedium.copy(shadow = inputShadow),
+                        color = lerp(colors.primary, ink, 0.4f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 6.dp)
@@ -481,13 +482,15 @@ private fun ThinkingEffortButton(
     thinkingEnabled: Boolean,
     effort: ThinkingEffort,
     controlHeight: Dp,
+    textShadow: androidx.compose.ui.graphics.Shadow,
     onClick: () -> Unit,
     onContactChange: (Boolean) -> Unit = {}
 ) {
     var dragged by remember { mutableStateOf(false) }
     val glass = LocalGlassEnabled.current
     val activeContentColor by animateColorAsState(
-        if (thinkingEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        lerp(MaterialTheme.colorScheme.onSurface,
+            if (thinkingEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, 0.64f),
         animationSpec = tween(150), label = "thinking-content-color"
     )
     Surface(
@@ -521,8 +524,9 @@ private fun ThinkingEffortButton(
             Spacer(Modifier.width(5.dp))
             Crossfade(targetState = if (thinkingEnabled) effort.id.uppercase() else "OFF",
                 animationSpec = tween(150), label = "thinking-label") { label ->
-                Text(text = label, style = if (glass) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                val style = if (glass) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge
+                Text(text = label, style = style.copy(shadow = textShadow),
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
         }
     }

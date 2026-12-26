@@ -30,7 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -65,30 +64,26 @@ fun ThinkingEffortSheet(
     onGuidanceEnabledChange: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val labelShadow = chatTextShadow(LocalPanelAppearance.current.thinkingPanelSeeThrough)
     var showEffortInfo by remember { mutableStateOf(false) }
     FloatingPanel(onDismiss = onDismiss, bottom = true, wide = true, tag = "thinking-sheet") {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(horizontal = 20.dp, vertical = 4.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Icon(IconThinking, contentDescription = null, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.size(12.dp))
-                Text(stringResource(R.string.thinking_mode), style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            ChatSelectorHeader(IconThinking, stringResource(R.string.thinking_mode), labelShadow) {
                 ThinkingGlassSwitch(thinkingEnabled, onThinkingEnabledChange, "thinking-mode-switch")
             }
-            Spacer(Modifier.height(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f))
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.thinking_effort), style = MaterialTheme.typography.titleSmall,
+                Text(stringResource(R.string.thinking_effort), style = MaterialTheme.typography.titleSmall.copy(shadow = labelShadow),
                     modifier = Modifier.weight(1f))
                 Text(if (thinkingEnabled) current.id.uppercase() else "OFF",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                    style = MaterialTheme.typography.labelLarge.copy(shadow = labelShadow),
+                    color = if (thinkingEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold)
                 var infoDragged by remember { mutableStateOf(false) }
                 val glass = LocalGlassEnabled.current && LocalGlassState.current != null
                 Box(Modifier.padding(start = 8.dp).size(36.dp)
@@ -104,23 +99,19 @@ fun ThinkingEffortSheet(
                 }
             }
             AnimatedThinkingEffortSelector(current, thinkingEnabled, onEffortChange = onEffortChange)
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f))
-            Row(verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(stringResource(R.string.thinking_guidance), style = MaterialTheme.typography.titleSmall)
-                }
+            Spacer(Modifier.height(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.thinking_guidance), style = MaterialTheme.typography.titleSmall.copy(shadow = labelShadow),
+                    modifier = Modifier.weight(1f))
                 ThinkingGlassSwitch(thinkingGuidanceEnabled, onGuidanceEnabledChange, "thinking-guidance-switch")
             }
             Text("用提示词引导非原生思考模型",
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("thinking-guidance-summary"),
                 maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                style = MaterialTheme.typography.bodySmall.copy(shadow = labelShadow), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("按当前 API 保存 · 仅展示实际返回的思考内容",
                 modifier = Modifier.testTag("thinking-save-note"),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f))
+                style = MaterialTheme.typography.labelMedium.copy(shadow = labelShadow), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
         }
     }

@@ -19,7 +19,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Hub
+import com.afyzfur.afyzhub.ui.chat.ChatSelectorHeader
+import com.afyzfur.afyzhub.ui.components.IconThinking
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -106,7 +109,8 @@ private fun PreviewCanvas(appearance: ChatAppearance, fallback: Brush, height: a
     val state = androidx.compose.runtime.remember { dev.chrisbanes.haze.HazeState() }
     androidx.compose.runtime.CompositionLocalProvider(
         com.afyzfur.afyzhub.ui.components.LocalGlassState provides state,
-        com.afyzfur.afyzhub.ui.components.LocalGlassEnabled provides appearance.condensedGlass
+        com.afyzfur.afyzhub.ui.components.LocalGlassEnabled provides appearance.condensedGlass,
+        com.afyzfur.afyzhub.ui.chat.LocalPanelAppearance provides appearance
     ) {
     Box(Modifier.fillMaxWidth().height(height).padding(horizontal = 12.dp).clip(AppShapeTokens.SettingsGroup)) {
         Box(Modifier.fillMaxSize().glassSource(0f).background(fallback)) {
@@ -220,26 +224,31 @@ internal fun FloatingPanelsPreview(appearance: ChatAppearance, modifier: Modifie
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), modifier = Modifier.padding(10.dp))
                     }
                 }
-                Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                    val strength = if (thinking) appearance.thinkingPanelSeeThrough else appearance.modelPanelSeeThrough
                     com.afyzfur.afyzhub.ui.chat.FloatingPanelPlate(
-                        glass = appearance.condensedGlass,
-                        transparency = if (thinking) appearance.thinkingPanelSeeThrough else appearance.modelPanelSeeThrough,
-                        modifier = Modifier.fillMaxWidth().testTag("preview-floating-plate"), contentPadding = 12.dp
+                        glass = appearance.condensedGlass, transparency = strength,
+                        modifier = Modifier.fillMaxWidth().testTag("preview-floating-plate"), selector = true
                     ) {
-                        Text(if (thinking) "思考设置" else "模型选择", style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        val labelShadow = com.afyzfur.afyzhub.ui.chat.chatTextShadow(strength)
+                        Box(Modifier.padding(horizontal = 20.dp)) {
+                            ChatSelectorHeader(if (thinking) IconThinking else Icons.Default.Hub,
+                                stringResource(if (thinking) R.string.thinking_mode else R.string.ui_4e769dd289db), labelShadow)
+                        }
                         if (thinking) {
-                            com.afyzfur.afyzhub.ui.chat.AnimatedThinkingEffortSelector(effort, true, feedbackEnabled = false) { effort = it }
+                            Box(Modifier.padding(horizontal = 20.dp)) {
+                                com.afyzfur.afyzhub.ui.chat.AnimatedThinkingEffortSelector(effort, true, feedbackEnabled = false) { effort = it }
+                            }
                         } else {
                             listOf("✓  GPT-4o", "    Claude Sonnet").forEachIndexed { index, name ->
                                 val selected = index == 0
                                 Text(name, Modifier.fillMaxWidth().padding(horizontal = 8.dp)
-                                    .glassControl(androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                                    .glassControl(AppShapeTokens.Pill,
                                         MaterialTheme.colorScheme.primaryContainer, enabled = false,
                                         quiet = true, selected = selected)
-                                    .padding(horizontal = if (appearance.condensedGlass) 12.dp else 8.dp, vertical = 8.dp),
-                                    fontWeight = if (appearance.condensedGlass && selected)
-                                        androidx.compose.ui.text.font.FontWeight.SemiBold else null)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    style = MaterialTheme.typography.bodyLarge.copy(shadow = labelShadow),
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
                             }
                         }
                     }

@@ -10,7 +10,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
-import com.afyzfur.afyzhub.ui.components.glassSource
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 import com.afyzfur.afyzhub.ui.components.GlassPlate
 import com.afyzfur.afyzhub.ui.components.LocalGlassEnabled
 import androidx.compose.ui.Modifier
@@ -68,6 +77,8 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
     val latestDismiss by rememberUpdatedState(onDismiss)
     val glass = bottom && LocalGlassEnabled.current
     val appearance = LocalPanelAppearance.current
+    val selector = tag == "model-picker-popup" || tag == "thinking-sheet"
+    val panelWidth = if (selector) config.screenWidthDp.dp - 24.dp else config.screenWidthDp.dp - 48.dp
     val transparency = when (tag) {
         "model-picker-popup" -> appearance.modelPanelSeeThrough
         "thinking-sheet" -> appearance.thinkingPanelSeeThrough
@@ -96,7 +107,7 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
             if (exiting) latestDismiss()
         }
         Box(Modifier
-            .width(if (wide) (config.screenWidthDp.dp - 48.dp).coerceAtMost(440.dp) else 268.dp.coerceAtMost(config.screenWidthDp.dp - 48.dp))
+            .width(if (wide) panelWidth.coerceAtMost(440.dp) else 268.dp.coerceAtMost(panelWidth))
             .heightIn(max = (config.screenHeightDp.dp - 128.dp).coerceAtLeast(180.dp))
             .onGloballyPositioned { placed = true }
             .testTag(tag)
@@ -111,7 +122,8 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
                 }
             }) {
             CompositionLocalProvider(LocalDismissFloatingPanel provides dismiss) {
-                FloatingPanelPlate(glass, if (bottom) transparency else 0f, contentPadding = contentPadding, content = content)
+                FloatingPanelPlate(glass, if (bottom) transparency else 0f, contentPadding = contentPadding,
+                    selector = selector, content = content)
             }
         }
     }
@@ -152,33 +164,62 @@ private fun GlassPanelWindow(provider: PopupPositionProvider, dismiss: () -> Uni
     }
 }
 
+/** On busy backgrounds separate the glyphs from the wallpaper without tinting the plate. */
+@Composable
+internal fun chatTextShadow(transmission: Float): Shadow {
+    if (transmission <= 0f) return Shadow.None
+    val contrast = if (MaterialTheme.colorScheme.onSurface.luminance() > 0.5f) Color.Black else Color.White
+    return Shadow(
+        color = contrast.copy(alpha = 0.32f + 0.68f * transmission.coerceIn(0f, 1f)),
+        offset = Offset.Zero, blurRadius = with(LocalDensity.current) { 1.dp.toPx() }
+    )
+}
+
+@Composable
+internal fun ChatSelectorHeader(icon: ImageVector, title: String, shadow: Shadow, trailing: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.copy(shadow = shadow),
+            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        trailing()
+    }
+}
+
 /** Shared plate used by live settings preview and real floating windows. */
 @Composable
 internal fun FloatingPanelPlate(glass: Boolean, transparency: Float, modifier: Modifier = Modifier,
-    contentPadding: Dp = 8.dp, content: @Composable ColumnScope.() -> Unit) {
+    contentPadding: Dp = 8.dp, selector: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     var childContact by remember { mutableStateOf(false) }
-    Box(modifier) {
-            val panelShape = RoundedCornerShape(24.dp)
-            if (glass) {
-                GlassPlate(panelShape, transparency, dragLimit = 10.dp, dragSuppressed = childContact) {
-                    CompositionLocalProvider(
-                        androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-                        com.afyzfur.afyzhub.ui.components.LocalGlassChildContact provides { childContact = it },
-                        LocalDismissFloatingPanel provides LocalDismissFloatingPanel.current
-                    ) {
-                        Column(Modifier.fillMaxWidth().clip(panelShape).padding(vertical = contentPadding), content = content)
-                    }
-                }
-            } else {
-                Surface(shape = panelShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1f - transparency),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                    shadowElevation = 8.dp) {
-                    CompositionLocalProvider(LocalDismissFloatingPanel provides LocalDismissFloatingPanel.current) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
-                    }
-                }
+    val shape = if (selector) AppShapeTokens.FloatingInputContainer else RoundedCornerShape(24.dp)
+    val colors = MaterialTheme.colorScheme
+    val useGlass = glass && com.afyzfur.afyzhub.ui.components.LocalGlassState.current != null
+    if (!selector && !useGlass) {
+        Box(modifier) {
+            Surface(shape = shape, color = colors.surfaceContainer.copy(alpha = 1f - transparency),
+                border = BorderStroke(0.5.dp, colors.outlineVariant.copy(alpha = 0.35f)), shadowElevation = 8.dp) {
+                Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
             }
+        }
+        return
+    }
+    val body: @Composable () -> Unit = {
+        CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides colors.onSurface,
+            com.afyzfur.afyzhub.ui.components.LocalGlassChildContact provides { childContact = it }
+        ) {
+            Column(Modifier.fillMaxWidth().clip(shape).padding(vertical = contentPadding), content = content)
+        }
+    }
+    Box(modifier) {
+        if (useGlass) {
+            // Like the top bubbles, sample wallpaper and messages, not the editor at z=2.
+            // A source limit also selects the input plate's tint, blur, rim and spring.
+            GlassPlate(shape, transparency, sourceLimit = if (selector) 2f else null,
+                dragLimit = if (selector) 8.dp else 10.dp, dragSuppressed = childContact) { body() }
+        } else {
+            Surface(shape = shape, color = colors.surfaceContainerHigh.copy(alpha = 1f - transparency), content = body)
+        }
     }
 }
 

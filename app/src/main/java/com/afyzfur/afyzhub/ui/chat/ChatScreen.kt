@@ -16,6 +16,9 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -602,6 +605,7 @@ internal fun ModelPickerSheet(
     modelName: String = ""
 ) {
     val activeId = store.active?.id
+    val labelShadow = chatTextShadow(LocalPanelAppearance.current.modelPanelSeeThrough)
     val glass = com.afyzfur.afyzhub.ui.components.LocalGlassEnabled.current
     var imageSettings by remember { mutableStateOf(false) }
     var manage by remember { mutableStateOf(false) }
@@ -621,50 +625,48 @@ internal fun ModelPickerSheet(
                 close()
             }
         }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = if (glass) 20.dp else 24.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
-        ) {
-            Text(
-                text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_4e769dd289db),
-                style = if (glass) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f)
-            )
-            TextButton(onClick = {
-                if (pending == null && !manage) {
-                    manage = true
-                    close()
+        Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 4.dp)) {
+            ChatSelectorHeader(Icons.Default.Hub, androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.ui_4e769dd289db), labelShadow) {
+                TextButton(onClick = {
+                    if (pending == null && !manage) {
+                        manage = true
+                        close()
+                    }
+                }) {
+                    Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(androidx.compose.ui.res.stringResource(com.afyzhub.chat.R.string.ui_8d9fe7d003c0),
+                        style = MaterialTheme.typography.labelLarge)
                 }
-            }) {
-                Icon(
-                    Icons.Default.Settings,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_8d9fe7d003c0), style = MaterialTheme.typography.labelMedium)
             }
         }
-        TextButton(onClick = { if (pending == null) { imageSettings = true; close() } }, modifier = Modifier.fillMaxWidth()) {
-            Text("当前模型生图设置 · $modelName", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(AppShapeTokens.Pill)
+                .clickable(enabled = pending == null && !manage) { imageSettings = true; close() }
+                .heightIn(min = 48.dp).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.Image, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Text("生图设置", style = MaterialTheme.typography.titleSmall.copy(shadow = labelShadow))
+            Spacer(Modifier.width(12.dp))
+            Text(modelName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall.copy(shadow = labelShadow),
+                maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp))
         }
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = if (glass) PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp)
-                else PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
         ) {
             store.profiles.forEach { profile ->
                 if (profile.effectiveSelectedModels.isNotEmpty()) {
                     item(key = "header-${profile.id}") {
                         Text(
                             text = profile.displayName,
-                            style = if (glass) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall,
-                            color = if (glass) MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current,
+                            style = MaterialTheme.typography.labelLarge.copy(shadow = labelShadow),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = if (glass) 12.dp else 8.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
                     items(
@@ -674,14 +676,13 @@ internal fun ModelPickerSheet(
                         val chosen = pending
                         val isSelected = if (chosen == null) profile.id == activeId && model == profile.effectiveModel
                             else profile.id == chosen.first && model == chosen.second
-                        val rowShape = if (glass) androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
-                            else AppShapeTokens.SettingsGroup
+                        val rowShape = AppShapeTokens.Pill
                         var optionDragged by remember { mutableStateOf(false) }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = if (glass) 1.dp else 3.dp)
+                                .padding(vertical = 1.dp)
                                 .glassControl(rowShape,
                                     if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                     onContactChange = { if (it) optionDragged = false }, onDrag = { optionDragged = true }, quiet = true, selected = isSelected)
@@ -698,12 +699,12 @@ internal fun ModelPickerSheet(
                                 }
                                 .padding(horizontal = 12.dp, vertical = 12.dp)
                         ) {
-                            ModelIcon(modelName = model, size = 24.dp)
+                            ModelIcon(modelName = model, size = 20.dp, bare = true)
                             Spacer(Modifier.width(12.dp))
                             Text(
                                 text = model,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = if (glass && isSelected) FontWeight.SemiBold else null,
+                                style = MaterialTheme.typography.bodyLarge.copy(shadow = labelShadow),
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
