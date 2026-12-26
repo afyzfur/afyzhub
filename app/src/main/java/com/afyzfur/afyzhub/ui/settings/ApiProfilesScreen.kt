@@ -187,15 +187,10 @@ private fun ProfileRow(
     onEdit: () -> Unit
 ) {
     // 卡片式行: 卡片主体点击进编辑, 右侧"使用/使用中"chip 切换生效。
-    // 之前整行点击都是切换生效, 想改配置反而难进去; 圆形单选钮
-    // 也与整体风格不搭——选中态用主题色卡片+文字标识表达
+    // 选中态只通过字重和右侧的“使用中”标识表达，卡片底色保持一致。
     Surface(
         onClick = onEdit,
-        color = if (selected) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLowest
-        },
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
         shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
         modifier = Modifier
             .fillMaxWidth()

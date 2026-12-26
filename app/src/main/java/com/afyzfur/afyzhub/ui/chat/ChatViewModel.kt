@@ -155,7 +155,7 @@ class ChatViewModel(
                 if (isFirstMessage) {
                     repository.renameConversation(
                         conversationId,
-                        fallbackTitle(com.afyzfur.afyzhub.data.image.ChatImages.text(text).ifBlank { "图片对话" })
+                        fallbackTitle(com.afyzfur.afyzhub.data.image.ChatImages.text(text).ifBlank { "附件对话" })
                     )
                 }
 
@@ -168,7 +168,7 @@ class ChatViewModel(
                         // 输入框继续处于禁用状态
                         launchMetadataUpdate(
                             conversationId = conversationId,
-                            userText = com.afyzfur.afyzhub.data.image.ChatImages.text(text).ifBlank { "用户发送了图片" },
+                            userText = com.afyzfur.afyzhub.data.image.ChatImages.text(text).ifBlank { "用户发送了附件" },
                             replyContent = reply.content,
                             needTitle = isFirstMessage
                         )
@@ -398,7 +398,7 @@ class ChatViewModel(
                     .onSuccess { reply ->
                         launchMetadataUpdate(
                             conversationId = conversationId,
-                            userText = com.afyzfur.afyzhub.data.image.ChatImages.text(text).ifBlank { "用户发送了图片" },
+                            userText = com.afyzfur.afyzhub.data.image.ChatImages.text(text).ifBlank { "用户发送了附件" },
                             replyContent = reply.content,
                             // 编辑重发一定不是首条消息，标题已经有了
                             needTitle = false

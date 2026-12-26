@@ -33,12 +33,28 @@ internal fun ChatImageStrip(content: String, onRemove: ((String) -> Unit)? = nul
 }
 @Composable
 internal fun ChatImageStrip(content: String, large: Boolean, onRemove: ((String) -> Unit)? = null) {
-    val ids = remember(content) { ChatImages.ids(content) }
+    val attachments = remember(content) { ChatImages.attachments(content) }
     var opened by remember { mutableStateOf<String?>(null) }
-    if (ids.isEmpty()) return
+    if (attachments.isEmpty()) return
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ids.forEach { id ->
+        attachments.forEach { item ->
+            val id = item.id
+            if (!item.isImage) {
+                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Row(Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.widthIn(max = 156.dp).padding(end = 6.dp)) {
+                            Text(item.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+                            Text(if (item.isVideo) "视频 · ${item.extension.uppercase()}" else if (item.extension == "pdf") "PDF 文档" else "文本文件",
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (onRemove != null) IconButton(onClick = { onRemove(id) }, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Default.Close, "移除附件 ${item.name}", modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+                return@forEach
+            }
             Box(Modifier.size(if (large) 180.dp else 80.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 SubcomposeAsyncImage(
                     model = ChatImages.file(id), contentDescription = null,

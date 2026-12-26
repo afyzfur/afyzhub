@@ -28,7 +28,8 @@ import coil.compose.AsyncImage
 fun ModelIcon(
     modelName: String,
     modifier: Modifier = Modifier,
-    size: Dp = 24.dp
+    size: Dp = 24.dp,
+    bare: Boolean = false
 ) {
     val asset = remember(modelName) { matchModelIcon(modelName) }
 
@@ -49,7 +50,7 @@ fun ModelIcon(
             modifier = modifier.size(size)
         )
     } else {
-        FallbackInitial(modelName = modelName, size = size, modifier = modifier)
+        FallbackInitial(modelName = modelName, size = size, modifier = modifier, bare = bare)
     }
 }
 
@@ -63,14 +64,15 @@ fun ModelIcon(
 private fun FallbackInitial(
     modelName: String,
     size: Dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier,
+    bare: Boolean
 ) {
     val initial = remember(modelName) {
         modelName.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "?"
     }
 
     Surface(
-        color = MaterialTheme.colorScheme.tertiaryContainer,
+        color = if (bare) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.tertiaryContainer,
         shape = CircleShape,
         modifier = modifier.size(size)
     ) {
@@ -78,7 +80,7 @@ private fun FallbackInitial(
             Text(
                 text = initial,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onTertiaryContainer
+                color = if (bare) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onTertiaryContainer
             )
         }
     }

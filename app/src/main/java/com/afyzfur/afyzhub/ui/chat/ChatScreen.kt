@@ -377,6 +377,9 @@ fun ChatScreen(
             conversationId = currentConversationId,
             onTopBarBounds = reportTopBarBounds,
             providerLabel = profileName,
+            attachmentProvider = settings.provider.takeIf {
+                settings.imageGeneration.resolved(it, settings.model, settings.baseUrl) == null
+            },
             modelName = settings.model,
             searchEngine = settings.searchEngine,
             thinkingEnabled = settings.thinkingEnabled,

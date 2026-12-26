@@ -42,6 +42,41 @@ class ChatImageRequestTest {
             assertEquals(assistant, expandChatImages(assistant, protocol, json) { error("unexpected read") })
         }
     }
+    @Test fun pdfAndTextUseProtocolBlocksAndAreRedacted() {
+        val pdf = ChatImages.Attachment(id, "pdf", "参考.pdf")
+        val txt = ChatImages.Attachment("12345678-1234-1234-1234-123456789abd", "txt", "notes.txt")
+        val draft = ChatImages.draft("问题\n", listOf(pdf, txt))
+        assertEquals("问题\n", ChatImages.editableText(draft))
+        assertEquals(listOf(txt), ChatImages.attachments(ChatImages.remove(draft, id)))
+        for (protocol in listOf("openai", "anthropic", "gemini")) {
+            val result = expandChatImages(body(protocol, draft), protocol, json, loadFile = {
+                if (it == pdf) "PDF_DATA" else "TEXT_DATA"
+            }) { error("unexpected image") }
+            assertFalse(result.contains("afyzhub-file:"))
+            assertTrue(result.contains(when (protocol) {
+                "openai" -> "file_data"
+                "anthropic" -> "document"
+                else -> "inlineData"
+            }))
+            for (payload in listOf("TEXT_DATA", "PDF_DATA")) {
+                assertTrue(result.contains(payload))
+                assertFalse(redactRequestBody(result).orEmpty().contains(payload))
+            }
+        }
+    }
+
+    @Test fun videoIsInlineOnlyForGemini() {
+        val video = ChatImages.Attachment(id, "mp4", "clip.mp4").reference
+        val result = expandChatImages(body("gemini", video), "gemini", json, loadFile = { "VIDEO_DATA" }) { error("unexpected image") }
+        assertTrue(result.contains("video/mp4"))
+        assertTrue(result.contains("VIDEO_DATA"))
+        assertFalse(redactRequestBody(result).orEmpty().contains("VIDEO_DATA"))
+        val failure = runCatching {
+            expandChatImages(body("openai", video), "openai", json, loadFile = { error("unexpected read") }) { error("unexpected image") }
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+    }
+
     @Test fun imageOnlyAndMultipleImagesRemainValid() {
         val second = "12345678-1234-1234-1234-123456789abd"
         val expanded = expandChatImages(body("openai", ChatImages.reference(id) + "\n" + ChatImages.reference(second)), "openai", json) { "IMAGE" }

@@ -30,6 +30,7 @@ class ImageGenerationService(client: OkHttpClient) {
         options.validate()
         val mode = options.resolved(settings.provider, settings.model, settings.baseUrl) ?: error("尚未选择生图方式")
         val user = turns.lastOrNull { it.role == "user" } ?: error("没有生图提示词")
+        require(ChatImages.attachments(user.content).all { it.isImage }) { "生图模式只能使用图片附件，请移除文件或视频" }
         val prompt = ChatImages.text(user.content).ifBlank { "请根据参考图片生成图片" }
         val refs = ChatImages.ids(user.content)
         require(refs.size <= 4) { "最多使用 4 张参考图片" }

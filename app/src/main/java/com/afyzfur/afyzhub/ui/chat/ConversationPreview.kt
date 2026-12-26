@@ -23,7 +23,10 @@ const val THINKING_PREVIEW = "正在总结…"
  */
 fun previewOf(raw: String): String {
     val readable = com.afyzfur.afyzhub.data.image.ChatImages.text(raw)
-    if (readable.isEmpty() && com.afyzfur.afyzhub.data.image.ChatImages.ids(raw).isNotEmpty()) return "[图片]"
+    if (readable.isEmpty()) {
+        val attachment = com.afyzfur.afyzhub.data.image.ChatImages.attachments(raw).firstOrNull()
+        if (attachment != null) return if (attachment.isImage) "[图片]" else "[${if (attachment.isVideo) "视频" else "文件"}] ${attachment.name}"
+    }
     val parsed = parseThinking(readable)
     val answer = parsed.answer.trim()
     if (answer.isNotEmpty()) return answer.flattenLines()

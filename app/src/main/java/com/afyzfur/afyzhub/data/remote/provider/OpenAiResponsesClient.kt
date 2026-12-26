@@ -26,10 +26,19 @@ class OpenAiResponsesClient(private val transport: Transport, private val json: 
             val content = item.getValue("content")
             val mapped = if (content is JsonArray) JsonArray(content.map { part ->
                 val block = part.jsonObject
-                if (block["type"]?.jsonPrimitive?.content == "image_url") buildJsonObject {
-                    put("type", "input_image")
-                    put("image_url", block.getValue("image_url").jsonObject.getValue("url"))
-                } else buildJsonObject { put("type", "input_text"); put("text", block.getValue("text")) }
+                when (block["type"]?.jsonPrimitive?.content) {
+                    "image_url" -> buildJsonObject {
+                        put("type", "input_image")
+                        put("image_url", block.getValue("image_url").jsonObject.getValue("url"))
+                    }
+                    "file" -> buildJsonObject {
+                        put("type", "input_file")
+                        val file = block.getValue("file").jsonObject
+                        put("filename", file.getValue("filename"))
+                        put("file_data", file.getValue("file_data"))
+                    }
+                    else -> buildJsonObject { put("type", "input_text"); put("text", block.getValue("text")) }
+                }
             }) else content
             JsonObject(item + ("content" to mapped))
         }

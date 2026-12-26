@@ -324,7 +324,7 @@ private fun LogCard(
     var expanded by rememberSaveable(entry.id) { mutableStateOf(false) }
     val cardInteractionSource = remember { MutableInteractionSource() }
     Surface(
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
         shape = AppShapeTokens.SettingsGroup,
         modifier = Modifier
             .fillMaxWidth()

@@ -3,8 +3,16 @@ package com.afyzfur.afyzhub.ui.chat
 import com.afyzfur.afyzhub.data.image.ChatImages
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.content.ActivityNotFoundException
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.afyzfur.afyzhub.domain.model.AiProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
@@ -18,7 +26,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.BorderStroke
 import com.afyzfur.afyzhub.ui.components.IconThinking
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
@@ -35,7 +42,6 @@ import androidx.compose.ui.text.font.FontWeight
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -44,7 +50,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Icon
-import android.content.ActivityNotFoundException
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -131,7 +141,8 @@ fun ChatInputBar(
     applyWindowInsets: Boolean = true,
     modifier: Modifier = Modifier,
     onSurfacePositioned: (LayoutCoordinates) -> Unit = {},
-    conversationKey: Long? = null
+    conversationKey: Long? = null,
+    attachmentProvider: AiProvider? = null
 ) {
     val reportBounds = LocalInputSurfaceBounds.current
     androidx.compose.runtime.DisposableEffect(reportBounds) { onDispose { reportBounds(null) } }
@@ -166,59 +177,73 @@ fun ChatInputBar(
     val latestKey by rememberUpdatedState(conversationKey)
     val latestLoading by rememberUpdatedState(isLoading)
     var importing by remember { mutableStateOf(false) }
-    var imageError by remember { mutableStateOf<String?>(null) }
-    var pickerKey by remember { mutableStateOf<Long?>(null) }
-    var attachmentMenu by remember { mutableStateOf(false) }
-    var cameraUri by remember { mutableStateOf<Uri?>(null) }
-    val appendImportedImage: (Uri) -> Unit = { uri ->
-        if (!importing && pickerKey == latestKey && !latestLoading && ChatImages.ids(latestValue).size < 4) {
-            val origin = latestKey
-            importing = true
-            imageError = null
-            importScope.launch {
-                try {
-                    val imported = ChatImages.import(context, uri)
-                    if (origin == latestKey && !latestLoading) latestChange(latestValue + "\\n" + ChatImages.reference(imported))
-                    else ChatImages.file(imported).delete()
-                } catch (e: CancellationException) { throw e }
-                catch (e: Exception) { imageError = e.message ?: "图片添加失败，请重试" }
-                finally { importing = false }
+    var attachmentError by remember(conversationKey) { mutableStateOf<String?>(null) }
+    var pickerKey by rememberSaveable { mutableStateOf<Long?>(null) }
+    var attachmentMenu by remember(conversationKey) { mutableStateOf(false) }
+    var cameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val attachments = remember(value) { ChatImages.attachments(value) }
+    val unsupported = when {
+        attachmentProvider == null && attachments.any { !it.isImage } -> "生图模式只支持图片，请移除文件或视频"
+        attachmentProvider != AiProvider.GEMINI && attachments.any { it.isVideo } -> "视频需要使用支持视频的 Gemini 协议模型"
+        else -> null
+    }
+    fun importAttachments(uris: List<Uri>, kind: String, camera: Uri? = null) {
+        if (uris.isEmpty() || importing || pickerKey != latestKey || latestLoading) {
+            camera?.let { context.contentResolver.delete(it, null, null) }
+            return
+        }
+        val origin = latestKey
+        importing = true
+        attachmentError = null
+        importScope.launch {
+            val imported = mutableListOf<ChatImages.Attachment>()
+            try {
+                require(uris.size + ChatImages.attachments(latestValue).size <= 4) { "每条消息最多添加 4 个附件" }
+                uris.forEach { uri ->
+                    imported += if (kind == "image") {
+                        ChatImages.Attachment(ChatImages.import(context, uri), "jpg", "图片附件")
+                    } else ChatImages.importFile(context, uri, video = kind == "video")
+                }
+                if (origin == latestKey && !latestLoading) {
+                    val combined = ChatImages.attachments(latestValue) + imported
+                    require(combined.size <= 4) { "每条消息最多添加 4 个附件" }
+                    latestChange(ChatImages.draft(ChatImages.editableText(latestValue), combined))
+                    imported.clear()
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { if (origin == latestKey) attachmentError = e.message ?: "附件添加失败，请重试" }
+            finally {
+                imported.forEach { it.file().delete() }
+                importing = false
+                camera?.let { context.contentResolver.delete(it, null, null) }
             }
         }
     }
     val cameraPicker = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val uri = cameraUri
         cameraUri = null
-        if (ok && uri != null) appendImportedImage(uri)
+        if (uri != null) importAttachments(if (ok) listOf(uri) else emptyList(), "image", uri)
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        if (uris.isNotEmpty() && !importing && pickerKey == latestKey && !latestLoading) {
-            val origin = latestKey
-            val room = 4 - ChatImages.ids(latestValue).size
-            if (uris.size > room) {
-                imageError = "每条消息最多添加 4 张图片"
-            } else {
-                importing = true
-                imageError = null
-                importScope.launch {
-                    val imported = mutableListOf<String>()
-                    try {
-                        uris.forEach { imported += ChatImages.import(context, it) }
-                        if (origin == latestKey && !latestLoading) {
-                            latestChange(latestValue + "\n" + imported.joinToString("\n") { ChatImages.reference(it) })
-                            imported.clear()
-                        }
-                    } catch (e: CancellationException) { throw e }
-                    catch (e: Exception) { imageError = e.message ?: "图片添加失败，请重试" }
-                    finally {
-                        imported.forEach { ChatImages.file(it).delete() }
-                        importing = false
-                    }
-                }
-            }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { importAttachments(it, "image") }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { importAttachments(listOf(it), "file") }
+    }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { importAttachments(listOf(it), "video") }
+    }
+    fun launchPicker(launch: () -> Unit) {
+        attachmentMenu = false
+        pickerKey = conversationKey
+        attachmentError = null
+        try {
+            launch()
+        } catch (e: Exception) {
+            cameraUri?.let { context.contentResolver.delete(it, null, null) }
+            cameraUri = null
+            attachmentError = if (e is ActivityNotFoundException) "未找到可用的相机或文件选择器" else "无法打开附件，请重试"
         }
     }
-    val canSend = value.isNotBlank() && !isLoading && !importing
+    val canSend = value.isNotBlank() && !isLoading && !importing && unsupported == null
 
     // 强度是"透多少"，alpha 取其反。不设下界：用户把强度拉满时
     // 就该是全透
@@ -291,11 +316,12 @@ fun ChatInputBar(
         ) {
 
             ChatImageStrip(value, if (isLoading || importing || previewOnly) null else { id ->
+                attachmentError = null
                 onValueChange(ChatImages.remove(value, id))
             })
-            if (importing || imageError != null) Text(
-                text = if (importing) "正在处理图片…" else imageError.orEmpty(),
-                color = if (imageError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            if (importing || attachmentError != null || unsupported != null) Text(
+                text = if (importing) "正在处理附件…" else unsupported ?: attachmentError.orEmpty(),
+                color = if (importing) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
             )
@@ -303,10 +329,7 @@ fun ChatInputBar(
             // 后者自带的 label / indicator / 内边距无法与容器化布局对齐
             BasicTextField(
                 value = ChatImages.editableText(value),
-                onValueChange = { text ->
-                    val images = ChatImages.ids(value)
-                    onValueChange(if (images.isEmpty()) text else text + "\n" + images.joinToString("\n") { ChatImages.reference(it) })
-                },
+                onValueChange = { text -> onValueChange(ChatImages.draft(text, attachments)) },
                 enabled = !isLoading && !previewOnly,
                 textStyle = LocalTextStyle.current.merge(
                     MaterialTheme.typography.bodyLarge.copy(
@@ -345,17 +368,17 @@ fun ChatInputBar(
                     .fillMaxWidth()
                     .padding(start = 20.dp, end = 12.dp, bottom = 8.dp)
             ) {
-                Spacer(Modifier.width(8.dp))
                 // 模型与思考只保留图标/文字，不再铺独立底板；发送按钮仍保留强调底色。
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
+                        .size(secondaryControlHeight)
                         .testTag("model-picker-button")
-                        .inputControlGlass(
+                        .semantics { contentDescription = "切换模型：${modelName.ifBlank { providerLabel }}" }
+                        .glassControl(
                             AppShapeTokens.CircleButton,
                             Color.Transparent,
-                            !isLoading && !previewOnly,
+                            enabled = !isLoading && !previewOnly,
                             onContactChange = { controlContact = it; if (it) modelDragged = false },
                             onDrag = { modelDragged = true },
                             paintSurface = false
@@ -366,9 +389,9 @@ fun ChatInputBar(
                             enabled = !isLoading && !previewOnly,
                             onClick = { if (!glass || !modelDragged) { feedbackView.selectionTick(); onPickModel() } }
                         )
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .alpha(if (isLoading || previewOnly) 0.5f else 1f)
                 ) {
-                    ModelIcon(modelName = modelName, size = 18.dp)
+                    ModelIcon(modelName = modelName, size = 20.dp, modifier = Modifier.testTag("model-button-content"), bare = true)
                 }
 
                 Spacer(Modifier.width(8.dp))
@@ -384,8 +407,8 @@ fun ChatInputBar(
 
                 Spacer(Modifier.width(8.dp))
 
-                if (statusLabel.isNotEmpty()) {
-                    Text(
+                Box(Modifier.weight(1f)) {
+                    if (statusLabel.isNotEmpty()) Text(
                         text = statusLabel,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
@@ -394,44 +417,40 @@ fun ChatInputBar(
                         modifier = Modifier.padding(horizontal = 6.dp)
                     )
                 }
-                Spacer(modifier = Modifier.weight(1f))
-
                 Box {
                     IconButton(
                         onClick = { attachmentMenu = true },
-                        enabled = !isLoading && !importing && !previewOnly && ChatImages.ids(value).size < 4,
-                        modifier = Modifier.size(34.dp).testTag("attach-menu-button")
-                    ) { Icon(Icons.Default.AttachFile, "添加附件", modifier = Modifier.size(20.dp)) }
-                    DropdownMenu(
-                        expanded = attachmentMenu,
-                        onDismissRequest = { attachmentMenu = false }
-                    ) {
+                        enabled = !isLoading && !importing && !previewOnly && attachments.size < 4,
+                        modifier = Modifier.size(40.dp).testTag("attach-menu-button")
+                    ) { Icon(Icons.Default.Add, "添加附件", modifier = Modifier.size(24.dp)) }
+                    DropdownMenu(expanded = attachmentMenu, onDismissRequest = { attachmentMenu = false }) {
                         DropdownMenuItem(
                             text = { Text("图片") },
-                            leadingIcon = { Icon(Icons.Default.AttachFile, null) },
-                            onClick = {
-                                attachmentMenu = false
-                                pickerKey = conversationKey
-                                picker.launch("image/*")
-                            }
+                            leadingIcon = { Icon(Icons.Default.Image, null) },
+                            onClick = { launchPicker { picker.launch("image/*") } }
                         )
                         DropdownMenuItem(
                             text = { Text("拍照") },
                             leadingIcon = { Icon(Icons.Default.CameraAlt, null) },
-                            onClick = {
-                                attachmentMenu = false
+                            onClick = { launchPicker {
                                 val file = File(context.cacheDir, "shared_images").apply { mkdirs() }
-                                    .resolve("camera-${System.currentTimeMillis()}.jpg")
+                                    .resolve("camera-${java.util.UUID.randomUUID()}.jpg")
                                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.images", file)
                                 cameraUri = uri
-                                pickerKey = conversationKey
-                                try {
-                                    cameraPicker.launch(uri)
-                                } catch (_: ActivityNotFoundException) {
-                                    cameraUri = null
-                                    imageError = "未找到可用的相机"
-                                }
-                            }
+                                cameraPicker.launch(uri)
+                            } }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (attachmentProvider == null) "文件（生图不可用）" else "文件 · PDF / 文本") },
+                            leadingIcon = { Icon(Icons.Default.AttachFile, null) },
+                            enabled = attachmentProvider != null,
+                            onClick = { launchPicker { filePicker.launch(arrayOf("application/pdf", "text/*", "application/json")) } }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (attachmentProvider == AiProvider.GEMINI) "视频 · 最大 8 MB" else "视频（需 Gemini 对话）") },
+                            leadingIcon = { Icon(Icons.Default.Videocam, null) },
+                            enabled = attachmentProvider == AiProvider.GEMINI,
+                            onClick = { launchPicker { videoPicker.launch(arrayOf("video/mp4", "video/webm", "video/quicktime")) } }
                         )
                     }
                 }
@@ -453,8 +472,7 @@ fun ChatInputBar(
 /**
  * 思考程度按钮。
  *
- * 点击打开悬浮设置。开/关保留统一强调底色，仅文字对比度和档位标签
- * 以短渐变区分，避免 OFF 边框突然出现。
+ * 点击打开悬浮设置。在透明底板上通过前景色和档位标签渐变区分开关。
  */
 @Composable
 private fun ThinkingEffortButton(
@@ -466,29 +484,20 @@ private fun ThinkingEffortButton(
     onContactChange: (Boolean) -> Unit = {}
 ) {
     var dragged by remember { mutableStateOf(false) }
-    val active = thinkingEnabled
-
     val glass = LocalGlassEnabled.current
-    val activeColor by animateColorAsState(
-        if (!glass || active) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.lerp(
-            MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surfaceContainerHigh, 0.40f),
-        animationSpec = tween(150), label = "thinking-surface-color")
     val activeContentColor by animateColorAsState(
-        if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
+        if (thinkingEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = tween(150), label = "thinking-content-color"
     )
-
-
     Surface(
-        color = if (glass) Color.Transparent else activeColor,
+        color = Color.Transparent,
         contentColor = activeContentColor,
         shape = AppShapeTokens.Pill,
-        border = null,
         modifier = Modifier
             .testTag("thinking-effort-button")
-            .then(if (glass) Modifier.height(controlHeight) else Modifier)
-            .inputControlGlass(AppShapeTokens.Pill, activeColor, enabled,
-                { onContactChange(it); if (it) dragged = false }, { dragged = true })
+            .heightIn(min = controlHeight)
+            .glassControl(AppShapeTokens.Pill, Color.Transparent, enabled,
+                { onContactChange(it); if (it) dragged = false }, { dragged = true }, paintSurface = false)
             .alpha(if (enabled) 1f else 0.5f)
             .clip(AppShapeTokens.Pill)
             .clickable(interactionSource = remember { MutableInteractionSource() },
@@ -592,8 +601,7 @@ private fun SendButton(
 private fun Modifier.inputControlGlass(shape: androidx.compose.ui.graphics.Shape,
     tint: Color, enabled: Boolean, onContactChange: (Boolean) -> Unit, onDrag: () -> Unit = {}): Modifier {
     if (!LocalGlassEnabled.current) return this
-    // All three input actions share one tonal skin. Theme colors carry contrast;
-    // highlight and shade strength stay identical in light and dark palettes.
+    // Only send/stop keeps a tonal skin; model and thinking use drag feedback alone.
     val top = androidx.compose.ui.graphics.lerp(tint, Color.White, 0.12f)
     val bottom = androidx.compose.ui.graphics.lerp(tint, Color.Black, 0.06f)
     return glassControl(shape, tint, enabled, onContactChange, onDrag,

@@ -278,7 +278,7 @@ internal fun buildTranscript(messages: List<MessageEntity>, limit: Int): Pair<St
     var hasText = false
     for (message in messages) {
         val text = when (message.role) {
-            Constants.ROLE_USER -> message.content.trim().take(USER_MESSAGE_LIMIT)
+            Constants.ROLE_USER -> com.afyzfur.afyzhub.data.image.ChatImages.text(message.content).take(USER_MESSAGE_LIMIT)
             Constants.ROLE_ASSISTANT -> stripSearchSources(parseThinking(message.content).answer).trim().take(ASSISTANT_MESSAGE_LIMIT)
             else -> ""
         }

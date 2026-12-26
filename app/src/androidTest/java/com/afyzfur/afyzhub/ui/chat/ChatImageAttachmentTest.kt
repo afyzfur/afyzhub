@@ -18,6 +18,25 @@ import java.io.File
 class ChatImageAttachmentTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun textFileIsImportedAndRemovable() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        ChatImages.initialize(context)
+        val dir = File(context.cacheDir, "shared_images").apply { mkdirs() }
+        val source = File.createTempFile("notes", ".txt", dir)
+        try {
+            source.writeText("示例内容")
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.images", source)
+            val item = ChatImages.importFile(context, uri, video = false)
+            try {
+                assertEquals("示例内容", item.file().readText())
+                var removed: String? = null
+                compose.setContent { MaterialTheme { ChatImageStrip(item.reference) { removed = it } } }
+                compose.onNodeWithContentDescription("移除附件 ${source.name}").performClick()
+                compose.runOnIdle { assertEquals(item.id, removed) }
+            } finally { item.file().delete() }
+        } finally { source.delete() }
+    }
+
     @Test fun importedImagePersistsAndCanBePreviewedAndRemoved() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         ChatImages.initialize(context)

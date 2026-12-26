@@ -216,7 +216,7 @@ class ChatRepositoryImpl(
                     "\n" + SEARCH_SOURCES_CLOSE
                 // 用户原始问题: 搜索查询词可能比问题窄(模型缩写), 回答必须
                 // 覆盖完整需求。从上下文取最后一条 user 轮, retry 路径同样有效。
-                val originalQuestion = context.originalQuestion ?: searchQuery
+                val originalQuestion = context.originalQuestion?.let { com.afyzfur.afyzhub.data.image.ChatImages.text(it) }?.ifBlank { searchQuery } ?: searchQuery
                 val searchEvent = searchTimelinePrefix(reply)
                 val searchedTurns = turns + listOf(
                     // 第二轮请求的 assistant 历史: 保留第一轮原始内容(含搜索
