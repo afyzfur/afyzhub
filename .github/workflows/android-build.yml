@@ -208,10 +208,8 @@ jobs:
           REPO_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
           {
             printf '\n---\n\n'
-            printf '**本 APK 对应源码**：[下载 ZIP](%s/archive/%s.zip) · [浏览提交 `%s`](%s/tree/%s) · [AGPL-3.0-only](%s/blob/%s/LICENSE)\n\n' \
-              "$REPO_URL" "$GITHUB_SHA" "$GITHUB_SHA" "$REPO_URL" "$GITHUB_SHA" "$REPO_URL" "$GITHUB_SHA"
-            printf '请使用上方链接，而非滚动标签的自动归档。全部更新记录见 [CHANGELOG.md](%s/blob/%s/CHANGELOG.md)。\n' \
-              "$REPO_URL" "$GITHUB_SHA"
+            printf '[本版源码（ZIP）](%s/archive/%s.zip) · [完整更新日志](%s/blob/%s/CHANGELOG.md)\n' \
+              "$REPO_URL" "$GITHUB_SHA" "$REPO_URL" "$GITHUB_SHA"
           } >> release-notes.md
           # Upload the canonical APK first; only after success update notes and remove stale APK assets.
           ASSET="AfyzHub-${APP_VERSION}.apk"

@@ -126,7 +126,7 @@ dependencies {
     // DataStore
     implementation(libs.androidx.datastore.preferences)
 
-    // Coil 仍用于聊天图片、头像和联网来源图标；模型标记由 ModelIcon 直接绘制。
+    // Coil 用于聊天图片、头像和联网来源图标。
     implementation(libs.coil.compose)
     implementation(libs.androidx.compose.material.icons.extended)
 

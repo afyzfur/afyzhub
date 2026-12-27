@@ -5,13 +5,21 @@ relicense third-party software, fonts, trademarks or artwork.
 
 First-party model marks
 -----------------------
-AfyzHub draws model-family symbols locally with its own vector drawing
-code. Unknown models use the orbit-and-initial mark. Names and symbols
-identify services; rights in brand designs and trademarks remain with
-their respective owners. No affiliation or endorsement is implied.
+AfyzHub supplies the name matcher and the orbit-and-initial fallback for
+unknown models. The following brand artwork is not first-party work.
 
-Historical references (not bundled model artwork)
--------------------------------------------------
+Model logo artwork
+------------------
+The model_*.webp resources in app/src/main/res/drawable-nodpi/ come directly
+from @lobehub/icons-static-webp 2.11.0 (light/ and dark/), not from RikkaHub.
+Source: https://www.npmjs.com/package/@lobehub/icons-static-webp/v/2.11.0
+Project: https://github.com/lobehub/lobe-icons
+Copyright (c) 2023 LobeHub. MIT license: LICENSES/MIT-LobeHub.txt.
+Names and symbols identify services. Rights in brand designs and trademarks
+remain with their respective owners. No affiliation or endorsement is implied.
+
+Historical references (former SVG set)
+--------------------------------------
 Commit 64edb56958b7cc093517f55534116c4bffed9073 recorded SVGs from
 RikkaHub (https://github.com/rikkahub/rikkahub, AGPL v3). Its matcher
 referenced LobeHub icons (https://github.com/lobehub/lobe-icons,

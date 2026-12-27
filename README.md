@@ -127,7 +127,7 @@ AfyzHub 原作者：[afyzfur](https://github.com/afyzfur) · Copyright © 2026 a
 
 [原始仓库](https://github.com/afyzfur/afyzhub) · [署名声明](NOTICE) · [GNU AGPL v3](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES)
 
-自 2026-12-27 许可迁移提交起，AfyzHub 自有代码采用 **AGPL-3.0-only**（仅第 3 版），不提供任何担保。迁移前的最后一个提交是 [22361a18](https://github.com/afyzfur/afyzhub/tree/22361a18a15165d473e0fb5f8fe9965245b2fbda)。已按 Apache 2.0 授出的权利不受影响；第三方代码和字体仍遵循各自许可。开发版版本号会复用，请以提交记录为准。
+自 2026-12-27 许可迁移提交起，AfyzHub 自有代码采用 **AGPL-3.0-only**（仅第 3 版），不提供任何担保。迁移前的最后一个提交是 [22361a18](https://github.com/afyzfur/afyzhub/tree/22361a18a15165d473e0fb5f8fe9965245b2fbda)。已按 Apache 2.0 授出的权利不受影响；第三方代码、字体和品牌图标仍遵循各自许可。开发版版本号会复用，请以提交记录为准。
 
 分发修改版时须按许可证保留适用声明、显著标注改动和日期，并按第 5、6 条为受覆盖的作品提供相应许可和完整对应源码。若修改版支持用户远程网络交互，还须按第 13 条向这些用户显著提供免费获取对应源码的方式。
 

@@ -6,25 +6,27 @@ package com.afyzfur.afyzhub.ui.components
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import android.graphics.BitmapFactory
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** 已识别的系列直接绘制透明矢量图，未知型号才显示轨道首字。 */
+/** 已识别的系列使用本地品牌图标，未知型号才显示轨道首字。 */
 @Composable
 fun ModelIcon(
     modelName: String,
@@ -36,10 +38,17 @@ fun ModelIcon(
     val colors = MaterialTheme.colorScheme
     val dark = colors.surface.luminance() < 0.4f
     if (kind != null) {
-        Canvas(modifier.size(size)) {
-            drawModelLogo(kind, colors.onSurface, dark)
+        val resources = LocalContext.current.resources
+        val logo = kind.logoResource(dark)
+        // 640px 源图在列表中只显示 20–24dp，解码时缩小，避免每个位置持有完整位图。
+        val bitmap = remember(resources, logo) {
+            val options = BitmapFactory.Options().apply { inSampleSize = 4 }
+            BitmapFactory.decodeResource(resources, logo, options)?.asImageBitmap()
         }
-        return
+        if (bitmap != null) {
+            Image(bitmap = bitmap, contentDescription = null, modifier = modifier.size(size))
+            return
+        }
     }
 
     val mark = remember(modelName) { modelInitial(modelName) }
@@ -62,10 +71,11 @@ fun ModelIcon(
         val radius = d * 0.445f
         drawArc(
             color = accent, startAngle = angle + 31f, sweepAngle = 298f, useCenter = false,
-            topLeft = center - Offset(radius, radius), size = Size(radius * 2, radius * 2),
+            topLeft = center - androidx.compose.ui.geometry.Offset(radius, radius),
+            size = androidx.compose.ui.geometry.Size(radius * 2, radius * 2),
             style = Stroke(width = d * 0.065f, cap = StrokeCap.Round)
         )
-        val direction = Offset(cos(radians).toFloat(), sin(radians).toFloat())
+        val direction = androidx.compose.ui.geometry.Offset(cos(radians).toFloat(), sin(radians).toFloat())
         drawCircle(accent, d * 0.076f, center + direction * (d * 0.42f))
         paint.textSize = d * 0.55f
         paint.textSize *= (d * 0.68f / paint.measureText(mark)).coerceAtMost(1f)
