@@ -1,0 +1,26 @@
+package com.afyzfur.afyzhub.ui.settings
+
+import android.content.Context
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class AttributionTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun aboutAndPackagedNoticesIdentifyTheOriginalProject() {
+        val assets = ApplicationProvider.getApplicationContext<Context>().assets
+        val notice = assets.open("NOTICE").bufferedReader().use { it.readText() }
+        assertTrue(notice.contains("Copyright 2026 afyzfur"))
+        assertTrue(notice.contains("https://github.com/afyzfur/afyzhub"))
+        assertTrue(assets.open("LICENSE").bufferedReader().use { it.readText() }.contains("Version 2.0, January 2004"))
+        compose.setContent { MaterialTheme { AboutSettingsScreen({}, {}) } }
+        compose.onNodeWithText("原作者 · afyzfur").assertIsDisplayed()
+        compose.onNodeWithText("github.com/afyzfur/afyzhub").assertIsDisplayed()
+    }
+}

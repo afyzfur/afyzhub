@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 afyzfur
+// SPDX-License-Identifier: Apache-2.0
+// AfyzHub — https://github.com/afyzfur/afyzhub
+
 package com.afyzfur.afyzhub.ui.components
 
 import android.os.Build

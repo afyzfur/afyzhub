@@ -159,8 +159,16 @@ val syncChangelog by tasks.registering(Copy::class) {
     into(layout.projectDirectory.dir("src/main/assets"))
 }
 
+// 从仓库原件生成 APK 内的署名和许可文件，不在源码目录维护副本。
+val attributionAssets = layout.buildDirectory.dir("generated/attributionAssets")
+val syncAttribution by tasks.registering(Sync::class) {
+    from(rootProject.file("NOTICE"), rootProject.file("LICENSE"))
+    into(attributionAssets)
+}
+android.sourceSets.getByName("main").assets.srcDir(attributionAssets)
+
 tasks.named("preBuild") {
-    dependsOn(syncChangelog)
+    dependsOn(syncChangelog, syncAttribution)
 }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 

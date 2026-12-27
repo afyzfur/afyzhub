@@ -121,7 +121,13 @@ PR 不读取签名凭据。安装标识与 namespace 保持 `com.afyzhub.chat`�
 
 **项目文档**　[版本状态](docs/v0.4.0-plan.md) · [发布规范](docs/releasing.md) · [审查记录](docs/audit-21-items.md) · [UI 设计稿](docs/ui-redesign.md)
 
-**开源协议**　[Apache License 2.0](LICENSE)
+## 作者与许可
+
+AfyzHub 原作者：[afyzfur](https://github.com/afyzfur) · Copyright © 2026 afyzfur
+
+[原始仓库](https://github.com/afyzfur/afyzhub) · [署名声明](NOTICE) · [Apache License 2.0](LICENSE)
+
+本项目依据 Apache 2.0 许可使用、修改和再分发。再分发时请随附许可证，在修改过的文件中显著标明改动，并按第 4 条保留适用的版权和署名声明。第三方组件和素材遵循各自的许可。
 
 ---
 

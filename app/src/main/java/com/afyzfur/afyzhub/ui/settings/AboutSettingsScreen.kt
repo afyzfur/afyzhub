@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,10 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.afyzfur.afyzhub.ProjectAttribution
 import com.afyzhub.chat.BuildConfig
 
 /**
- * 关于子页面：版本与项目链接。
+ * 关于子页面：版本、原作者与项目链接。
  */
 @Composable
 fun AboutSettingsScreen(
@@ -69,10 +71,17 @@ fun AboutSettingsScreen(
 
                 SettingsGroup {
                     SettingsNavItem(
+                        icon = Icons.Default.Person,
+                        title = "原作者 · ${ProjectAttribution.AUTHOR}",
+                        subtitle = "${ProjectAttribution.COPYRIGHT} · Apache License 2.0",
+                        onClick = { openUrl(ProjectAttribution.AUTHOR_URL) }
+                    )
+                    SettingsItemDivider()
+                    SettingsNavItem(
                         icon = Icons.Default.Share,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_1bc5d1cb9ee7),
-                        subtitle = REPO_URL.removePrefix("https://"),
-                        onClick = { openUrl(REPO_URL) }
+                        subtitle = ProjectAttribution.PROJECT_URL.removePrefix("https://"),
+                        onClick = { openUrl(ProjectAttribution.PROJECT_URL) }
                     )
                     SettingsItemDivider()
                     SettingsNavItem(
@@ -99,4 +108,3 @@ fun AboutSettingsScreen(
     }
 }
 
-private const val REPO_URL = "https://github.com/afyzfur/afyzhub"
