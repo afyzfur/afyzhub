@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 afyzfur
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: AGPL-3.0-only
 // AfyzHub — https://github.com/afyzfur/afyzhub
 
 package com.afyzfur.afyzhub
@@ -7,7 +7,6 @@ package com.afyzfur.afyzhub
 import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
-import coil.decode.SvgDecoder
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import com.afyzfur.afyzhub.data.log.RequestLogStore
@@ -28,12 +27,7 @@ import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
 
-/**
- * 实现 [ImageLoaderFactory] 以注册 SVG 解码器。
- *
- * 厂商图标以 SVG 打包，而 Coil 默认只处理位图格式。不注册解码器时
- * 这些图标会静默加载失败、显示为空白，界面上没有任何报错线索。
- */
+/** 共享图片加载器处理外部图片；模型标记由界面直接绘制。 */
 class AfyzHubApplication : Application(), ImageLoaderFactory {
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -80,13 +74,12 @@ class AfyzHubApplication : Application(), ImageLoaderFactory {
     /**
      * Coil 图片加载器。
      *
-     * 除 SVG 解码器外，还收紧网络策略：搜索结果里的站点图标是
+     * 收紧网络策略：搜索结果里的站点图标是
      * 三方小图，源站不可达时不该让请求长时间挂着——超时后由
      * 调用方的占位逻辑兜住，比转圈十几秒体感好得多。
      */
     override fun newImageLoader(): ImageLoader =
         ImageLoader.Builder(this)
-            .components { add(SvgDecoder.Factory()) }
             .okHttpClient {
                 OkHttpClient.Builder()
                     .connectTimeout(5, TimeUnit.SECONDS)

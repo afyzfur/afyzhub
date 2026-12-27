@@ -5,7 +5,7 @@
 | 项 | 核实与处理 |
 |---|---|
 | 1 全包 keep | 存在。删除两条全包规则，保留 Room/序列化规则，验证 R8 Release。 |
-| 2 LICENSE | 缺失。补 Apache 2.0 全文；README 的原有授权声明不能简单理解为“完全无效”。 |
+| 2 LICENSE | 审查时缺失，随后补齐 Apache 2.0 全文。此处记录历史处理；后续 AGPL-3.0-only 迁移范围及时间见 [NOTICE](../NOTICE)。 |
 | 3 垃圾文件 | 三个文件存在。删除，忽略日志和 zip；Gradle wrapper jar 保留。 |
 | 4 fork PR 签名 | 存在。PR 仅运行无 Secrets 的检查与仪器测试；发布限定 main push/dispatch，增加 concurrency 和非空 keystore 校验。 |
 | 5 Room 迁移 | 缺 schema、KSP 导出和 assets 配置、CI 未运行。补 1–6 schema、逐段/跨版本升级、数据保留和外键验证，发布依赖模拟器任务。历史 schema 由迁移 SQL 契约重建，6.json 由编译器导出校准。 |

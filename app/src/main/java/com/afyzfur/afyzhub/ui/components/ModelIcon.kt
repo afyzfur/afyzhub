@@ -1,29 +1,30 @@
+// SPDX-FileCopyrightText: 2026 afyzfur
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package com.afyzfur.afyzhub.ui.components
 
-import androidx.compose.foundation.layout.Box
+import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import kotlin.math.cos
+import kotlin.math.sin
 
-/**
- * 按模型名显示厂商图标。
- *
- * 图标以 SVG 打包在 assets/icons/（约 56KB），不走网络：各厂商
- * 没有稳定的公开 logo 地址，网络拉取既不可靠也要额外处理缓存。
- *
- * 匹配规则见 [matchModelIcon]。匹配不到时退回首字母。
- */
+/** AfyzHub 轨道标记。字形随图标尺寸缩放，透明入口不绘制底板。 */
 @Composable
 fun ModelIcon(
     modelName: String,
@@ -31,59 +32,35 @@ fun ModelIcon(
     size: Dp = 24.dp,
     bare: Boolean = false
 ) {
-    val asset = remember(modelName) { matchModelIcon(modelName) }
-
-    if (asset != null) {
-        AsyncImage(
-            // file:///android_asset/ 是 Coil 读取打包资源的标准形式
-            model = "file:///android_asset/$ICON_DIR/$asset",
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            // 单色图标用 currentColor 填充，独立加载时会落到黑色，
-            // 深色主题下不可见。用 onSurface 让它跟随主题翻转，
-            // 比硬编码黑白更稳——换配色方案时也不用跟着改
-            colorFilter = if (needsThemeTint(asset)) {
-                ColorFilter.tint(MaterialTheme.colorScheme.onSurface)
-            } else {
-                null
-            },
-            modifier = modifier.size(size)
-        )
-    } else {
-        FallbackInitial(modelName = modelName, size = size, modifier = modifier, bare = bare)
-    }
-}
-
-/**
- * 无匹配图标时的首字母占位。
- *
- * 取第一个字母或数字而非第一个字符：中转常给模型名加 `[...]` 前缀，
- * 直接 take(1) 会显示成无意义的方括号。
- */
-@Composable
-private fun FallbackInitial(
-    modelName: String,
-    size: Dp,
-    modifier: Modifier,
-    bare: Boolean
-) {
-    val initial = remember(modelName) {
-        modelName.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "?"
-    }
-
-    Surface(
-        color = if (bare) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.tertiaryContainer,
-        shape = CircleShape,
-        modifier = modifier.size(size)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = initial,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (bare) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onTertiaryContainer
-            )
+    val mark = remember(modelName) { modelMark(modelName) }
+    val colors = MaterialTheme.colorScheme
+    val ink = if (bare) colors.onSurface else colors.onSurfaceVariant
+    val paint = remember(ink) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ink.toArgb()
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
         }
     }
+    val key = mark.hashCode()
+    val hue = ((key * 137 % 360) + 360) % 360
+    val accent = Color.hsl(hue.toFloat(), 0.65f, if (colors.surface.luminance() < 0.4f) 0.72f else 0.39f)
+    val angle = (key % 8) * 45f
+    val radians = Math.toRadians(angle.toDouble())
+    Canvas(modifier.size(size)) {
+        val d = this.size.minDimension
+        if (!bare) drawCircle(colors.surfaceVariant, radius = d / 2f)
+        val radius = d * 0.445f
+        drawArc(
+            color = accent, startAngle = angle + 31f, sweepAngle = 298f, useCenter = false,
+            topLeft = center - Offset(radius, radius), size = Size(radius * 2, radius * 2),
+            style = Stroke(width = d * 0.065f, cap = StrokeCap.Round)
+        )
+        val direction = Offset(cos(radians).toFloat(), sin(radians).toFloat())
+        drawCircle(accent, d * 0.076f, center + direction * (d * 0.42f))
+        paint.textSize = d * 0.55f
+        paint.textSize *= (d * 0.68f / paint.measureText(mark)).coerceAtMost(1f)
+        val baseline = center.y - (paint.ascent() + paint.descent()) / 2f
+        drawContext.canvas.nativeCanvas.drawText(mark, center.x, baseline, paint)
+    }
 }
-
-private const val ICON_DIR = "icons"

@@ -1,0 +1,34 @@
+AfyzHub — third-party notices
+
+AfyzHub's own code is licensed under AGPL-3.0-only. This does not
+relicense third-party software, fonts, trademarks or artwork.
+
+First-party model marks
+-----------------------
+ModelIcon and ModelIconMatcher draw AfyzHub orbit marks and short codes
+locally. Model names identify services; trademarks belong to their owners.
+
+Historical references (not bundled model artwork)
+-------------------------------------------------
+Commit 64edb56958b7cc093517f55534116c4bffed9073 recorded SVGs from
+RikkaHub (https://github.com/rikkahub/rikkahub, AGPL v3). Its matcher
+referenced LobeHub icons (https://github.com/lobehub/lobe-icons,
+Copyright 2023 LobeHub, MIT). The old SVG set has been removed. Earlier
+matching and thinking-tag logic referenced RikkaHub's AIIconMatcher and
+ThinkTagTransformer. These paths now use a token lookup and a tag scanner.
+The design notes retain historical design comparisons. Earlier releases
+remain subject to the applicable terms for the material they contained.
+
+Fonts
+-----
+Afyz Soft Sans Black is derived from Noto Sans SC (Copyright 2014-2021
+Adobe, Reserved Font Name 'Source'). See fonts/README.txt and
+fonts/OFL-NotoSansSC.txt in the APK assets or app/src/main/assets/ in the
+source tree for the modifications and SIL Open Font License 1.1.
+
+Build and library components
+----------------------------
+Gradle Wrapper, Kotlin, AndroidX (including Compose, Room and DataStore),
+Koin, OkHttp, Coil and Haze retain their respective copyrights and licenses.
+See LICENSES/Apache-2.0.txt for Apache License 2.0 and gradle/libs.versions.toml
+and app/build.gradle.kts for dependency coordinates and versions.

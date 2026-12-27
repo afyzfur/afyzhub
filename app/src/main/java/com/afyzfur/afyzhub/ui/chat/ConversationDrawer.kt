@@ -228,7 +228,7 @@ fun ConversationDrawer(
             text = modelLabel,
             onClick = onModelClick,
             leading = {
-                // 按模型名匹配厂商图标，匹配不到时 ModelIcon 内部退回首字母
+                // 按模型名匹配 AfyzHub 自绘模型标记，匹配不到时退回首字母
                 ModelIcon(modelName = modelLabel)
             }
         )

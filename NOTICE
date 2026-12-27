@@ -1,8 +1,20 @@
-AfyzHub
+AfyzHub — Android AI chat client
 Copyright 2026 afyzfur
 
 Original author: afyzfur
 Original project: https://github.com/afyzfur/afyzhub
 
-AfyzHub is licensed under the Apache License, Version 2.0 (see LICENSE).
-Third-party components and assets retain their respective copyrights and licenses.
+AfyzHub is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the
+Free Software Foundation, version 3 only (SPDX: AGPL-3.0-only).
+
+AfyzHub is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See LICENSE for the full terms.
+
+On 2026-12-27 afyzfur changed the license for AfyzHub's own work from
+Apache-2.0 to AGPL-3.0-only. This does not revoke earlier grants.
+Last pre-transition revision: 22361a18a15165d473e0fb5f8fe9965245b2fbda
+
+Third-party components and assets retain their respective copyrights and
+licenses. See THIRD_PARTY_NOTICES and LICENSES/ for attribution and terms.

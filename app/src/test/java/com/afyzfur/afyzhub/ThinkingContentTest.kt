@@ -62,8 +62,7 @@ class ThinkingContentTest {
 
     @Test
     fun `回答中含有相同文本时不被误删`() {
-        // 移除标签用的是 removeRange 而非 replace，
-        // 回答里出现与思考内容相同的文字时不该被一起删掉
+        // 只移除标签覆盖的区间，保留回答里重复出现的文字。
         val raw = "<think>重复</think>重复"
         val result = parseThinking(raw)
 
@@ -108,10 +107,21 @@ class ThinkingContentTest {
 
     @Test
     fun `不同命名的开闭标签不配对`() {
-        // 反向引用要求同名闭合，否则应落到未闭合分支
+        // 只接受与开标签同名的闭标签。
         val raw = "<thinking>推理</reasoning>"
         val result = parseThinking(raw)
         assertTrue(result.thinking)
+    }
+
+    @Test fun ongoingSecondPassStaysOutOfPreviewAndAnswer() {
+        val raw = "<think>第一段</think>回答<analysis type='summary'>第二段"
+        val result = parseThinking(raw)
+        assertTrue(result.thinking)
+        assertEquals("第一段\n\n第二段", result.reasoning)
+        assertEquals("回答", result.answer)
+        val parts = com.afyzfur.afyzhub.domain.model.parseContentBlocks(raw)
+        assertEquals(result.answer, com.afyzfur.afyzhub.domain.model.joinAnswerBlocks(parts))
+        assertEquals(com.afyzfur.afyzhub.domain.model.ContentBlock.Think("第二段", true), parts.last())
     }
 
     @Test fun analysisAndAttributedThinkingAreRenderedAsReasoningNotBody() {

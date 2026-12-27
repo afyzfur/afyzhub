@@ -23,71 +23,46 @@ data class ThinkingContent(
     val hasReasoning: Boolean get() = !reasoning.isNullOrBlank()
 }
 
-/**
- * 拆分 `<think>` 标签。
- *
- * 三种情况：
- * - 无标签：全部是回答
- * - 标签已闭合：取标签内为思考，标签外为回答
- * - 标签未闭合（流式进行中）：开标签之后的全部内容都是思考
- *
- * 用正则而非手写状态机：标签格式固定且不嵌套，正则足够且更易读。
- * 参考 RikkaHub 的 ThinkTagTransformer 的处理思路。
- */
-fun parseThinking(content: String): ThinkingContent {
-    // 收集全部闭合思考块：搜索触发的二次回复会让一条消息里出现
-    // 两段思考（首轮 + 二轮），只取第一段会把后面的当成正文丢进
-    // 回答里。按出现顺序用空行合并，阅读顺序与产生顺序一致
-    val blocks = CLOSED_THINK.findAll(content).toList()
-    if (blocks.isNotEmpty()) {
-        val reasoning = blocks.joinToString("\n\n") { it.groupValues[2].trim() }
-            .trim().ifBlank { null }
-        var answer = content
-        for (b in blocks.asReversed()) {
-            answer = answer.removeRange(b.range)
+/** 只扫描标签边界，预览和聊天渲染使用同一组左闭右开区间。 */
+private val thinkingTag = Regex(
+    """<(/?)(think|thinking|reasoning|analysis)(?:\s+[^<>]*)?>""", RegexOption.IGNORE_CASE
+)
+
+private data class ThinkingSpan(val start: Int, val end: Int, val text: String, val ongoing: Boolean)
+
+private fun thinkingSpans(content: String): List<ThinkingSpan> = buildList {
+    var opening: MatchResult? = null
+    for (tag in thinkingTag.findAll(content)) {
+        val current = opening
+        val closing = tag.groupValues[1] == "/"
+        if (current == null) {
+            if (!closing) opening = tag
+        } else if (closing && current.groupValues[2].equals(tag.groupValues[2], ignoreCase = true)) {
+            val text = content.substring(current.range.last + 1, tag.range.first).trim()
+            add(ThinkingSpan(current.range.first, tag.range.last + 1, text, ongoing = false))
+            opening = null
         }
-        return ThinkingContent(
-            reasoning = reasoning,
-            answer = answer.trim(),
-            thinking = false
-        )
     }
-
-    val open = OPEN_THINK.find(content)
-    if (open != null) {
-        // 开标签之前可能有内容（少见但存在），它属于回答
-        val before = content.substring(0, open.range.first).trim()
-        return ThinkingContent(
-            reasoning = open.groupValues[1].trim().ifBlank { null },
-            answer = before,
-            thinking = true
-        )
+    opening?.let { tag ->
+        val tail = content.substring(tag.range.last + 1).trim()
+        add(ThinkingSpan(tag.range.first, content.length, tail, ongoing = true))
     }
-
-    return ThinkingContent(reasoning = null, answer = content, thinking = false)
 }
 
-/**
- * 标签名。
- *
- * 本项目的网络层统一把独立的推理字段拼成 think 标签，但模型也可能
- * 直接在 content 里内嵌 thinking 或 reasoning 命名的标签——各家用词
- * 不一。认不出来的标签会原样显示在气泡里，所以三种都收。
- *
- * 与 TitleCleanup 的 STRAY_TAG 保持同一组命名：一边能解析、另一边
- * 才清得掉，两处不一致会让标题重新出现残留字符。
- */
-private const val TAG_NAMES = "think|thinking|reasoning|analysis"
-
-/** DOT_MATCHES_ALL 使 . 能跨行匹配，思考内容通常是多行 */
-private val CLOSED_THINK = Regex(
-    "<($TAG_NAMES)(?:\\s+[^>]*)?>(.*?)</\\1\\s*>",
-    setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
-)
-private val OPEN_THINK = Regex(
-    "<(?:$TAG_NAMES)(?:\\s+[^>]*)?>(.*)",
-    setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
-)
+fun parseThinking(content: String): ThinkingContent {
+    val spans = thinkingSpans(content)
+    if (spans.isEmpty()) return ThinkingContent(null, content, false)
+    val answer = buildString {
+        var cursor = 0
+        for (span in spans) {
+            append(content, cursor, span.start)
+            cursor = span.end
+        }
+        append(content, cursor, content.length)
+    }
+    val reasoning = spans.map { it.text }.filter { it.isNotEmpty() }.joinToString("\n\n")
+    return ThinkingContent(reasoning.ifEmpty { null }, answer.trim(), spans.last().ongoing)
+}
 
 /**
  * 联网搜索协议的标签解析。
@@ -180,68 +155,13 @@ fun parseContentBlocks(content: String): List<ContentBlock> {
     data class Marker(val start: Int, val end: Int, val block: ContentBlock?)
 
     val markers = mutableListOf<Marker>()
-    val seenQueries = mutableSetOf<String>()
-
-    for (m in CLOSED_THINK.findAll(content)) {
-        markers.add(Marker(m.range.first, m.range.last + 1, ContentBlock.Think(m.groupValues[2].trim(), false)))
-    }
-    // 流式进行中的末尾未闭合思考: 最后一个已闭合块之后若还有开标签,
-    // 该开标签到字符串末尾是进行中的思考(搜索二轮流式常见)。
-    // 在 markers 非空时也要检测, 否则未闭合段会落进正文
-    if (markers.isNotEmpty()) {
-        val lastClosedEnd = CLOSED_THINK.findAll(content)
-            .lastOrNull()?.range?.last?.plus(1) ?: 0
-        val tail = content.substring(lastClosedEnd)
-        val tailOpen = OPEN_THINK.find(tail)
-        if (tailOpen != null) {
-            val text = tailOpen.groupValues[1].trim()
-            if (text.isNotEmpty()) {
-                markers.add(Marker(
-                    lastClosedEnd + tailOpen.range.first,
-                    content.length,
-                    ContentBlock.Think(text, true)
-                ))
-            }
-        }
-    }
-    if (markers.isEmpty()) {
-        val open = OPEN_THINK.find(content)
-        if (open != null) {
-            markers.add(Marker(open.range.first, content.length, ContentBlock.Think(open.groupValues[1].trim(), true)))
-        }
+    for (span in thinkingSpans(content)) {
+        markers.add(Marker(span.start, span.end, ContentBlock.Think(span.text, span.ongoing)))
     }
     for (m in SEARCH_TAG.findAll(content)) {
         val q = m.groupValues[1].trim()
         if (q.isNotEmpty()) {
-            seenQueries.add(q)
             markers.add(Marker(m.range.first, m.range.last + 1, ContentBlock.Search(q)))
-        }
-    }
-    // 未闭合 think 区域内的搜索/来源块也要拆出: 搜索触发的二轮回复
-    // 若全程以独立推理字段(reasoning_content)输出, 拼装的 think 标签
-    // 不闭合, 下面的全局扫描虽然能找到搜索标签, 但它整体仍被包含在
-    // "思考中"块范围内渲染。这里把区域内的标签标记为独立块, 排序后
-    // 渲染时把思考栏从标签处截断成"思考1+搜索+思考2"三段
-    val ot = OPEN_THINK.find(content)
-    if (ot != null && markers.none { it.block is ContentBlock.Search }) {
-        val openRegion = content.substring(ot.range.first)
-        for (m in SEARCH_TAG.findAll(openRegion)) {
-            val q = m.groupValues[1].trim()
-            if (q.isNotEmpty()) {
-                seenQueries.add(q)
-                markers.add(Marker(
-                    ot.range.first + m.range.first,
-                    ot.range.first + m.range.last + 1,
-                    ContentBlock.Search(q)
-                ))
-            }
-        }
-        for (m in SOURCES_TAG.findAll(openRegion)) {
-            markers.add(Marker(
-                ot.range.first + m.range.first,
-                ot.range.first + m.range.last + 1,
-                null
-            ))
         }
     }
     // 搜索标签被截断的流式中间态: 只有开标签

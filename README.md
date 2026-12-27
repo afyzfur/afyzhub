@@ -125,9 +125,13 @@ PR 不读取签名凭据。安装标识与 namespace 保持 `com.afyzhub.chat`�
 
 AfyzHub 原作者：[afyzfur](https://github.com/afyzfur) · Copyright © 2026 afyzfur
 
-[原始仓库](https://github.com/afyzfur/afyzhub) · [署名声明](NOTICE) · [Apache License 2.0](LICENSE)
+[原始仓库](https://github.com/afyzfur/afyzhub) · [署名声明](NOTICE) · [GNU AGPL v3](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES)
 
-本项目依据 Apache 2.0 许可使用、修改和再分发。再分发时请随附许可证，在修改过的文件中显著标明改动，并按第 4 条保留适用的版权和署名声明。第三方组件和素材遵循各自的许可。
+自 2026-12-27 许可迁移提交起，AfyzHub 自有代码采用 **AGPL-3.0-only**（仅第 3 版），不提供任何担保。迁移前的最后一个提交是 [22361a18](https://github.com/afyzfur/afyzhub/tree/22361a18a15165d473e0fb5f8fe9965245b2fbda)。已按 Apache 2.0 授出的权利不受影响；第三方代码和字体仍遵循各自许可。开发版版本号会复用，请以提交记录为准。
+
+分发修改版时须按许可证保留适用声明、显著标注改动和日期，并按第 5、6 条为受覆盖的作品提供相应许可和完整对应源码。若修改版支持用户远程网络交互，还须按第 13 条向这些用户显著提供免费获取对应源码的方式。
+
+**获取对应源码**：请使用 [Release](https://github.com/afyzfur/afyzhub/releases) 中与 APK 对应的源码链接，或打开官方构建的「设置 → 关于 → 本版本源码」。不要用滚动标签或 `main` 的最新内容代替特定构建的源码。构建步骤见上文和[发布规范](docs/releasing.md)。
 
 ---
 

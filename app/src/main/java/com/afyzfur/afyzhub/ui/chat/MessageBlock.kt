@@ -410,8 +410,7 @@ private fun MessageAvatar(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     // 优先用消息自身记录的模型名——历史消息可能来自
-                    // 与当前配置不同的模型。缺失时退回提供商名，
-                    // 两者都匹配不到时 ModelIcon 内部会显示首字母
+                    // 与当前配置不同的模型；未知名称由 ModelIcon 显示首字母
                     ModelIcon(
                         modelName = modelName ?: providerLabel,
                         size = 24.dp

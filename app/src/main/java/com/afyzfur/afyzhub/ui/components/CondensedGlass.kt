@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 afyzfur
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: AGPL-3.0-only
 // AfyzHub — https://github.com/afyzfur/afyzhub
 
 package com.afyzfur.afyzhub.ui.components

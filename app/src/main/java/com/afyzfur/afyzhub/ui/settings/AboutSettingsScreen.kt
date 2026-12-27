@@ -73,7 +73,7 @@ fun AboutSettingsScreen(
                     SettingsNavItem(
                         icon = Icons.Default.Person,
                         title = "原作者 · ${ProjectAttribution.AUTHOR}",
-                        subtitle = "${ProjectAttribution.COPYRIGHT} · Apache License 2.0",
+                        subtitle = "${ProjectAttribution.COPYRIGHT} · ${ProjectAttribution.LICENSE}",
                         onClick = { openUrl(ProjectAttribution.AUTHOR_URL) }
                     )
                     SettingsItemDivider()
@@ -82,6 +82,22 @@ fun AboutSettingsScreen(
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_1bc5d1cb9ee7),
                         subtitle = ProjectAttribution.PROJECT_URL.removePrefix("https://"),
                         onClick = { openUrl(ProjectAttribution.PROJECT_URL) }
+                    )
+                    ProjectAttribution.sourceUrl?.let { sourceUrl ->
+                        SettingsItemDivider()
+                        SettingsNavItem(
+                            icon = Icons.Default.List,
+                            title = "本版本源码",
+                            subtitle = "提交 ${ProjectAttribution.revision.take(12)}",
+                            onClick = { openUrl(sourceUrl) }
+                        )
+                    }
+                    SettingsItemDivider()
+                    SettingsNavItem(
+                        icon = Icons.Default.Info,
+                        title = "开源许可 · ${ProjectAttribution.LICENSE}",
+                        subtitle = "可依许可修改和再分发，不提供担保",
+                        onClick = { openUrl(ProjectAttribution.licenseUrl) }
                     )
                     SettingsItemDivider()
                     SettingsNavItem(

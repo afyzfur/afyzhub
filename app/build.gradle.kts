@@ -17,6 +17,9 @@ android {
         targetSdk = 35
         versionCode = 32
         versionName = "0.4.0-dev"
+        val revision = providers.environmentVariable("GITHUB_SHA").orNull
+            ?.takeIf { it.matches(Regex("[0-9a-f]{40}")) }.orEmpty()
+        buildConfigField("String", "SOURCE_REVISION", "\"$revision\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["timeout_msec"] = "90000"
@@ -123,9 +126,8 @@ dependencies {
     // DataStore
     implementation(libs.androidx.datastore.preferences)
 
-    // Coil
+    // Coil 仍用于聊天图片、头像和联网来源图标；模型标记由 ModelIcon 直接绘制。
     implementation(libs.coil.compose)
-    implementation(libs.coil.svg)
     implementation(libs.androidx.compose.material.icons.extended)
 
     // Testing
@@ -162,7 +164,14 @@ val syncChangelog by tasks.registering(Copy::class) {
 // 从仓库原件生成 APK 内的署名和许可文件，不在源码目录维护副本。
 val attributionAssets = layout.buildDirectory.dir("generated/attributionAssets")
 val syncAttribution by tasks.registering(Sync::class) {
-    from(rootProject.file("NOTICE"), rootProject.file("LICENSE"))
+    from(
+        rootProject.file("NOTICE"),
+        rootProject.file("LICENSE"),
+        rootProject.file("THIRD_PARTY_NOTICES")
+    )
+    from(rootProject.file("LICENSES")) {
+        into("LICENSES")
+    }
     into(attributionAssets)
 }
 android.sourceSets.getByName("main").assets.srcDir(attributionAssets)

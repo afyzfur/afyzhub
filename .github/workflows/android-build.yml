@@ -205,11 +205,13 @@ jobs:
             printf '本版本的更新内容尚未记录。\n' >> release-notes.md
           fi
 
-          # 完整历史记录的链接放在最后。
+          REPO_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
           {
             printf '\n---\n\n'
-            printf '全部版本的更新记录见 [CHANGELOG.md](%s)。\n' \
-              "https://github.com/afyzfur/afyzhub/blob/main/CHANGELOG.md"
+            printf '**本 APK 对应源码**：[下载 ZIP](%s/archive/%s.zip) · [浏览提交 `%s`](%s/tree/%s) · [AGPL-3.0-only](%s/blob/%s/LICENSE)\n\n' \
+              "$REPO_URL" "$GITHUB_SHA" "$GITHUB_SHA" "$REPO_URL" "$GITHUB_SHA" "$REPO_URL" "$GITHUB_SHA"
+            printf '请使用上方链接，而非滚动标签的自动归档。全部更新记录见 [CHANGELOG.md](%s/blob/%s/CHANGELOG.md)。\n' \
+              "$REPO_URL" "$GITHUB_SHA"
           } >> release-notes.md
           # Upload the canonical APK first; only after success update notes and remove stale APK assets.
           ASSET="AfyzHub-${APP_VERSION}.apk"
