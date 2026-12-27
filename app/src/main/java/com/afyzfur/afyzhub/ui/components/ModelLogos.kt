@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.toPath
 
@@ -44,7 +46,7 @@ private val eye = outline("M1 12 Q10 1 23 10 Q17 24 5 15 Q10 6 17 12 Q14 17 10 1
 private val brackets = outline("M10 4 H4 Q1 4 1 7 V17 Q1 20 4 20 H10 L8 16.5 H5 V7.5 H8 Z M14 4 H20 Q23 4 23 7 V17 Q23 20 20 20 H14 L16 16.5 H19 V7.5 H16 Z M9 10.5 H15 V13.5 H9 Z")
 private val branch = outline("M2 12 H6 C10 12 11 6 16 6 H20 M6 12 C10 12 11 18 16 18 H20 M17 3 L21 6 L17 9 M17 15 L21 18 L17 21")
 private val llama = outline("M6 11 C4 9 3 1 6 2 Q9 3 9 7 Q12 6 15 7 Q16 3 18 2 C21 1 20 9 18 11 C23 25 1 25 6 11 Z")
-private val groq = outline("M15 12 A6 6 0 1 1 19 6 V13 Q19 21 10 21")
+private val groq = outline("M15 14 C9 17 4 14 4 9 C4 0.5 18 0.5 18 9 V14 Q18 21 10 21")
 
 private fun DrawScope.trace(path: Path, tint: Color, width: Float) = drawPath(
     path, tint, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)

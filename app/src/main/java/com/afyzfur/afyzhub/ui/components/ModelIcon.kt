@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.sin
 
 /** 已识别的系列直接绘制透明矢量图，未知型号才显示轨道首字。 */
 @Composable
