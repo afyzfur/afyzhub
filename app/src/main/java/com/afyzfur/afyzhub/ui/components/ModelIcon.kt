@@ -23,8 +23,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sin
 
-/** AfyzHub 轨道标记。字形随图标尺寸缩放，透明入口不绘制底板。 */
+/** 已识别的系列直接绘制透明矢量图，未知型号才显示轨道首字。 */
 @Composable
 fun ModelIcon(
     modelName: String,
@@ -32,8 +33,17 @@ fun ModelIcon(
     size: Dp = 24.dp,
     bare: Boolean = false
 ) {
-    val mark = remember(modelName) { modelMark(modelName) }
+    val kind = remember(modelName) { matchModelIcon(modelName) }
     val colors = MaterialTheme.colorScheme
+    val dark = colors.surface.luminance() < 0.4f
+    if (kind != null) {
+        Canvas(modifier.size(size)) {
+            drawModelLogo(kind, colors.onSurface, dark)
+        }
+        return
+    }
+
+    val mark = remember(modelName) { modelInitial(modelName) }
     val ink = if (bare) colors.onSurface else colors.onSurfaceVariant
     val paint = remember(ink) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -44,7 +54,7 @@ fun ModelIcon(
     }
     val key = mark.hashCode()
     val hue = ((key * 137 % 360) + 360) % 360
-    val accent = Color.hsl(hue.toFloat(), 0.65f, if (colors.surface.luminance() < 0.4f) 0.72f else 0.39f)
+    val accent = Color.hsl(hue.toFloat(), 0.65f, if (dark) 0.72f else 0.39f)
     val angle = (key % 8) * 45f
     val radians = Math.toRadians(angle.toDouble())
     Canvas(modifier.size(size)) {

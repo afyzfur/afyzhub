@@ -2,58 +2,54 @@ package com.afyzfur.afyzhub
 
 import com.afyzfur.afyzhub.ui.components.ModelIconKind
 import com.afyzfur.afyzhub.ui.components.matchModelIcon
-import com.afyzfur.afyzhub.ui.components.modelMark
+import com.afyzfur.afyzhub.ui.components.modelInitial
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ModelIconTest {
     @Test fun relayPrefixesDoNotOverrideTheModel() {
-        assertEquals("CL", modelMark("[限时福利]claude-opus-5-thinking"))
-        assertEquals("GI", modelMark("openrouter/google/gemini-2.0-flash"))
-        assertEquals("DS", modelMark("ollama/deepseek-chat"))
+        assertEquals(ModelIconKind.CLAUDE, matchModelIcon("[限时福利]claude-opus-5-thinking"))
+        assertEquals(ModelIconKind.GEMINI, matchModelIcon("openrouter/google/gemini-2.0-flash"))
+        assertEquals(ModelIconKind.DEEPSEEK, matchModelIcon("ollama/deepseek-chat"))
     }
 
     @Test fun commonNamesAndVersions() {
-        assertEquals("OA", modelMark("gpt-4o-mini"))
-        assertEquals("CL", modelMark("claude-3-5-sonnet-20241022"))
-        assertEquals("GM", modelMark("gemma-2-27b"))
-        assertEquals("GI", modelMark("gemini-1.5-pro"))
-        assertEquals("Q", modelMark("Qwen3.5-32B"))
-        assertEquals("OL", modelMark("ollama"))
-        assertEquals("L", modelMark("llama-3.3-70b"))
+        assertEquals(ModelIconKind.OPENAI, matchModelIcon("gpt-4o-mini"))
+        assertEquals(ModelIconKind.CLAUDE, matchModelIcon("claude-3-5-sonnet-20241022"))
+        assertEquals(ModelIconKind.GEMMA, matchModelIcon("gemma-2-27b"))
+        assertEquals(ModelIconKind.GEMINI, matchModelIcon("gemini-1.5-pro"))
+        assertEquals(ModelIconKind.QWEN, matchModelIcon("Qwen3.5-32B"))
+        assertEquals(ModelIconKind.OLLAMA, matchModelIcon("ollama"))
+        assertEquals(ModelIconKind.META, matchModelIcon("llama-3.3-70b"))
     }
 
     @Test fun shortNamesUseTokenBoundaries() {
-        assertEquals("OA", modelMark("o3-mini"))
+        assertEquals(ModelIconKind.OPENAI, matchModelIcon("o3-mini"))
         assertNull(matchModelIcon("turbo3x-plus"))
         assertNull(matchModelIcon("metaso"))
     }
 
     @Test fun aliasesShareMarks() {
-        assertEquals("Q", modelMark("qwq-32b"))
-        assertEquals("GL", modelMark("智谱清言"))
-        assertEquals("MI", modelMark("mixtral-8x7b"))
-        assertEquals("K", modelMark("moonshot-v1-8k"))
-        assertEquals("GI", modelMark("nano-banana"))
+        assertEquals(ModelIconKind.QWEN, matchModelIcon("qwq-32b"))
+        assertEquals(ModelIconKind.GLM, matchModelIcon("智谱清言"))
+        assertEquals(ModelIconKind.GLM, matchModelIcon("ChatGLM3-6B"))
+        assertEquals(ModelIconKind.MISTRAL, matchModelIcon("mixtral-8x7b"))
+        assertEquals(ModelIconKind.KIMI, matchModelIcon("moonshot-v1-8k"))
+        assertEquals(ModelIconKind.GEMINI, matchModelIcon("nano-banana"))
         listOf("CLAUDE-3-OPUS", "Claude_3_Opus", "claude.3.opus", "  claude  ")
-            .forEach { assertEquals("CL", modelMark(it)) }
+            .forEach { assertEquals(ModelIconKind.CLAUDE, matchModelIcon(it)) }
     }
 
     @Test fun unknownModelsKeepAVisibleInitial() {
-        assertNull(matchModelIcon("some-unknown-model-v2"))
-        assertEquals("S", modelMark("[]some-unknown-model-v2"))
-        assertEquals("模", modelMark("[模型]"))
-        assertEquals("?", modelMark(""))
-        assertEquals("?", modelMark("[]---"))
+        for ((name, initial) in listOf("[]some-unknown-model-v2" to "S", "[模型]" to "模", "" to "?", "[]---" to "?")) {
+            assertNull(matchModelIcon(name))
+            assertEquals(initial, modelInitial(name))
+        }
     }
 
-    @Test fun everyFamilyHasADistinctCompactMarkAndReachableAliases() {
-        val kinds = ModelIconKind.entries
-        assertEquals(kinds.size, kinds.map { it.code }.distinct().size)
-        for (kind in kinds) {
-            assertTrue(kind.code.matches(Regex("[A-Z0-9]{1,2}")))
+    @Test fun everyFamilyHasReachableAliases() {
+        for (kind in ModelIconKind.entries) {
             for (name in kind.names) assertEquals(name, kind, matchModelIcon(name))
         }
     }

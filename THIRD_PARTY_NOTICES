@@ -5,8 +5,10 @@ relicense third-party software, fonts, trademarks or artwork.
 
 First-party model marks
 -----------------------
-ModelIcon and ModelIconMatcher draw AfyzHub orbit marks and short codes
-locally. Model names identify services; trademarks belong to their owners.
+AfyzHub draws model-family symbols locally with its own vector drawing
+code. Unknown models use the orbit-and-initial mark. Names and symbols
+identify services; rights in brand designs and trademarks remain with
+their respective owners. No affiliation or endorsement is implied.
 
 Historical references (not bundled model artwork)
 -------------------------------------------------

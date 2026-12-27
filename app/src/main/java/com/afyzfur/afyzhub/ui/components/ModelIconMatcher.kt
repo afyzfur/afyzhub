@@ -3,36 +3,35 @@
 
 package com.afyzfur.afyzhub.ui.components
 
-/** 短标记与显示名称分离，同系列不同版本共用一枚标记。 */
-internal enum class ModelIconKind(val code: String, vararg val names: String) {
-    OPENAI("OA", "gpt", "chatgpt", "openai"),
-    CLAUDE("CL", "claude"),
-    GEMINI("GI", "gemini", "nano-banana"),
-    GEMMA("GM", "gemma"),
-    DEEPSEEK("DS", "deepseek"),
-    GROK("X", "grok", "xai"),
-    QWEN("Q", "qwen", "qwq", "qvq", "通义"),
-    KIMI("K", "kimi", "moonshot", "月之暗面"),
-    GLM("GL", "glm", "zhipu", "智谱"),
-    MINIMAX("MX", "minimax", "abab"),
-    DOUBAO("DB", "doubao", "豆包"),
-    HUNYUAN("HY", "hunyuan", "混元", "tencent", "腾讯"),
-    MISTRAL("MI", "mistral", "mixtral"),
-    META("L", "llama", "meta"),
-    STEPFUN("SF", "stepfun", "阶跃"),
-    INTERNLM("IL", "internlm", "书生"),
-    COHERE("CO", "cohere", "command"),
-    ANTHROPIC("AN", "anthropic"),
-    NVIDIA("NV", "nvidia"),
-    BYTEDANCE("BD", "bytedance", "字节", "火山"),
-    ALIYUN("AL", "aliyun", "阿里云", "百炼", "dashscope"),
-    GOOGLE("G", "google"),
-    OPENROUTER("OR", "openrouter"),
-    AIHUBMIX("AH", "aihubmix"),
-    AI302("3", "302", "302ai"),
-    GROQ("GQ", "groq"),
-    CEREBRAS("CB", "cerebras"),
-    OLLAMA("OL", "ollama")
+internal enum class ModelIconKind(vararg val names: String) {
+    OPENAI("gpt", "chatgpt", "openai"),
+    CLAUDE("claude"),
+    GEMINI("gemini", "nano-banana"),
+    GEMMA("gemma"),
+    DEEPSEEK("deepseek", "deep-seek", "深度求索"),
+    GROK("grok", "xai"),
+    QWEN("qwen", "qwq", "qvq", "通义", "千问"),
+    KIMI("kimi", "moonshot", "月之暗面"),
+    GLM("glm", "chatglm", "zhipu", "智谱"),
+    MINIMAX("minimax", "abab"),
+    DOUBAO("doubao", "豆包"),
+    HUNYUAN("hunyuan", "混元", "tencent", "腾讯"),
+    MISTRAL("mistral", "mixtral"),
+    META("llama", "meta"),
+    STEPFUN("stepfun", "阶跃"),
+    INTERNLM("internlm", "书生"),
+    COHERE("cohere", "command"),
+    ANTHROPIC("anthropic"),
+    NVIDIA("nvidia"),
+    BYTEDANCE("bytedance", "字节", "火山"),
+    ALIYUN("aliyun", "阿里云", "百炼", "dashscope"),
+    GOOGLE("google"),
+    OPENROUTER("openrouter"),
+    AIHUBMIX("aihubmix"),
+    AI302("302", "302ai"),
+    GROQ("groq"),
+    CEREBRAS("cerebras"),
+    OLLAMA("ollama")
 }
 
 private val aliases = ModelIconKind.entries.flatMap { kind ->
@@ -59,5 +58,5 @@ internal fun matchModelIcon(modelName: String): ModelIconKind? {
     return result
 }
 
-internal fun modelMark(modelName: String): String = matchModelIcon(modelName)?.code
-    ?: modelName.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "?"
+internal fun modelInitial(modelName: String): String =
+    modelName.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "?"
