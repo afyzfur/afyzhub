@@ -25,14 +25,15 @@ import org.junit.Test
 class ModelIconRenderTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun familiesRenderDistinctSymbolsAndUnknownNamesKeepTheOrbit() {
+    @Test fun familiesRenderDistinctSymbolsAndUnknownNamesKeepTheBoldInitial() {
+        val columns = 10
         val names = ModelIconKind.entries.map { it.names.first() } + listOf("custom", "c-local")
         compose.setContent {
             Column {
                 for (dark in listOf(false, true)) {
                     MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
                         Column(Modifier.background(MaterialTheme.colorScheme.surface).testTag("marks-$dark")) {
-                            for (group in names.chunked(6)) {
+                            for (group in names.chunked(columns)) {
                                 Row {
                                     for (name in group) ModelIcon(name, size = 20.dp, bare = true)
                                 }
@@ -44,11 +45,11 @@ class ModelIconRenderTest {
         }
         for (dark in listOf(false, true)) {
             val pixels = compose.onNodeWithTag("marks-$dark").captureToImage().toPixelMap()
-            val side = pixels.width / 6
-            val background = pixels[0, 0].toArgb()
+            val side = pixels.width / columns
+            val background = pixels[pixels.width - 1, pixels.height - 1].toArgb()
             val tiles = names.indices.map { index ->
                 val tile = IntArray(side * side) { i ->
-                    pixels[index % 6 * side + i % side, index / 6 * side + i / side].toArgb()
+                    pixels[index % columns * side + i % side, index / columns * side + i / side].toArgb()
                 }
                 assertTrue(names[index], tile.any { it != background })
                 tile.contentHashCode()
