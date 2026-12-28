@@ -21,7 +21,7 @@ class AttributionTest {
         assertTrue(assets.open("LICENSE").bufferedReader().use { it.readText() }.contains("GNU AFFERO GENERAL PUBLIC LICENSE"))
         val thirdParty = assets.open("THIRD_PARTY_NOTICES").bufferedReader().use { it.readText() }
         assertTrue(thirdParty.contains("First-party model marks"))
-        assertTrue(thirdParty.contains("@lobehub/icons-static-webp"))
+        assertTrue(thirdParty.contains("@lobehub/icons-static-svg"))
         assertTrue(assets.open("LICENSES/MIT-LobeHub.txt").bufferedReader().use { it.readText() }.contains("Copyright (c) 2023 LobeHub"))
         assertTrue(assets.open("LICENSES/AGPL-3.0-only.txt").bufferedReader().use { it.readText() }.contains("GNU AFFERO GENERAL PUBLIC LICENSE"))
         compose.setContent { MaterialTheme { AboutSettingsScreen({}, {}) } }

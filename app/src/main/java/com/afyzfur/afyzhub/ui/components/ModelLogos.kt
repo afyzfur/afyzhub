@@ -3,38 +3,70 @@
 
 package com.afyzfur.afyzhub.ui.components
 
-import androidx.annotation.DrawableRes
-import com.afyzhub.chat.R
+import android.content.res.AssetManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.util.LruCache
+import com.caverock.androidsvg.SVG
+import com.caverock.androidsvg.SVGParseException
+import java.io.IOException
 
-// 应用主题可以独立于系统夜间模式。没有独立深色版本的品牌图标复用浅色资源。
-@DrawableRes
-internal fun ModelIconKind.logoResource(dark: Boolean): Int = when (this) {
-    ModelIconKind.OPENAI -> if (dark) R.drawable.model_openai_dark else R.drawable.model_openai
-    ModelIconKind.CLAUDE -> R.drawable.model_claude
-    ModelIconKind.GEMINI -> R.drawable.model_gemini
-    ModelIconKind.GEMMA -> R.drawable.model_gemma
-    ModelIconKind.DEEPSEEK -> R.drawable.model_deepseek
-    ModelIconKind.GROK -> if (dark) R.drawable.model_grok_dark else R.drawable.model_grok
-    ModelIconKind.QWEN -> R.drawable.model_qwen
-    ModelIconKind.KIMI -> if (dark) R.drawable.model_kimi_dark else R.drawable.model_kimi
-    ModelIconKind.GLM -> R.drawable.model_glm
-    ModelIconKind.MINIMAX -> R.drawable.model_minimax
-    ModelIconKind.DOUBAO -> R.drawable.model_doubao
-    ModelIconKind.HUNYUAN -> R.drawable.model_hunyuan
-    ModelIconKind.MISTRAL -> R.drawable.model_mistral
-    ModelIconKind.META -> R.drawable.model_meta
-    ModelIconKind.STEPFUN -> R.drawable.model_stepfun
-    ModelIconKind.INTERNLM -> R.drawable.model_internlm
-    ModelIconKind.COHERE -> R.drawable.model_cohere
-    ModelIconKind.ANTHROPIC -> if (dark) R.drawable.model_anthropic_dark else R.drawable.model_anthropic
-    ModelIconKind.NVIDIA -> R.drawable.model_nvidia
-    ModelIconKind.BYTEDANCE -> R.drawable.model_bytedance
-    ModelIconKind.ALIYUN -> R.drawable.model_aliyun
-    ModelIconKind.GOOGLE -> R.drawable.model_google
-    ModelIconKind.OPENROUTER -> if (dark) R.drawable.model_openrouter_dark else R.drawable.model_openrouter
-    ModelIconKind.AIHUBMIX -> R.drawable.model_aihubmix
-    ModelIconKind.AI302 -> if (dark) R.drawable.model_302_dark else R.drawable.model_302
-    ModelIconKind.GROQ -> if (dark) R.drawable.model_groq_dark else R.drawable.model_groq
-    ModelIconKind.CEREBRAS -> if (dark) R.drawable.model_cerebras_dark else R.drawable.model_cerebras
-    ModelIconKind.OLLAMA -> if (dark) R.drawable.model_ollama_dark else R.drawable.model_ollama
+internal val ModelIconKind.logoAsset: String
+    get() = "model-logos/" + when (this) {
+        ModelIconKind.OPENAI -> "openai.svg"
+        ModelIconKind.CLAUDE -> "claude-color.svg"
+        ModelIconKind.GEMINI -> "gemini-color.svg"
+        ModelIconKind.GEMMA -> "gemma-color.svg"
+        ModelIconKind.DEEPSEEK -> "deepseek-color.svg"
+        ModelIconKind.GROK -> "grok.svg"
+        ModelIconKind.QWEN -> "qwen-color.svg"
+        ModelIconKind.KIMI -> "kimi-color.svg"
+        ModelIconKind.GLM -> "zhipu-color.svg"
+        ModelIconKind.MINIMAX -> "minimax-color.svg"
+        ModelIconKind.DOUBAO -> "doubao-color.svg"
+        ModelIconKind.HUNYUAN -> "hunyuan-color.svg"
+        ModelIconKind.MISTRAL -> "mistral-color.svg"
+        ModelIconKind.META -> "meta-color.svg"
+        ModelIconKind.STEPFUN -> "stepfun-color.svg"
+        ModelIconKind.INTERNLM -> "internlm-color.svg"
+        ModelIconKind.COHERE -> "cohere-color.svg"
+        ModelIconKind.ANTHROPIC -> "anthropic.svg"
+        ModelIconKind.NVIDIA -> "nvidia-color.svg"
+        ModelIconKind.BYTEDANCE -> "bytedance-color.svg"
+        ModelIconKind.ALIYUN -> "alibabacloud-color.svg"
+        ModelIconKind.GOOGLE -> "google-color.svg"
+        ModelIconKind.OPENROUTER -> "openrouter.svg"
+        ModelIconKind.AIHUBMIX -> "aihubmix-color.svg"
+        ModelIconKind.AI302 -> "ai302.svg"
+        ModelIconKind.GROQ -> "groq.svg"
+        ModelIconKind.CEREBRAS -> "cerebras-color.svg"
+        ModelIconKind.OLLAMA -> "ollama.svg"
+    }
+
+private data class LogoKey(val kind: ModelIconKind, val pixels: Int, val ink: Int)
+
+// 同尺寸的消息头像与列表项共享栅格化结果，限制缓存的实际字节数。
+private val logos = object : LruCache<LogoKey, Bitmap>(2 * 1024 * 1024) {
+    override fun sizeOf(key: LogoKey, value: Bitmap): Int = value.byteCount
+}
+
+/** 只读取枚举指定的内置 SVG。替换 currentColor，不覆盖 Kimi 蓝点或其他品牌色。 */
+internal fun ModelIconKind.logoBitmap(assets: AssetManager, pixels: Int, ink: Int): Bitmap? {
+    val key = LogoKey(this, pixels, ink)
+    logos.get(key)?.let { return it }
+    return try {
+        val source = assets.open(logoAsset).bufferedReader().use { it.readText() }
+        val rgb = (ink and 0xffffff).toString(16).padStart(6, '0')
+        val svg = SVG.getFromString(source.replace("currentColor", "#$rgb"))
+        svg.setDocumentWidth(pixels.toFloat())
+        svg.setDocumentHeight(pixels.toFloat())
+        val bitmap = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888)
+        svg.renderToCanvas(Canvas(bitmap))
+        logos.put(key, bitmap)
+        bitmap
+    } catch (_: IOException) {
+        null
+    } catch (_: SVGParseException) {
+        null
+    }
 }

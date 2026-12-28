@@ -60,13 +60,18 @@ class ModelIconRenderTest {
 
     @Test fun everyKnownFamilyHasLocalLightAndDarkResources() {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        val assets = context.assets
+        val paths = ModelIconKind.entries.map { it.logoAsset }
+        assertEquals(paths.size, paths.distinct().size)
+        assertEquals(paths.toSet(), assets.list("model-logos").orEmpty().map { "model-logos/$it" }.toSet())
         for (kind in ModelIconKind.entries) {
-            val light = kind.logoResource(dark = false)
-            val dark = kind.logoResource(dark = true)
-            assertTrue("$kind light resource missing", light != 0)
-            assertTrue("$kind dark resource missing", dark != 0)
-            assertNotNull("$kind light drawable missing", context.getDrawable(light))
-            assertNotNull("$kind dark drawable missing", context.getDrawable(dark))
+            val source = assets.open(kind.logoAsset).bufferedReader().use { it.readText() }
+            assertTrue(kind.name, source.contains("<svg"))
+            val light = kind.logoBitmap(assets, 48, android.graphics.Color.BLACK)
+            val dark = kind.logoBitmap(assets, 48, android.graphics.Color.WHITE)
+            assertNotNull("$kind light SVG missing", light)
+            assertNotNull("$kind dark SVG missing", dark)
+            assertEquals(kind.name, source.contains("currentColor"), !requireNotNull(light).sameAs(requireNotNull(dark)))
         }
     }
 }

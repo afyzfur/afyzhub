@@ -20,7 +20,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import android.graphics.BitmapFactory
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
@@ -38,12 +38,11 @@ fun ModelIcon(
     val colors = MaterialTheme.colorScheme
     val dark = colors.surface.luminance() < 0.4f
     if (kind != null) {
-        val resources = LocalContext.current.resources
-        val logo = kind.logoResource(dark)
-        // 640px 源图在列表中只显示 20–24dp，解码时缩小，避免每个位置持有完整位图。
-        val bitmap = remember(resources, logo) {
-            val options = BitmapFactory.Options().apply { inSampleSize = 4 }
-            BitmapFactory.decodeResource(resources, logo, options)?.asImageBitmap()
+        val assets = LocalContext.current.assets
+        val pixels = with(LocalDensity.current) { size.roundToPx().coerceAtLeast(1) }
+        val foreground = colors.onSurface.toArgb()
+        val bitmap = remember(assets, kind, pixels, foreground) {
+            kind.logoBitmap(assets, pixels, foreground)?.asImageBitmap()
         }
         if (bitmap != null) {
             Image(bitmap = bitmap, contentDescription = null, modifier = modifier.size(size))

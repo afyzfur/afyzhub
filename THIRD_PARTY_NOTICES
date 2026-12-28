@@ -10,9 +10,10 @@ unknown models. The following brand artwork is not first-party work.
 
 Model logo artwork
 ------------------
-The model_*.webp resources in app/src/main/res/drawable-nodpi/ come directly
-from @lobehub/icons-static-webp 2.11.0 (light/ and dark/), not from RikkaHub.
-Source: https://www.npmjs.com/package/@lobehub/icons-static-webp/v/2.11.0
+SVGs in app/src/main/assets/model-logos/ come directly from the icons/
+directory of @lobehub/icons-static-svg 1.107.0. AfyzHub resolves currentColor
+at render time; the bundled files retain their original colors and paths.
+Source: https://www.npmjs.com/package/@lobehub/icons-static-svg/v/1.107.0
 Project: https://github.com/lobehub/lobe-icons
 Copyright (c) 2023 LobeHub. MIT license: LICENSES/MIT-LobeHub.txt.
 Names and symbols identify services. Rights in brand designs and trademarks
@@ -38,6 +39,9 @@ source tree for the modifications and SIL Open Font License 1.1.
 
 Build and library components
 ----------------------------
+AndroidSVG 1.4 (com.caverock:androidsvg-aar, Paul LeBeau) renders the bundled
+SVG logos under Apache-2.0. https://github.com/BigBadaboom/androidsvg
+
 Gradle Wrapper, Kotlin, AndroidX (including Compose, Room and DataStore),
 Koin, OkHttp, Coil and Haze retain their respective copyrights and licenses.
 See LICENSES/Apache-2.0.txt for Apache License 2.0 and gradle/libs.versions.toml

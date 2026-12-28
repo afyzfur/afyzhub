@@ -128,6 +128,7 @@ dependencies {
 
     // Coil 用于聊天图片、头像和联网来源图标。
     implementation(libs.coil.compose)
+    implementation(libs.androidsvg)
     implementation(libs.androidx.compose.material.icons.extended)
 
     // Testing
