@@ -48,7 +48,6 @@ internal val ModelIconKind.logoAsset: String
         ModelIconKind.IDEOGRAM -> "ideogram.svg"
         ModelIconKind.RECRAFT -> "recraft.svg"
         ModelIconKind.KOLORS -> "kolors-color.svg"
-        ModelIconKind.PIXART -> "afyz-pixart.svg"
         ModelIconKind.NANO_BANANA -> "nanobanana-color.svg"
         ModelIconKind.JIMENG -> "jimeng-color.svg"
         ModelIconKind.SORA -> "sora-color.svg"

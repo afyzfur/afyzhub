@@ -27,7 +27,8 @@ class ModelIconRenderTest {
 
     @Test fun familiesRenderDistinctSymbolsAndUnknownNamesKeepTheBoldInitial() {
         val columns = 10
-        val names = ModelIconKind.entries.map { it.names.first() } + listOf("custom", "c-local")
+        val names = ModelIconKind.entries.map { it.names.first() } +
+            listOf("Tongyi-MAI/Z-Image-Turbo", "Z", "custom", "c-local")
         compose.setContent {
             Column {
                 for (dark in listOf(false, true)) {
@@ -54,8 +55,10 @@ class ModelIconRenderTest {
                 assertTrue(names[index], tile.any { it != background })
                 tile.contentHashCode()
             }
+            val families = ModelIconKind.entries.size
+            assertEquals(tiles[families + 1], tiles[families])
             assertEquals(tiles.last(), tiles[tiles.lastIndex - 1])
-            assertEquals(ModelIconKind.entries.size + 1, tiles.distinct().size)
+            assertEquals(families + 2, tiles.distinct().size)
         }
     }
 
