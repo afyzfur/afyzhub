@@ -63,16 +63,18 @@ data class ApiProfile(
         }
     val activePrompt: PromptGroup
         get() = availablePrompts.let { presets -> presets.firstOrNull { it.id == activePromptId } ?: presets.first() }
+    // 旧版本只有 API 级开关，未单独设置的预设沿用原值。
+    val effectivePromptsEnabled: Boolean get() = activePrompt.enabled ?: promptsEnabled
     val effectiveSystemPrompt: String
-        get() = if (!promptsEnabled) "" else activePrompt.run {
+        get() = if (!effectivePromptsEnabled) "" else activePrompt.run {
             listOf(role, chat).filter { it.isNotBlank() }.joinToString("\n\n")
         }
     val effectivePromptInjectionMode: PromptInjectionMode
-        get() = if (promptsEnabled) activePrompt.injectionMode else PromptInjectionMode.SYSTEM
+        get() = if (effectivePromptsEnabled) activePrompt.injectionMode else PromptInjectionMode.SYSTEM
     val effectiveNaturalStyle: Boolean
-        get() = promptsEnabled && activePrompt.naturalStyle
+        get() = effectivePromptsEnabled && activePrompt.naturalStyle
     val effectiveOpening: String
-        get() = if (promptsEnabled) activePrompt.opening else ""
+        get() = if (effectivePromptsEnabled) activePrompt.opening else ""
     fun editPrompt(groupId: String, edit: (PromptGroup) -> PromptGroup): ApiProfile {
         val presets = availablePrompts
         val index = presets.indexOfFirst { it.id == groupId }
@@ -146,5 +148,6 @@ data class PromptGroup(
     val chat: String = "",
     val importedCardJson: String = "",
     val injectionMode: PromptInjectionMode = PromptInjectionMode.SYSTEM,
-    val naturalStyle: Boolean = true
+    val naturalStyle: Boolean = true,
+    val enabled: Boolean? = null
 )

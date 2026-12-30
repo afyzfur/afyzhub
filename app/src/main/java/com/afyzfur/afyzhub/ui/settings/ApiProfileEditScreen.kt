@@ -15,11 +15,9 @@ import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.NetworkCheck
-import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Tune
@@ -48,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.afyzfur.afyzhub.domain.model.AiProvider
-import com.afyzfur.afyzhub.domain.model.ApiProfile
 import com.afyzfur.afyzhub.ui.components.IconKey
 import com.afyzfur.afyzhub.ui.components.IconBolt
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
@@ -57,7 +54,7 @@ import org.koin.androidx.compose.koinViewModel
 /**
  * 单组 API 配置的编辑页。
  *
- * API 字段只更新自己的值。提示词正文使用本地草稿，切组和离页时提交。
+ * API 字段只更新自己的值。提示词正文只在单独的预设编辑页修改。
  *
  * 找不到 [profileId] 时直接返回：可能是这一组已在别处被删掉。
  */
@@ -214,38 +211,7 @@ fun ApiProfileEditScreen(
                     )
                 }
 
-                SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_19398128e0f8))
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
-                    SettingsSwitchItem(
-                        icon = IconBolt,
-                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_f44e0a04c577),
-                        subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_985302bd5aa3),
-                        checked = profile.promptsEnabled,
-                        onCheckedChange = { enabled -> viewModel.changePrompts(profileId) { it.copy(promptsEnabled = enabled) } }
-                    )
-                    SettingsItemDivider()
-                    PromptGroupSelector(
-                        profile = profile, activeApi = store.active?.id == profileId,
-                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_2401b106e4ec),
-                        icon = Icons.Default.EditNote, viewModel = viewModel
-                    )
-                    SettingsItemDivider()
-                    PromptTextFieldItem(
-                        profileId = profileId, groupId = profile.activePrompt.id, field = "role", viewModel = viewModel,
-                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_338affe37fbd),
-                        value = profile.activePrompt.role,
-                        placeholder = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_dba6c64184ee),
-                        subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_98859a6b7d9a),
-                        singleLine = false
-                    )
-                    SettingsItemDivider()
-                    SettingsNavItem(
-                        icon = Icons.Default.Forum,
-                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_dd07e641ca66),
-                        subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_f7228a388abd),
-                        onClick = onNavigateToAdvancedPrompt
-                    )
-                }
+                PromptSettingsSection(profile, store.active?.id == profileId, viewModel, onNavigateToAdvancedPrompt)
 
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_3f09fccffabd))
                 SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
@@ -275,24 +241,16 @@ fun ApiProfileEditScreen(
                     )
                 }
 
-                SettingsCategoryTitle("思考配置")
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
-                    SettingsSwitchItem(Icons.Default.Psychology, "启用思考", "未指定强度时使用模型默认值", thinkingEnabled, parametersViewModel::setThinkingEnabled)
+                SettingsCategoryTitle("模型参数")
+                SettingsGroup {
+                    SettingsSwitchItem(Icons.Default.Psychology, "启用思考", "", thinkingEnabled, parametersViewModel::setThinkingEnabled)
+                    if (thinkingEnabled) {
+                        SettingsItemDivider()
+                        SettingsDropdownItem(Icons.Default.Speed, "思考强度", "", com.afyzfur.afyzhub.domain.model.ThinkingEffort.entries, thinkingEffort, { it.label }, parametersViewModel::setThinkingEffort)
+                    }
                     SettingsItemDivider()
-                    SettingsDropdownItem(Icons.Default.Speed, "思考强度", thinkingEffort.label, com.afyzfur.afyzhub.domain.model.ThinkingEffort.entries, thinkingEffort, { it.label }, parametersViewModel::setThinkingEffort)
+                    SettingsNavItem(Icons.Default.Tune, "生成与自定义参数", "采样、长度和自定义请求", onClick = onNavigateToAdvancedSettings)
                 }
-                SettingsCategoryTitle("生成与自定义参数")
-                SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
-                    SettingsNavItem(Icons.Default.Tune,"生成与自定义参数","采样、长度与自定义请求配置（仅当前 API 配置）",onClick=onNavigateToAdvancedSettings)
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_5a034fa39789),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 28.dp)
-                )
-                Spacer(Modifier.height(12.dp))
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_fcfcc873ed3c))
                 SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                     SettingsActionItem(

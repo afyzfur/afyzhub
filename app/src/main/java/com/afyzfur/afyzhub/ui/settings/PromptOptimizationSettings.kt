@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 
 /** Must be keyed by profile + prompt ID so leaving/switching cancels the request and clears previews. */
 @Composable
-fun PromptOptimizationSettings(profile: ApiProfile, viewModel: ApiProfilesViewModel) {
+fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewModel: ApiProfilesViewModel) {
     val scope = rememberCoroutineScope()
     var show by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
@@ -35,10 +35,8 @@ fun PromptOptimizationSettings(profile: ApiProfile, viewModel: ApiProfilesViewMo
         preview = null
         error = null
     }
-    SettingsCategoryTitle("AI 自动优化")
     SettingsGroup {
-        SettingsActionItem(Icons.Default.AutoFixHigh, "自动优化提示词",
-            "调用此 API 配置的模型润色，先预览再应用，不改聊天记录") {
+        SettingsActionItem(Icons.Default.AutoFixHigh, "AI 优化提示词", "预览后再应用") {
             show = true
             error = null
         }
@@ -63,7 +61,7 @@ fun PromptOptimizationSettings(profile: ApiProfile, viewModel: ApiProfilesViewMo
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (preview == null) {
-                    Text("使用 ${profile.displayName} · ${profile.effectiveModel}。将发送当前预设的角色、开场白和聊天规则，可能消耗 API 额度；不发送聊天历史，未经确认不会覆盖原文。")
+                    Text("使用 ${profile.displayName} · ${profile.effectiveModel}。将发送此预设的角色、开场白和聊天规则，可能消耗 API 额度；不发送聊天历史，未经确认不会覆盖原文。")
                     OutlinedTextField(value = direction, onValueChange = { direction = it },
                         label = { Text("优化方向（可选）") },
                         placeholder = { Text("例如：更像自然聊天，保留角色个性，少用套话") },
@@ -89,7 +87,7 @@ fun PromptOptimizationSettings(profile: ApiProfile, viewModel: ApiProfilesViewMo
             TextButton(enabled = !running, onClick = {
                 error = null
                 if (preview == null) {
-                    val source = viewModel.promptSnapshot(profile.id, profile.activePrompt)
+                    val source = viewModel.promptSnapshot(profile.id, preset)
                     original = source
                     running = true
                     job = scope.launch {
@@ -116,7 +114,7 @@ fun PromptOptimizationSettings(profile: ApiProfile, viewModel: ApiProfilesViewMo
                         finally { running = false }
                     }
                 }
-            }) { Text(if (preview == null) "开始优化" else "应用到当前预设") }
+            }) { Text(if (preview == null) "开始优化" else "应用到此预设") }
         },
         dismissButton = { TextButton(onClick = { close() }) { Text(if (running) "取消优化" else "取消") } }
     )

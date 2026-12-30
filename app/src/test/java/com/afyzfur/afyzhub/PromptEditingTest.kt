@@ -114,6 +114,37 @@ class PromptEditingTest {
         } finally { owner.clear(); Dispatchers.resetMain() }
     }
 
+    @Test fun inactivePresetEditsAndSwitchesDoNotChangeSelectedRequest() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val owner = ViewModelStore()
+        try {
+            val raw = Store()
+            val repo = SettingsRepository(raw, backgroundScope)
+            val a = PromptGroup("a", "工作", role = "校对", opening = "开始")
+            val b = PromptGroup("b", "闲聊", role = "聊天", opening = "你好")
+            val api = ApiProfile("api", "A", promptGroups = listOf(a, b), activePromptId = "a", promptsEnabled = false)
+            repo.saveProfiles(ApiProfileStore(listOf(api), api.id))
+            val vm = ApiProfilesViewModel(repo, promptDispatcher = dispatcher)
+            owner.put("editor", vm); runCurrent()
+            vm.changePrompts(api.id) { it.editPrompt(a.id) { preset -> preset.copy(enabled = true) } }
+            vm.editPromptText(api.id, b.id, "role", "旅行助手")
+            vm.flushPromptText()
+            assertEquals("校对", repo.current().systemPrompt)
+            assertEquals("开始", repo.current().openingPrompt)
+            vm.selectPromptGroup(api.id, b.id)
+            assertEquals("", repo.current().systemPrompt)
+            assertEquals("", repo.current().openingPrompt)
+            vm.changePrompts(api.id) { it.editPrompt(b.id) { preset -> preset.copy(enabled = true) } }
+            assertEquals("旅行助手", repo.current().systemPrompt)
+            vm.changePrompts(api.id) { it.editPrompt(b.id) { preset -> preset.copy(enabled = false) } }
+            vm.selectPromptGroup(api.id, a.id)
+            assertEquals("校对", repo.current().systemPrompt)
+            val saved = SettingsRepository(raw, backgroundScope).currentProfiles().active
+            assertEquals(listOf(a.copy(enabled = true), b.copy(role = "旅行助手", enabled = false)), saved?.promptGroups)
+        } finally { owner.clear(); Dispatchers.resetMain() }
+    }
+
     @Test fun presetsWithSharedIdsRemainIndependentAcrossSaveSwitchAndReload() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

@@ -1,23 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="prompt_injection_section">发送方式</string>
-    <string name="prompt_injection_mode">提示词注入</string>
+    <string name="prompt_injection_mode">注入方式</string>
     <string name="prompt_mode_system">系统指令</string>
     <string name="prompt_mode_message">随本轮消息</string>
     <string name="prompt_mode_first_reply">仅首答</string>
-    <string name="prompt_mode_system_help">推荐。每轮对话都以系统指令发送角色和聊天设定。独立生图接口只读取用户消息，不读取系统指令。</string>
-    <string name="prompt_mode_message_help">作为参考附在本轮用户消息中。适合角色和聊天设定不便发在系统指令中的服务；聊天记录不会被改写。</string>
-    <string name="prompt_mode_first_reply_help">仅在本会话还没有模型回复时发送系统指令。开场白不算回复；切换预设不会重置首答，已有回复时请新建会话或改用其他方式。</string>
-    <string name="prompt_group_inactive">正在编辑未使用的 API 配置，切换到此 API 后生效</string>
-    <string name="prompt_group_disabled">系统提示词已关闭，预设仍会保存</string>
-    <string name="prompt_group_first">仅首答：已有回复的会话不会再次注入</string>
-    <string name="prompt_group_empty">当前预设未填写角色或聊天设定，不注入提示词</string>
+    <string name="prompt_mode_system_help">每轮对话发送。独立生图接口不读取系统指令。</string>
+    <string name="prompt_mode_message_help">附在本轮消息里，不改变聊天记录。</string>
+    <string name="prompt_mode_first_reply_help">只在模型首次回复前发送，切换预设不重置。</string>
+    <string name="prompt_group_inactive">切换到此 API 后生效</string>
+    <string name="prompt_group_empty">尚未填写角色或聊天设定</string>
     <string name="prompt_group_number">预设 %1$d</string>
     <string name="prompt_preset_create">新建预设</string>
+    <string name="prompt_preset_enabled">启用当前预设</string>
+    <string name="prompt_preset_manage">管理预设</string>
+    <string name="prompt_preset_edit">编辑预设</string>
+    <string name="prompt_preset_use">设为当前预设</string>
+    <string name="prompt_preset_selected">已选中</string>
+    <string name="prompt_preset_off">已关闭</string>
+    <string name="prompt_preset_import">导入为独立预设，不切换当前预设。仅使用角色、开场白和聊天规则，不执行脚本。</string>
     <string name="prompt_natural_style">自然表达</string>
-    <string name="prompt_natural_style_help">有角色或聊天设定时，提醒模型先回应当前问题、别照读设定。关闭后只发送你填写的内容。</string>
-    <string name="prompt_disabled_help">此 API 配置已关闭提示词。修改会保存，开启后才会随请求发送。</string>
-    <string name="prompt_role_example">例如：像熟悉项目的同事，用平实的语气帮我一起排查问题。</string>
-    <string name="prompt_chat_example">例如：先给结论，再说依据；只有缺少决定性信息时才追问。</string>
-    <string name="prompt_opening_help">仅在新建会话时作为第一条助手消息显示，不受注入方式影响。</string>
+    <string name="prompt_natural_style_help">附加自然表达引导，关闭后只发送原文。</string>
+    <string name="prompt_role_example">模型的身份与说话风格</string>
+    <string name="prompt_chat_example">回答时需要遵循的规则</string>
+    <string name="prompt_opening_help">仅在新会话中显示</string>
 </resources>
