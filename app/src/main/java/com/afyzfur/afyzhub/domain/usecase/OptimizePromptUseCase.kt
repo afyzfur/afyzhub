@@ -42,10 +42,10 @@ class OptimizePromptUseCase(private val clients: ChatClientRegistry) {
             var nextUpdate = 0L
             client.stream(turns, request).takeWhile { event ->
                 if (event !is StreamEvent.TextDelta) return@takeWhile false
-                raw.append(event.text)
+                raw.append(event.delta)
                 require(raw.length <= 96_000) { "收到的内容过长，请缩短原文后重试。" }
                 val now = System.nanoTime()
-                val possibleEnd = event.text.contains('}') || event.text.contains("```")
+                val possibleEnd = event.delta.contains('}') || event.delta.contains("```")
                 if (now >= nextUpdate || possibleEnd) {
                     val text = parseThinking(raw.toString()).answer
                     // 部分中转在 JSON 已完整返回后不再发送结束帧，不能继续空等。
