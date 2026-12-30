@@ -17,7 +17,9 @@ fun PromptTextFieldItem(
     subtitle: String? = null,
     singleLine: Boolean = false
 ) {
+    // 丢弃已退出编辑器的迟到输入法回调，避免它们再次提交文字。
     key(profileId, groupId, field) {
+        var attached by remember { mutableStateOf(true) }
         var draft by remember { mutableStateOf(value) }
         var focused by remember { mutableStateOf(false) }
         var dirty by remember { mutableStateOf(false) }
@@ -26,13 +28,16 @@ fun PromptTextFieldItem(
             else if (!dirty && !focused) draft = value
         }
         DisposableEffect(Unit) {
-            onDispose { viewModel.flushPromptText() }
+            onDispose {
+                attached = false
+                viewModel.flushPromptText()
+            }
         }
         SettingsTextFieldItem(
             identityKey = listOf(profileId, groupId, field), title = title, value = draft,
             onValueChange = { text ->
                 // 光标和输入法组合区变化不应重新写入旧文本。
-                if (text != draft) {
+                if (attached && text != draft) {
                     draft = text
                     dirty = text != value
                     viewModel.editPromptText(profileId, groupId, field, text)

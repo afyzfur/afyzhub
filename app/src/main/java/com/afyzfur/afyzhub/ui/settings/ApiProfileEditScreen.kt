@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.NetworkCheck
@@ -215,10 +216,18 @@ fun ApiProfileEditScreen(
 
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_19398128e0f8))
                 SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                    SettingsSwitchItem(
+                        icon = IconBolt,
+                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_f44e0a04c577),
+                        subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_985302bd5aa3),
+                        checked = profile.promptsEnabled,
+                        onCheckedChange = { enabled -> viewModel.changePrompts(profileId) { it.copy(promptsEnabled = enabled) } }
+                    )
+                    SettingsItemDivider()
                     PromptGroupSelector(
                         profile = profile, activeApi = store.active?.id == profileId,
-                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7f362bad0c29),
-                        icon = IconBolt, viewModel = viewModel
+                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_2401b106e4ec),
+                        icon = Icons.Default.EditNote, viewModel = viewModel
                     )
                     SettingsItemDivider()
                     PromptTextFieldItem(
@@ -235,14 +244,6 @@ fun ApiProfileEditScreen(
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_dd07e641ca66),
                         subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_f7228a388abd),
                         onClick = onNavigateToAdvancedPrompt
-                    )
-                    SettingsItemDivider()
-                    SettingsSwitchItem(
-                        icon = IconBolt,
-                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_f44e0a04c577),
-                        subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_985302bd5aa3),
-                        checked = profile.promptsEnabled,
-                        onCheckedChange = { enabled -> viewModel.changePrompts(profileId) { it.copy(promptsEnabled = enabled) } }
                     )
                 }
 

@@ -44,7 +44,7 @@ fun PromptOptimizationSettings(profile: ApiProfile, viewModel: ApiProfilesViewMo
         }
         if (undo != null) {
             SettingsItemDivider()
-            SettingsActionItem(Icons.Default.AutoFixHigh, "撤销上次优化", "仅恢复本组文字，保留注入方式等设置") {
+            SettingsActionItem(Icons.Default.AutoFixHigh, "撤销上次优化", "仅恢复当前预设的文字，保留注入方式等设置") {
                 val pair = undo ?: return@SettingsActionItem
                 scope.launch {
                     try {
@@ -63,7 +63,7 @@ fun PromptOptimizationSettings(profile: ApiProfile, viewModel: ApiProfilesViewMo
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (preview == null) {
-                    Text("使用 ${profile.displayName} · ${profile.effectiveModel}。将发送本组角色、开场白和聊天规则，可能消耗 API 额度；不发送聊天历史，未经确认不会覆盖原文。")
+                    Text("使用 ${profile.displayName} · ${profile.effectiveModel}。将发送当前预设的角色、开场白和聊天规则，可能消耗 API 额度；不发送聊天历史，未经确认不会覆盖原文。")
                     OutlinedTextField(value = direction, onValueChange = { direction = it },
                         label = { Text("优化方向（可选）") },
                         placeholder = { Text("例如：更像自然聊天，保留角色个性，少用套话") },
@@ -73,7 +73,7 @@ fun PromptOptimizationSettings(profile: ApiProfile, viewModel: ApiProfilesViewMo
                         Text("正在润色，可随时取消…")
                     }
                 } else {
-                    Text("确认前可以继续编辑。只替换当前组的三项文字，不改名称、注入方式或自然表达开关。")
+                    Text("确认前可以继续编辑。只替换当前预设的三项文字，不改名称、注入方式或自然表达开关。")
                     val candidate = checkNotNull(preview)
                     OutlinedTextField(candidate.role, { preview = candidate.copy(role = it) },
                         label = { Text("角色设定") }, modifier = Modifier.fillMaxWidth())
@@ -110,13 +110,13 @@ fun PromptOptimizationSettings(profile: ApiProfile, viewModel: ApiProfilesViewMo
                                 undo = source to result
                                 job = null
                                 close()
-                            } else error = "本组提示词已修改或删除。为避免覆盖新内容，请取消后重新优化。"
+                            } else error = "当前预设已修改或删除。为避免覆盖新内容，请取消后重新优化。"
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { error = "保存失败，原提示词未改动，请重试" }
                         finally { running = false }
                     }
                 }
-            }) { Text(if (preview == null) "开始优化" else "应用到本组") }
+            }) { Text(if (preview == null) "开始优化" else "应用到当前预设") }
         },
         dismissButton = { TextButton(onClick = { close() }) { Text(if (running) "取消优化" else "取消") } }
     )

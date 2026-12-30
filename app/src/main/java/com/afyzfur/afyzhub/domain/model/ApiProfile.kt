@@ -43,20 +43,47 @@ data class ApiProfile(
     val selectedModels: List<String> = emptyList()
 ) {
     val availablePrompts: List<PromptGroup>
-        get() = promptGroups.ifEmpty { listOf(PromptGroup(id = "default", name = "默认提示词", role = systemPrompt, opening = openingPrompt, chat = chatSettingsPrompt)) }
+        get() {
+            if (promptGroups.isEmpty()) return listOf(PromptGroup(
+                id = "default", name = "默认预设", role = systemPrompt, opening = openingPrompt, chat = chatSettingsPrompt
+            ))
+            // 保留原 ID 的首次出现。重复或空白 ID 也须能独立选择、编辑和删除。
+            // 同一份数据在界面和写入事务中分别解码，修复 ID 不能每次随机生成。
+            val used = mutableSetOf<String>()
+            if (promptGroups.all { it.id.isNotBlank() && used.add(it.id) }) return promptGroups
+            used.clear()
+            val reserved = promptGroups.mapTo(mutableSetOf()) { it.id }
+            return promptGroups.mapIndexed { index, prompt ->
+                if (prompt.id.isNotBlank() && used.add(prompt.id)) prompt else {
+                    var replacement = "preset-$index"
+                    while (!reserved.add(replacement)) replacement += "-"
+                    prompt.copy(id = replacement)
+                }
+            }
+        }
     val activePrompt: PromptGroup
-        get() = availablePrompts.firstOrNull { it.id == activePromptId } ?: availablePrompts.first()
+        get() = availablePrompts.let { presets -> presets.firstOrNull { it.id == activePromptId } ?: presets.first() }
     val effectiveSystemPrompt: String
-        get() = if (!promptsEnabled) "" else listOf(activePrompt.role, activePrompt.chat).filter { it.isNotBlank() }.joinToString("\n\n")
+        get() = if (!promptsEnabled) "" else activePrompt.run {
+            listOf(role, chat).filter { it.isNotBlank() }.joinToString("\n\n")
+        }
     val effectivePromptInjectionMode: PromptInjectionMode
         get() = if (promptsEnabled) activePrompt.injectionMode else PromptInjectionMode.SYSTEM
     val effectiveNaturalStyle: Boolean
         get() = promptsEnabled && activePrompt.naturalStyle
     val effectiveOpening: String
         get() = if (promptsEnabled) activePrompt.opening else ""
+    fun editPrompt(groupId: String, edit: (PromptGroup) -> PromptGroup): ApiProfile {
+        val presets = availablePrompts
+        val index = presets.indexOfFirst { it.id == groupId }
+        if (index < 0) return this
+        val updated = edit(presets[index])
+        return copy(promptGroups = presets.toMutableList().apply { this[index] = updated })
+    }
+
     fun editActivePrompt(edit: (PromptGroup) -> PromptGroup): ApiProfile {
-        val selected = activePrompt
-        return copy(promptGroups = availablePrompts.map { if (it.id == selected.id) edit(it) else it }, activePromptId = selected.id)
+        val selected = activePrompt.id
+        return editPrompt(selected, edit).copy(activePromptId = selected)
     }
     /** 获取应该显示的模型列表 */
     val effectiveSelectedModels: List<String>

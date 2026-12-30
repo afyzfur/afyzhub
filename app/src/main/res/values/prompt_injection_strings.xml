@@ -7,12 +7,13 @@
     <string name="prompt_mode_first_reply">仅首答</string>
     <string name="prompt_mode_system_help">推荐。每轮对话都以系统指令发送角色和聊天设定。独立生图接口只读取用户消息，不读取系统指令。</string>
     <string name="prompt_mode_message_help">作为参考附在本轮用户消息中。适合角色和聊天设定不便发在系统指令中的服务；聊天记录不会被改写。</string>
-    <string name="prompt_mode_first_reply_help">仅在本会话还没有模型回复时发送系统指令。开场白不算回复；切换分组不会重置首答，已有回复时请新建会话或改用其他方式。</string>
+    <string name="prompt_mode_first_reply_help">仅在本会话还没有模型回复时发送系统指令。开场白不算回复；切换预设不会重置首答，已有回复时请新建会话或改用其他方式。</string>
     <string name="prompt_group_inactive">正在编辑未使用的 API 配置，切换到此 API 后生效</string>
-    <string name="prompt_group_disabled">系统提示词已关闭，选组只保存，不发送</string>
+    <string name="prompt_group_disabled">系统提示词已关闭，预设仍会保存</string>
     <string name="prompt_group_first">仅首答：已有回复的会话不会再次注入</string>
-    <string name="prompt_group_empty">本组未填写角色或聊天设定，不注入提示词</string>
-    <string name="prompt_group_number">提示词 %1$d</string>
+    <string name="prompt_group_empty">当前预设未填写角色或聊天设定，不注入提示词</string>
+    <string name="prompt_group_number">预设 %1$d</string>
+    <string name="prompt_preset_create">新建预设</string>
     <string name="prompt_natural_style">自然表达</string>
     <string name="prompt_natural_style_help">有角色或聊天设定时，提醒模型先回应当前问题、别照读设定。关闭后只发送你填写的内容。</string>
     <string name="prompt_disabled_help">此 API 配置已关闭提示词。修改会保存，开启后才会随请求发送。</string>

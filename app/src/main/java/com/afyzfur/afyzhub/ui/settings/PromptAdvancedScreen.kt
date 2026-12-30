@@ -30,6 +30,7 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
     val store by viewModel.store.collectAsState()
     val profile = store.profiles.firstOrNull { it.id == profileId }
     val context = LocalContext.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val scope = rememberCoroutineScope()
     var importing by remember { mutableStateOf(false) }
     var importError by remember { mutableStateOf<String?>(null) }
@@ -56,11 +57,7 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
                 val group = profile.activePrompt
                 fun edit(transform: (PromptGroup) -> PromptGroup) {
                     val groupId = group.id
-                    viewModel.changePrompts(profileId) { current ->
-                        current.copy(promptGroups = current.availablePrompts.map {
-                            if (it.id == groupId) transform(it) else it
-                        })
-                    }
+                    viewModel.changePrompts(profileId) { it.editPrompt(groupId, transform) }
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     SettingsIntroCard(
@@ -78,9 +75,10 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
                         SettingsItemDivider()
                         PromptTextFieldItem(profileId = profileId, groupId = group.id, field = "name", viewModel = viewModel, singleLine = true, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_65731c12ae52), value = group.name)
                         SettingsItemDivider()
-                        SettingsActionItem(icon = Icons.Default.Add, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_fa4ff6b10e32), onClick = {
+                        SettingsActionItem(icon = Icons.Default.Add, title = stringResource(R.string.prompt_preset_create), onClick = {
+                            focus.clearFocus(force = true)
                             viewModel.changePrompts(profileId) { p ->
-                                val next = PromptGroup(UUID.randomUUID().toString(), "提示词 ${p.availablePrompts.size + 1}")
+                                val next = PromptGroup(UUID.randomUUID().toString(), context.getString(R.string.prompt_group_number, p.availablePrompts.size + 1))
                                 p.copy(promptGroups = p.availablePrompts + next, activePromptId = next.id)
                             }
                         })
@@ -89,13 +87,13 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
                     }
                     key(profileId, group.id) {
                         PromptOptimizationSettings(profile, viewModel)
+                        PromptInjectionSettings(
+                            group = group,
+                            enabled = profile.promptsEnabled,
+                            onModeChange = { mode -> edit { it.copy(injectionMode = mode) } },
+                            onNaturalStyleChange = { enabled -> edit { it.copy(naturalStyle = enabled) } }
+                        )
                     }
-                    PromptInjectionSettings(
-                        group = group,
-                        enabled = profile.promptsEnabled,
-                        onModeChange = { mode -> edit { it.copy(injectionMode = mode) } },
-                        onNaturalStyleChange = { enabled -> edit { it.copy(naturalStyle = enabled) } }
-                    )
                     SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_338affe37fbd))
                     SettingsGroup { PromptTextFieldItem(profileId = profileId, groupId = group.id, field = "role", viewModel = viewModel, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_338affe37fbd), value = group.role, placeholder = stringResource(R.string.prompt_role_example), singleLine = false) }
                     SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_05adbf557d50))
@@ -156,10 +154,14 @@ internal fun PromptGroupSelector(
             com.afyzfur.afyzhub.domain.model.PromptInjectionMode.FIRST_REPLY -> R.string.prompt_group_first
         }
     }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val ids = groups.map { it.id }
     SettingsDropdownItem(
         icon = icon, title = title, subtitle = stringResource(hint),
         options = ids, selected = group.id, label = labels::getValue,
-        onSelect = { viewModel.selectPromptGroup(profile.id, it) }
+        onSelect = { selected ->
+            focus.clearFocus(force = true)
+            viewModel.selectPromptGroup(profile.id, selected)
+        }
     )
 }

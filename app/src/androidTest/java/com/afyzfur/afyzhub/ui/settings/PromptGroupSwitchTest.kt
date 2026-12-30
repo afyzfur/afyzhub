@@ -45,7 +45,7 @@ class PromptGroupSwitchTest {
                 MaterialTheme {
                     vm.store.collectAsState().value.active?.let { current ->
                         Column {
-                            PromptGroupSelector(current, true, "分组", Icons.Default.Info, vm)
+                            PromptGroupSelector(current, true, "当前预设", Icons.Default.Info, vm)
                             PromptTextFieldItem(current.id, current.activePrompt.id, "role", "角色", current.activePrompt.role, vm)
                         }
                     }
@@ -59,9 +59,15 @@ class PromptGroupSwitchTest {
             compose.onNodeWithText("同名 · 1").performClick()
             compose.onNodeWithTag("settings-dropdown-option-1").performClick()
             awaitEditor("第二组")
+            compose.onNode(hasSetTextAction()).performTextReplacement("只改第二个预设")
             compose.onNodeWithText("同名 · 2").performClick()
             compose.onNodeWithTag("settings-dropdown-option-0").performClick()
             awaitEditor("保留最后输入")
+            compose.onNodeWithText("同名 · 1").performClick()
+            compose.onNodeWithTag("settings-dropdown-option-1").performClick()
+            awaitEditor("只改第二个预设")
+            val saved = runBlocking { repo.currentProfiles().active?.promptGroups }
+            org.junit.Assert.assertEquals(listOf("保留最后输入", "只改第二个预设"), saved?.map { it.role })
         } finally {
             compose.runOnUiThread { owner.clear() }
             scope.cancel()

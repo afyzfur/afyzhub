@@ -114,6 +114,40 @@ class PromptEditingTest {
         } finally { owner.clear(); Dispatchers.resetMain() }
     }
 
+    @Test fun presetsWithSharedIdsRemainIndependentAcrossSaveSwitchAndReload() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val owner = ViewModelStore()
+        try {
+            val raw = Store()
+            val repo = SettingsRepository(raw, backgroundScope)
+            val first = PromptGroup("default", "同名", role = "原角色", opening = "你好", chat = "原规则")
+            val other = PromptGroup("preset-1", "其他", role = "保留")
+            val profile = ApiProfile("a", "A", promptGroups = listOf(first, first, other), activePromptId = first.id)
+            repo.saveProfiles(ApiProfileStore(listOf(profile), "a"))
+            val vm = ApiProfilesViewModel(repo, promptDispatcher = dispatcher)
+            owner.put("editor", vm); runCurrent()
+            val presets = requireNotNull(repo.currentProfiles().active).availablePrompts
+            assertEquals(3, presets.map { it.id }.distinct().size)
+            val second = presets[1]
+            vm.selectPromptGroup("a", second.id)
+            assertEquals(second, repo.currentProfiles().active?.activePrompt)
+            vm.editPromptText("a", second.id, "name", "第二个")
+            vm.editPromptText("a", second.id, "role", "独立角色")
+            vm.editPromptText("a", second.id, "opening", "独立开场")
+            vm.editPromptText("a", second.id, "chat", "独立规则")
+            vm.changePrompts("a") { p -> p.editPrompt(second.id) {
+                it.copy(injectionMode = PromptInjectionMode.CURRENT_MESSAGE, naturalStyle = false)
+            } }
+            vm.selectPromptGroup("a", first.id)
+            assertEquals("原角色\n\n原规则", repo.current().systemPrompt)
+            val expected = second.copy(name = "第二个", role = "独立角色", opening = "独立开场", chat = "独立规则",
+                injectionMode = PromptInjectionMode.CURRENT_MESSAGE, naturalStyle = false)
+            val reloaded = SettingsRepository(raw, backgroundScope).currentProfiles()
+            assertEquals(listOf(first, expected, other), reloaded.active?.promptGroups)
+        } finally { owner.clear(); Dispatchers.resetMain() }
+    }
+
     @Test fun firstProfileMigrationPreservesLegacyPromptWithoutOverwritingLaterEdits() = runTest {
         val raw = Store()
         raw.data.value = preferencesOf(

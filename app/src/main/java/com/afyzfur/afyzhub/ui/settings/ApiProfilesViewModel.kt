@@ -115,8 +115,9 @@ class ApiProfilesViewModel(
         withContext(NonCancellable) {
             settingsRepository.updateProfiles(promptDispatcher) { current ->
                 current.copy(profiles = current.profiles.map { profile ->
-                    val updated = if (batch.keys.none { it.profileId == profile.id }) profile else {
-                        profile.copy(promptGroups = profile.availablePrompts.map { it.withEdits(profile.id, batch) })
+                    val targets = batch.keys.filter { it.profileId == profile.id }.map { it.groupId }.distinct()
+                    val updated = targets.fold(profile) { currentProfile, groupId ->
+                        currentProfile.editPrompt(groupId) { it.withEdits(profile.id, batch) }
                     }
                     if (updated.id == id) edit(updated) else updated
                 })
@@ -132,7 +133,8 @@ class ApiProfilesViewModel(
 
     fun selectPromptGroup(profileId: String, groupId: String) {
         changePrompts(profileId) { profile ->
-            if (profile.availablePrompts.any { it.id == groupId }) profile.copy(activePromptId = groupId)
+            val presets = profile.availablePrompts
+            if (presets.any { it.id == groupId }) profile.copy(promptGroups = presets, activePromptId = groupId)
             else profile
         }
     }
@@ -161,9 +163,9 @@ class ApiProfilesViewModel(
                     val target = profile.availablePrompts.firstOrNull { it.id == source.id }
                     if (target == null || !target.hasSamePromptText(source)) profile else {
                         applied = true
-                        profile.copy(promptGroups = profile.availablePrompts.map {
-                            if (it.id != source.id) it else it.copy(role = result.role, opening = result.opening, chat = result.chat)
-                        })
+                        profile.editPrompt(source.id) {
+                            it.copy(role = result.role, opening = result.opening, chat = result.chat)
+                        }
                     }
                 }
             })
