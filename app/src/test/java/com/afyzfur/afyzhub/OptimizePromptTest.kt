@@ -7,7 +7,8 @@ import com.afyzfur.afyzhub.domain.usecase.OptimizePromptUseCase
 import com.afyzfur.afyzhub.domain.usecase.hasSamePromptText
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -27,7 +28,14 @@ class OptimizePromptTest {
             if (wait) awaitCancellation()
             return CompletionResult(answer)
         }
-        override fun stream(turns: List<ChatTurn>, settings: AppSettings): Flow<StreamEvent> = emptyFlow()
+        override fun stream(turns: List<ChatTurn>, settings: AppSettings): Flow<StreamEvent> = kotlinx.coroutines.flow.flow {
+            this@FakeClient.turns = turns
+            this@FakeClient.settings = settings
+            failure?.let { throw it }
+            if (wait) awaitCancellation()
+            emit(StreamEvent.TextDelta(answer))
+            emit(StreamEvent.Finished(null))
+        }
         override suspend fun listModels(settings: AppSettings) = emptyList<String>()
     }
     private fun useCase(client: FakeClient) = OptimizePromptUseCase(ChatClientRegistry(mapOf(AiProvider.DEFAULT to client)))
@@ -97,6 +105,43 @@ class OptimizePromptTest {
         try { useCase(client)(source, AppSettings(apiKey = "test"), ""); fail("must propagate") }
         catch (_: java.io.IOException) { }
         assertEquals("原角色", source.role)
+    }
+    @Test fun partialJsonOnlyDisplaysDecodedPresetText() {
+        val partial = """{"role":"角色\"甲\"","chat":"一\n二\u00"""
+        assertEquals("角色\"甲\"\n\n一\n二", OptimizePromptUseCase.readableProgress(partial, source))
+    }
+    @Test fun timeoutAndNonStreamingChoiceAreHonored() = runTest {
+        val client = FakeClient().apply { wait = true }
+        try {
+            useCase(client)(source, AppSettings(apiKey = "test"), "")
+            fail("timeout expected")
+        } catch (_: TimeoutCancellationException) { }
+        client.wait = false
+        client.answer = "<think>hidden</think>$response"
+        val result = useCase(client)(source, AppSettings(apiKey = "test", streamEnabled = false), "")
+        assertEquals("自然角色", result.role)
+        assertFalse(requireNotNull(client.settings).streamEnabled)
+    }
+    @Test fun cancellingBlockedPostCancelsCallBeforeReadReturns() = runBlocking {
+        for (streaming in listOf(false, true)) {
+            val blocked = CompletableDeferred<okhttp3.Call>()
+            val release = java.util.concurrent.CountDownLatch(1)
+            val client = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+                blocked.complete(chain.call())
+                release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                throw java.io.IOException("test complete")
+            }.build()
+            val transport = HttpTransport(client, com.afyzfur.afyzhub.data.log.RequestLogStore(persistDir = null))
+            val task = launch {
+                if (streaming) transport.postForSse("https://example.test/", "test", emptyMap(), "{}").collect()
+                else transport.postForText("https://example.test/", "test", emptyMap(), "{}")
+            }
+            try {
+                val call = withTimeout(3000) { blocked.await() }
+                task.cancel()
+                assertTrue("blocked POST, stream=$streaming", call.isCanceled())
+            } finally { release.countDown(); task.cancelAndJoin() }
+        }
     }
     @Test fun conflictComparisonIgnoresNonTextSettingsButNotTextOrIdentity() {
         assertTrue(source.hasSamePromptText(source.copy(name = "renamed", injectionMode = PromptInjectionMode.SYSTEM)))

@@ -82,6 +82,12 @@ class HttpTransport(
         }
     }
 
+    // 等阻塞中的父协程完成才 cancel 会互相等待。无子任务的监听 Job 在取消时立即结束，
+    // 可从取消线程直接关闭 execute()/readUtf8Line() 正在使用的连接。
+    private suspend fun cancelOnStop(call: okhttp3.Call) = Job(currentCoroutineContext()[Job]).also { watcher ->
+        watcher.invokeOnCompletion { cause -> if (cause != null) call.cancel() }
+    }
+
     override suspend fun postForText(
         baseUrl: String,
         path: String,
@@ -98,9 +104,7 @@ class HttpTransport(
         // 同 postForSse：execute() 阻塞，协程取消不会打断它，
         // 需显式 cancel 才能让非流式请求也响应暂停
         val call = client.newCall(request)
-        val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion {
-            call.cancel()
-        }
+        val cancelHandle = cancelOnStop(call)
         try {
             call.execute().use { response ->
                 val text = response.body?.string().orEmpty()
@@ -124,7 +128,7 @@ class HttpTransport(
             }
             throw e
         } finally {
-            cancelHandle?.dispose()
+            cancelHandle.complete()
         }
     }
 
@@ -154,10 +158,7 @@ class HttpTransport(
         // 不会打断阻塞在 socket 上的线程。不显式 cancel 的话用户按暂停后
         // 请求仍会跑到超时才结束，界面一直停在「发送中」。
         val call = client.newCall(request)
-        val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion {
-            // 已结束的 Call 再 cancel 是空操作，无需区分正常完成与取消
-            call.cancel()
-        }
+        val cancelHandle = cancelOnStop(call)
 
         try {
             call.execute().use { response ->
@@ -233,8 +234,7 @@ class HttpTransport(
             }
             throw e
         } finally {
-            // 释放监听，否则每次请求都会在 ViewModel 的 Job 上留一个回调
-            cancelHandle?.dispose()
+            cancelHandle.complete()
         }
     }.flowOn(Dispatchers.IO)
 

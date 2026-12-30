@@ -2,6 +2,10 @@ package com.afyzfur.afyzhub.domain.usecase
 
 import com.afyzfur.afyzhub.data.remote.provider.ChatClientRegistry
 import com.afyzfur.afyzhub.data.remote.provider.ChatTurn
+import com.afyzfur.afyzhub.data.remote.provider.StreamEvent
+import com.afyzfur.afyzhub.domain.model.parseThinking
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.collect
 import com.afyzfur.afyzhub.data.settings.AppSettings
 import com.afyzfur.afyzhub.domain.model.PromptGroup
 import kotlinx.coroutines.withTimeout
@@ -10,7 +14,9 @@ import kotlinx.serialization.json.Json
 
 /** Only the editable preset text and the user's brief go to the selected model. */
 class OptimizePromptUseCase(private val clients: ChatClientRegistry) {
-    suspend operator fun invoke(source: PromptGroup, settings: AppSettings, direction: String): PromptGroup {
+    suspend operator fun invoke(
+        source: PromptGroup, settings: AppSettings, direction: String, onProgress: (String) -> Unit = {}
+    ): PromptGroup {
         require(settings.apiKey.isNotBlank()) { "请先为当前 API 配置填写 Key" }
         val empty = source.role.isBlank() && source.chat.isBlank() && source.opening.isBlank()
         require(!empty || direction.isNotBlank()) { "请用一句话描述你想要的角色或任务" }
@@ -22,17 +28,40 @@ class OptimizePromptUseCase(private val clients: ChatClientRegistry) {
         val seed = if (empty) source.copy(role = direction.trim()) else source
         val input = json.encodeToString(PromptText.serializer(), PromptText(seed.role, seed.opening, seed.chat))
         val guidance = if (empty || direction.isBlank()) "根据素材自动判断需要补充的细节" else direction.trim()
-        val result = withTimeout(90_000) {
-            clients.clientFor(settings.provider).complete(
-                listOf(
-                    ChatTurn("system", INSTRUCTION),
-                    ChatTurn("user", "补充要求：$guidance\n待编辑素材（JSON）：\n$input")
-                ),
-                settings.copy(systemPrompt = "", openingPrompt = "", naturalPromptStyle = false,
-                    webSearchEnabled = false, geminiSearchEnabled = false, streamEnabled = false)
-            )
+        val client = clients.clientFor(settings.provider)
+        val turns = listOf(
+            ChatTurn("system", INSTRUCTION),
+            ChatTurn("user", "补充要求：$guidance\n待编辑素材（JSON）：\n$input")
+        )
+        val request = settings.copy(systemPrompt = "", openingPrompt = "", naturalPromptStyle = false,
+            webSearchEnabled = false, geminiSearchEnabled = false, thinkingEnabled = false,
+            generationParameters = settings.generationParameters.copy(thinkingEnabled = false))
+        val answer = withTimeout(90_000) {
+            if (!request.streamEnabled) return@withTimeout parseThinking(client.complete(turns, request).content).answer
+            val raw = StringBuilder()
+            var nextUpdate = 0L
+            client.stream(turns, request).takeWhile { event ->
+                if (event !is StreamEvent.TextDelta) return@takeWhile false
+                raw.append(event.text)
+                require(raw.length <= 96_000) { "收到的内容过长，请缩短原文后重试。" }
+                val now = System.nanoTime()
+                val possibleEnd = event.text.contains('}') || event.text.contains("```")
+                if (now >= nextUpdate || possibleEnd) {
+                    val text = parseThinking(raw.toString()).answer
+                    // 部分中转在 JSON 已完整返回后不再发送结束帧，不能继续空等。
+                    if (possibleEnd && runCatching { parseOptimizedPrompt(text, seed) }.isSuccess) return@takeWhile false
+                    val partial = readableProgress(text, seed)
+                    if (partial.isNotEmpty()) {
+                        onProgress(partial)
+                        nextUpdate = now + 60_000_000L
+                    } else if (text.isBlank()) nextUpdate = now + 60_000_000L
+                }
+                true
+            }.collect()
+            parseThinking(raw.toString()).answer
         }
-        return parseOptimizedPrompt(result.content, seed)
+        require(answer.isNotBlank()) { "没有收到扩写正文，请检查模型及接口的流式支持。" }
+        return parseOptimizedPrompt(answer, seed)
     }
 
     companion object {
@@ -45,6 +74,34 @@ chat：写出与这个场景直接相关的可执行规则。对简短想法通�
 例如“耐心的英语口语陪练”应具体到用难度合适的英语延续话题、优先纠正影响理解的一处错误、给出自然替代表达，卡住时给简短提示。不要把这个例子套用到无关角色。
 opening：仅当原文已有开场白时润色成实际的第一句话，否则返回空字符串。若素材只有开场白，只润色开场白，不反推角色。
 只输出一个合法 JSON 对象，包含 role、chat、opening 三个字符串字段。除仅有开场白外，role 和 chat 都应有内容，即使其中一个原本为空。不要输出解释、代码围栏或数组。"""
+
+        private val fieldStart = Regex("\"(role|chat|opening)\"\\s*:\\s*\"")
+
+        // 流里最后一段可能只有半个 JSON 字符串；只预览已解码的正文，不用它保存。
+        internal fun readableProgress(text: String, source: PromptGroup): String {
+            val pieces = mutableListOf<String>()
+            var cursor = 0
+            while (cursor < text.length) {
+                val match = fieldStart.find(text, cursor) ?: break
+                val key = match.groupValues[1]
+                val start = match.range.last
+                cursor = start + 1
+                while (cursor < text.length && text[cursor] != '"') {
+                    if (text[cursor] == '\\') {
+                        val size = if (text.getOrNull(cursor + 1) == 'u') 6 else 2
+                        if (cursor + size > text.length) break
+                        cursor += size
+                    } else cursor++
+                }
+                val value = runCatching { json.decodeFromString<String>(text.substring(start, cursor) + '"') }.getOrNull()
+                cursor++
+                if (value.isNullOrBlank()) continue
+                if (key == "opening" && source.opening.isBlank()) continue
+                if (key != "opening" && source.role.isBlank() && source.chat.isBlank()) continue
+                pieces.add(value)
+            }
+            return pieces.joinToString("\n\n")
+        }
 
         internal fun parseOptimizedPrompt(raw: String, source: PromptGroup): PromptGroup {
             require(raw.length <= 48000) { "优化结果过长，未覆盖原提示词，请重试" }

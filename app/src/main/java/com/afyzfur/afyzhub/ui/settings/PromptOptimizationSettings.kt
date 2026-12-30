@@ -22,6 +22,7 @@ import com.afyzfur.afyzhub.domain.model.PromptGroup
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** The enclosing editor is keyed by API and preset ID; previews never follow the chat selection. */
@@ -30,7 +31,18 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     var job by remember { mutableStateOf<Job?>(null) }
+    var progress by remember { mutableStateOf("") }
+    var seconds by remember { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(false) }
+    LaunchedEffect(running) {
+        if (running) {
+            val started = android.os.SystemClock.elapsedRealtime()
+            while (true) {
+                kotlinx.coroutines.delay(1000)
+                seconds = ((android.os.SystemClock.elapsedRealtime() - started) / 1000).toInt()
+            }
+        }
+    }
     var direction by remember { mutableStateOf("") }
     var original by remember { mutableStateOf<PromptGroup?>(null) }
     var preview by remember { mutableStateOf<PromptGroup?>(null) }
@@ -101,18 +113,24 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
                 val dialogFocus = LocalFocusManager.current
                 val contentScroll = rememberScrollState()
                 LaunchedEffect(candidate != null) { contentScroll.scrollTo(0) }
+                if (running && !saving) {
+                    Text(if (progress.isBlank()) "等待模型返回正文 · ${seconds} 秒" else "正在扩写 · ${seconds} 秒",
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(contentScroll),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (candidate == null) {
-                        Text(if (fromIdea) "说说你想要的角色或任务，AI 会补全具体设定和互动规则。"
-                            else "AI 会保留原意，细化简短设定，梳理已有规则。",
-                            style = MaterialTheme.typography.bodyMedium)
+                    if (running && candidate == null) {
+                        if (progress.isNotEmpty()) {
+                            Text(progress, style = MaterialTheme.typography.bodyMedium)
+                            LaunchedEffect(contentScroll.maxValue) { contentScroll.scrollTo(contentScroll.maxValue) }
+                        }
+                    } else if (candidate == null) {
                         OutlinedTextField(value = direction, onValueChange = { direction = it },
                             label = { Text(if (fromIdea) "你的想法" else "补充要求（可选）") },
-                            placeholder = { Text(if (fromIdea) "例如：陪我练习日常英语的耐心外教" else "例如：多用生活中的例子，少讲术语") },
-                            minLines = 3, maxLines = 6, shape = RoundedCornerShape(16.dp),
-                            enabled = !running, modifier = Modifier.fillMaxWidth())
-                        Text("仅发送本预设的文本和输入的要求，不含聊天记录。可能消耗 API 额度。",
+                            placeholder = { Text(if (fromIdea) "例如：耐心的英语口语陪练" else "例如：多举例，少用术语") },
+                            minLines = if (fromIdea) 2 else 1, maxLines = 4, shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth())
+                        Text("仅发送预设文本与要求，不含聊天记录，使用 API 额度。",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         if (fromIdea || source.role.isNotBlank() || source.chat.isNotBlank()) {
@@ -131,12 +149,14 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
                     Spacer(Modifier.width(8.dp))
                     Button(enabled = !running && (!fromIdea || direction.isNotBlank()), onClick = {
                         dialogFocus.clearFocus(force = true)
+                        progress = ""
+                        seconds = 0
                         running = true
                         error = null
                         job = scope.launch {
                             try {
                                 if (candidate == null) {
-                                    preview = viewModel.optimizePrompt(profile, source, direction)
+                                    preview = viewModel.optimizePrompt(profile, source, direction) { progress = it }
                                 } else if (viewModel.applyOptimization(profile.id, source, candidate)) {
                                     undo = source to candidate
                                     direction = ""
@@ -147,7 +167,7 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
                             catch (e: CancellationException) { throw e }
                             catch (e: IllegalArgumentException) { error = e.message ?: "请检查输入或模型返回的内容。" }
                             catch (_: Exception) { error = if (candidate == null) "生成失败，请检查模型、网络和额度。" else "保存失败，请重试。" }
-                            finally { running = false }
+                            finally { if (isActive) running = false }
                         }
                     }) { Text(when {
                         saving -> "保存中…"

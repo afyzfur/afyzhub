@@ -114,6 +114,31 @@ class PromptEditingTest {
         } finally { owner.clear(); Dispatchers.resetMain() }
     }
 
+    @Test fun movingAndRemovingPresetsPreservesSelectionAndLastDeletionCreatesBlankPreset() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val owner = ViewModelStore()
+        try {
+            val repo = SettingsRepository(Store(), backgroundScope)
+            val a = PromptGroup("a", "A", role = "A")
+            val b = PromptGroup("b", "B", role = "B", enabled = false)
+            repo.saveProfiles(ApiProfileStore(listOf(ApiProfile("api", "API", promptGroups = listOf(a, b)))))
+            val vm = ApiProfilesViewModel(repo, promptDispatcher = dispatcher)
+            owner.put("editor", vm); runCurrent()
+            vm.movePreset("api", "b", -1)
+            assertEquals(listOf(b, a), repo.currentProfiles().active?.promptGroups)
+            assertEquals("A", repo.current().systemPrompt)
+            vm.applyPreset("api", "b")
+            assertEquals("B", repo.current().systemPrompt)
+            vm.movePreset("api", "b", 1)
+            vm.deletePreset("api", "a", "默认预设")
+            assertEquals("B", repo.current().systemPrompt)
+            vm.deletePreset("api", "b", "默认预设")
+            assertEquals("默认预设", repo.currentProfiles().active?.promptGroups?.single()?.name)
+            assertEquals("", repo.current().systemPrompt)
+        } finally { owner.clear(); Dispatchers.resetMain() }
+    }
+
     @Test fun inactivePresetEditsAndSwitchesDoNotChangeSelectedRequest() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

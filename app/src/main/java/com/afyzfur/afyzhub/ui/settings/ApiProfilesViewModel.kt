@@ -139,7 +139,37 @@ class ApiProfilesViewModel(
         }
     }
 
-    suspend fun optimizePrompt(profile: ApiProfile, source: PromptGroup, direction: String): PromptGroup {
+    fun applyPreset(profileId: String, id: String) {
+        changePrompts(profileId) { profile ->
+            if (profile.availablePrompts.none { it.id == id }) return@changePrompts profile
+            profile.editPrompt(id) { it.copy(enabled = true) }.copy(activePromptId = id)
+        }
+    }
+
+    fun movePreset(profileId: String, id: String, offset: Int) {
+        changePrompts(profileId) { profile ->
+            val presets = profile.availablePrompts.toMutableList()
+            val from = presets.indexOfFirst { it.id == id }
+            if (from < 0 || from + offset !in presets.indices) return@changePrompts profile
+            presets.add(from + offset, presets.removeAt(from))
+            // 老配置可能靠列表首项隐式选中，移动时也必须固定原来的选中项。
+            profile.copy(promptGroups = presets, activePromptId = profile.activePrompt.id)
+        }
+    }
+
+    fun deletePreset(profileId: String, id: String, defaultName: String) {
+        changePrompts(profileId) { profile ->
+            val presets = profile.availablePrompts
+            if (presets.none { it.id == id }) return@changePrompts profile
+            val remaining = presets.filterNot { it.id == id }.ifEmpty {
+                listOf(PromptGroup(UUID.randomUUID().toString(), defaultName))
+            }
+            val selected = profile.activePrompt.id
+            profile.copy(promptGroups = remaining, activePromptId = if (selected == id) remaining.first().id else selected)
+        }
+    }
+
+    suspend fun optimizePrompt(profile: ApiProfile, source: PromptGroup, direction: String, onProgress: (String) -> Unit): PromptGroup {
         flushPromptTextNow()
         val parameters = settingsRepository.parametersForProfile(profile.id)
         val settings = AppSettings(
@@ -147,9 +177,9 @@ class ApiProfilesViewModel(
             apiKey = profile.apiKey, model = profile.effectiveModel,
             baseUrl = profile.effectiveBaseUrl.trim().trimEnd('/') + "/",
             parameterBindingKey = profileParameterKey(profile), generationParameters = parameters,
-            thinkingEnabled = parameters.thinkingEnabled, thinkingEffort = parameters.thinkingEffort
+            streamEnabled = settingsRepository.current().streamEnabled
         )
-        return OptimizePromptUseCase(checkNotNull(clientRegistry))(source, settings, direction)
+        return OptimizePromptUseCase(checkNotNull(clientRegistry))(source, settings, direction, onProgress)
     }
 
     /** Compare and replace inside one DataStore transaction; never resurrect deleted groups. */

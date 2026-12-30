@@ -26,5 +26,12 @@
     <string name="prompt_preset_empty">还没有内容，点此编辑</string>
     <string name="prompt_preset_opening_hint">写下第一句问候</string>
     <string name="prompt_preset_ai">AI 扩写</string>
+    <string name="prompt_preset_move_up">上移</string>
+    <string name="prompt_preset_move_down">下移</string>
+    <string name="prompt_preset_more">预设操作</string>
+    <string name="prompt_preset_turn_off">停用此预设</string>
+    <string name="prompt_preset_turn_on">启用此预设</string>
+    <string name="prompt_preset_remove">删除预设</string>
+    <string name="prompt_preset_apply">应用</string>
     <string name="prompt_preset_undo">撤销</string>
 </resources>

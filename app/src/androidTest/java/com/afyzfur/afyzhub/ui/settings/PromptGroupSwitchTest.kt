@@ -42,12 +42,16 @@ class PromptGroupSwitchTest {
                 PromptGroup("a", "同名", role = "原文"), PromptGroup("b", "同名", role = "第二组")
             ))
             runBlocking { repo.saveProfiles(ApiProfileStore(listOf(profile), profile.id)) }
+            val release = CompletableDeferred<Unit>()
             val client = object : ChatClient {
-                override suspend fun complete(turns: List<ChatTurn>, settings: AppSettings): CompletionResult {
+                override suspend fun complete(turns: List<ChatTurn>, settings: AppSettings): CompletionResult = error("expected streaming")
+                override fun stream(turns: List<ChatTurn>, settings: AppSettings) = kotlinx.coroutines.flow.flow<StreamEvent> {
                     check(turns.last().content.contains("我的口语陪练"))
-                    return CompletionResult("""{"role":"耐心的日常英语陪练","chat":"优先纠正影响理解的错误","opening":""}""")
+                    emit(StreamEvent.TextDelta("{\"role\":\"耐心的日常英语"))
+                    release.await()
+                    emit(StreamEvent.TextDelta("陪练\",\"chat\":\"优先纠正影响理解的错误\",\"opening\":\"\"}"))
+                    awaitCancellation() // 故意不发送结束帧
                 }
-                override fun stream(turns: List<ChatTurn>, settings: AppSettings) = kotlinx.coroutines.flow.emptyFlow<StreamEvent>()
                 override suspend fun listModels(settings: AppSettings) = emptyList<String>()
             }
             val clients = ChatClientRegistry(mapOf(AiProvider.DEFAULT to client))
@@ -88,7 +92,7 @@ class PromptGroupSwitchTest {
             compose.onNodeWithText("同名 · 1").performClick()
             compose.onNodeWithTag("settings-dropdown-option-1").performClick()
             compose.waitUntil(5_000) { vm.store.value.active?.activePrompt?.id == "b" }
-            compose.onNodeWithText("启用当前预设").performClick()
+            compose.onNodeWithContentDescription("启用当前预设").performClick()
             compose.waitUntil(5_000) { vm.store.value.active?.effectivePromptsEnabled == false }
             compose.onNodeWithText("同名 · 2").performClick()
             compose.onNodeWithTag("settings-dropdown-option-0").performClick()
@@ -106,6 +110,9 @@ class PromptGroupSwitchTest {
             compose.onNodeWithText("生成预览").assertIsNotEnabled()
             compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("我的口语陪练")
             compose.onNodeWithText("生成预览").performClick()
+            awaitText("耐心的日常英语")
+            compose.onNodeWithText("应用到此预设").assertDoesNotExist()
+            release.complete(Unit)
             awaitText("应用到此预设")
             compose.onNodeWithText("耐心的日常英语陪练").assertExists()
             compose.onNodeWithText("优先纠正影响理解的错误").assertExists()
@@ -119,6 +126,18 @@ class PromptGroupSwitchTest {
             org.junit.Assert.assertEquals("", restored?.promptGroups?.last()?.chat)
             org.junit.Assert.assertEquals(saved, restored?.promptGroups?.take(2))
             org.junit.Assert.assertEquals("a", restored?.activePromptId)
+            compose.onNodeWithText("删除预设").assertIsDisplayed().performClick()
+            compose.onNodeWithText("删除").performClick()
+            compose.waitUntil(5_000) { vm.store.value.active?.promptGroups?.size == 2 }
+            compose.onNodeWithText("同名 · 2").performTouchInput { longClick() }
+            compose.onNodeWithText("上移").performClick()
+            compose.waitUntil(5_000) { vm.store.value.active?.promptGroups?.first()?.id == "b" }
+            compose.onNodeWithText("应用").performClick()
+            compose.waitUntil(5_000) { vm.store.value.active?.effectiveSystemPrompt == "只改第二个预设" }
+            compose.onNodeWithText("同名 · 2").performTouchInput { longClick() }
+            compose.onNodeWithText("删除预设").performClick()
+            compose.onNodeWithText("取消").performClick()
+            org.junit.Assert.assertEquals(2, vm.store.value.active?.promptGroups?.size)
         } finally {
             compose.runOnUiThread { owner.clear() }
             scope.cancel()

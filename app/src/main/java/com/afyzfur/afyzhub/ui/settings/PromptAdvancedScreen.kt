@@ -4,9 +4,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,7 +35,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.afyzhub.chat.R
 import com.afyzfur.afyzhub.domain.model.ApiProfile
 import com.afyzfur.afyzhub.domain.model.PromptGroup
-import com.afyzfur.afyzhub.ui.components.IconBolt
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -63,32 +68,65 @@ internal fun PromptSettingsSection(
     val labels = presetLabels(presets)
     val selectedId = profile.activePrompt.id
     var switching by remember(profile.id, selectedId) { mutableStateOf(false) }
-    SettingsCategoryTitle(stringResource(R.string.ui_19398128e0f8))
+    val current = profile.activePrompt
+    val switchLabel = stringResource(R.string.prompt_preset_enabled)
+    val hint = when {
+        !activeApi -> stringResource(R.string.prompt_group_inactive)
+        !profile.effectivePromptsEnabled -> stringResource(R.string.prompt_preset_off)
+        profile.effectiveSystemPrompt.isBlank() -> stringResource(R.string.prompt_group_empty)
+        else -> current.role.ifBlank { current.chat }.trim()
+    }
+    var expanded by remember(profile.id) { mutableStateOf(false) }
     SettingsGroup {
-        SettingsSwitchItem(
-            IconBolt, stringResource(R.string.prompt_preset_enabled),
-            if (!activeApi) stringResource(R.string.prompt_group_inactive) else "",
-            profile.effectivePromptsEnabled,
-            { enabled -> viewModel.changePrompts(profile.id) { p ->
-                p.editPrompt(selectedId) { it.copy(enabled = enabled) }
-            } },
-            enabled = !switching
-        )
-        SettingsItemDivider()
-        SettingsDropdownItem(
-            Icons.Default.Forum, stringResource(R.string.ui_2401b106e4ec),
-            if (profile.effectivePromptsEnabled && profile.effectiveSystemPrompt.isBlank())
-                stringResource(R.string.prompt_group_empty) else "",
-            presets.map { it.id }, selectedId, labels::getValue,
-            onSelect = { id ->
-                if (!switching && id != selectedId) {
-                    switching = true
-                    viewModel.selectPromptGroup(profile.id, id)
+        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(stringResource(R.string.ui_19398128e0f8), style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold)
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Switch(checked = profile.effectivePromptsEnabled, enabled = !switching,
+                modifier = Modifier.semantics { contentDescription = switchLabel },
+                onCheckedChange = { enabled -> viewModel.changePrompts(profile.id) { p ->
+                    p.editPrompt(selectedId) { it.copy(enabled = enabled) }
+                } })
+        }
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) {
+                Surface(onClick = { expanded = true }, enabled = !switching, shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.Forum, stringResource(R.string.ui_2401b106e4ec), Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.primary)
+                        Text(labels.getValue(selectedId), Modifier.weight(1f), maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                        Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp))
+                    }
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    presets.forEachIndexed { index, preset ->
+                        DropdownMenuItem(text = { Text(labels.getValue(preset.id), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            modifier = Modifier.testTag("settings-dropdown-option-$index"),
+                            trailingIcon = { if (preset.id == selectedId) Icon(Icons.Default.Check, null) },
+                            onClick = {
+                                expanded = false
+                                if (!switching && preset.id != selectedId) {
+                                    switching = true
+                                    viewModel.selectPromptGroup(profile.id, preset.id)
+                                }
+                            })
+                    }
                 }
             }
-        )
-        SettingsItemDivider()
-        SettingsNavItem(Icons.Default.EditNote, stringResource(R.string.prompt_preset_manage), "", onManage)
+            TextButton(onClick = onManage) {
+                Icon(Icons.Default.EditNote, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.prompt_preset_manage))
+            }
+        }
     }
 }
 
@@ -98,6 +136,7 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
     val profile = store.profiles.firstOrNull { it.id == profileId }
     // 编辑目标来自点开的列表项，绝不跟随聊天选中项。找不到目标也不能回退到首项。
     var editingId by rememberSaveable(profileId) { mutableStateOf<String?>(null) }
+    var deletingId by remember(profileId) { mutableStateOf<String?>(null) }
     val listScroll = rememberScrollState()
     fun back() {
         if (editingId == null) onNavigateBack() else {
@@ -124,10 +163,17 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
                         viewModel.changePrompts(profileId) { p -> p.copy(promptGroups = p.availablePrompts + preset) }
                         editingId = preset.id
                     }
-                    presets.forEach { preset ->
+                    presets.forEachIndexed { index, preset ->
                         key(preset.id) {
                             PresetCard(preset, labels.getValue(preset.id), selected == preset.id,
-                                preset.enabled ?: profile.promptsEnabled) { editingId = preset.id }
+                                preset.enabled ?: profile.promptsEnabled, index, presets.lastIndex,
+                                onEdit = { editingId = preset.id },
+                                onApply = { viewModel.applyPreset(profileId, preset.id) },
+                                onToggle = { enabled -> viewModel.changePrompts(profileId) { p ->
+                                    p.editPrompt(preset.id) { it.copy(enabled = enabled) }
+                                } },
+                                onMove = { viewModel.movePreset(profileId, preset.id, it) },
+                                onDelete = { deletingId = preset.id })
                         }
                     }
                     Spacer(Modifier.height(16.dp))
@@ -141,14 +187,44 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
                         PresetEditor(profile, preset, viewModel, ::back)
                         Spacer(Modifier.height(16.dp))
                     }
+                    Button(onClick = { deletingId = target },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).heightIn(min = 54.dp),
+                        shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
+                        Icon(Icons.Default.Delete, null, Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.prompt_preset_remove), style = MaterialTheme.typography.titleSmall)
+                    }
                 }
+            }
+            presets.firstOrNull { it.id == deletingId }?.let { removing ->
+                val defaultName = stringResource(R.string.ui_881373050260)
+                val label = viewModel.promptSnapshot(profileId, removing).name.ifBlank { presetLabels(presets).getValue(removing.id) }
+                AlertDialog(
+                    onDismissRequest = { deletingId = null },
+                    title = { Text(stringResource(R.string.ui_30352098391a)) },
+                    text = { Text(stringResource(R.string.prompt_delete_confirm, label)) },
+                    confirmButton = { TextButton(onClick = {
+                        deletingId = null
+                        viewModel.deletePreset(profileId, removing.id, defaultName)
+                        if (editingId == removing.id) back()
+                    }) { Text(stringResource(R.string.ui_3755f56f2f83), color = MaterialTheme.colorScheme.error) } },
+                    dismissButton = { TextButton(onClick = { deletingId = null }) { Text(stringResource(R.string.ui_4d0b4688c787)) } }
+                )
             }
         }
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PresetCard(preset: PromptGroup, label: String, selected: Boolean, enabled: Boolean, onEdit: () -> Unit) {
+private fun PresetCard(
+    preset: PromptGroup, label: String, selected: Boolean, enabled: Boolean, index: Int, lastIndex: Int,
+    onEdit: () -> Unit, onApply: () -> Unit, onToggle: (Boolean) -> Unit,
+    onMove: (Int) -> Unit, onDelete: () -> Unit
+) {
+    var menu by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val summary = preset.role.ifBlank { preset.chat }.ifBlank { preset.opening }.trim()
     val status = listOfNotNull(
@@ -156,14 +232,15 @@ private fun PresetCard(preset: PromptGroup, label: String, selected: Boolean, en
         if (!enabled) stringResource(R.string.prompt_preset_off) else null
     ).joinToString(" · ")
     Surface(
-        onClick = onEdit,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
         shape = RoundedCornerShape(20.dp),
         color = colors.surfaceContainerLowest,
         border = if (selected) BorderStroke(1.dp, colors.primary.copy(alpha = 0.55f)) else null
     ) {
-        Row(Modifier.padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.combinedClickable(onClick = onEdit, onLongClick = { menu = true },
+            onLongClickLabel = stringResource(R.string.prompt_preset_more))
+            .padding(start = 18.dp, end = 4.dp, top = 14.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium,
@@ -181,7 +258,31 @@ private fun PresetCard(preset: PromptGroup, label: String, selected: Boolean, en
                     style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = colors.onSurfaceVariant)
+            if (!selected || !enabled) {
+                FilledTonalButton(onClick = onApply, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                    Text(stringResource(R.string.prompt_preset_apply))
+                }
+            }
+            Box {
+                IconButton(onClick = { menu = true }) {
+                    Icon(Icons.Default.MoreVert, stringResource(R.string.prompt_preset_more), tint = colors.onSurfaceVariant)
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    if (!selected || !enabled) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.prompt_preset_use)) },
+                        leadingIcon = { Icon(Icons.Default.Check, null) }, onClick = { menu = false; onApply() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.prompt_preset_edit)) },
+                        leadingIcon = { Icon(Icons.Default.EditNote, null) }, onClick = { menu = false; onEdit() })
+                    DropdownMenuItem(text = { Text(stringResource(if (enabled) R.string.prompt_preset_turn_off else R.string.prompt_preset_turn_on)) },
+                        leadingIcon = { Icon(Icons.Default.Forum, null) }, onClick = { menu = false; onToggle(!enabled) })
+                    if (index > 0) DropdownMenuItem(text = { Text(stringResource(R.string.prompt_preset_move_up)) },
+                        leadingIcon = { Icon(Icons.Default.KeyboardArrowUp, null) }, onClick = { menu = false; onMove(-1) })
+                    if (index < lastIndex) DropdownMenuItem(text = { Text(stringResource(R.string.prompt_preset_move_down)) },
+                        leadingIcon = { Icon(Icons.Default.KeyboardArrowDown, null) }, onClick = { menu = false; onMove(1) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.prompt_preset_remove), color = colors.error) },
+                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = colors.error) }, onClick = { menu = false; onDelete() })
+                }
+            }
         }
     }
 }
@@ -190,7 +291,6 @@ private fun PresetCard(preset: PromptGroup, label: String, selected: Boolean, en
 private fun PresetEditor(profile: ApiProfile, preset: PromptGroup, viewModel: ApiProfilesViewModel, onClose: () -> Unit) {
     val profileId = profile.id
     val id = preset.id
-    var deleting by remember { mutableStateOf(false) }
     fun edit(transform: (PromptGroup) -> PromptGroup) {
         viewModel.changePrompts(profileId) { it.editPrompt(id, transform) }
     }
@@ -215,42 +315,15 @@ private fun PresetEditor(profile: ApiProfile, preset: PromptGroup, viewModel: Ap
         onModeChange = { mode -> edit { it.copy(injectionMode = mode) } },
         onNaturalStyleChange = { enabled -> edit { it.copy(naturalStyle = enabled) } }
     )
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (profile.activePrompt.id != id) {
-            Button(onClick = {
-                viewModel.selectPromptGroup(profileId, id)
-                onClose()
-            }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                Icon(Icons.Default.Check, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.prompt_preset_use))
-            }
-        } else Spacer(Modifier.weight(1f))
-        TextButton(onClick = { deleting = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-            Icon(Icons.Default.Delete, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.ui_3755f56f2f83))
+    if (profile.activePrompt.id != id || !profile.effectivePromptsEnabled) {
+        Button(onClick = {
+            viewModel.applyPreset(profileId, id)
+            onClose()
+        }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).heightIn(min = 48.dp)) {
+            Icon(Icons.Default.Check, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.prompt_preset_use))
         }
-    }
-    if (deleting) {
-        val defaultName = stringResource(R.string.ui_881373050260)
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text(stringResource(R.string.ui_30352098391a)) },
-            text = { Text(stringResource(R.string.prompt_delete_confirm, viewModel.promptSnapshot(profileId, preset).name)) },
-            confirmButton = { TextButton(onClick = {
-                viewModel.changePrompts(profileId) { p ->
-                    val remaining = p.availablePrompts.filterNot { it.id == id }.ifEmpty {
-                        listOf(PromptGroup(UUID.randomUUID().toString(), defaultName))
-                    }
-                    val selected = if (p.activePrompt.id == id) remaining.first().id else p.activePrompt.id
-                    p.copy(promptGroups = remaining, activePromptId = selected)
-                }
-                onClose()
-            }) { Text(stringResource(R.string.ui_3755f56f2f83)) } },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.ui_4d0b4688c787)) } }
-        )
     }
 }
 
