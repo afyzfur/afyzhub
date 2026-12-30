@@ -56,9 +56,7 @@ import org.koin.androidx.compose.koinViewModel
 /**
  * 单组 API 配置的编辑页。
  *
- * 改动即时写回配置组。这里没做防抖：DataStore 的写入本身是异步且
- * 串行的，输入过程中的中间态被后来的值覆盖即可，不需要额外协调。
- * 状态唯一来源是仓库的 flow，因此不存在界面与存储不一致的窗口。
+ * API 字段只更新自己的值。提示词正文使用本地草稿，切组和离页时提交。
  *
  * 找不到 [profileId] 时直接返回：可能是这一组已在别处被删掉。
  */
@@ -144,7 +142,7 @@ fun ApiProfileEditScreen(
                         identityKey = profileId,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_1be7ae4fc257),
                         value = profile.name,
-                        onValueChange = { viewModel.updateProfile(profile.copy(name = it)) },
+                        onValueChange = { name -> viewModel.updateProfileLatest(profileId) { it.copy(name = name) } },
                         placeholder = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_afd01c7bd437)
                     )
                     SettingsItemDivider()
@@ -169,9 +167,7 @@ fun ApiProfileEditScreen(
                         selected = profile.provider,
                         label = { it.displayName },
                         onSelect = { entry ->
-                            viewModel.updateProfile(
-                                profile.copy(providerId = entry.id)
-                            )
+                            viewModel.updateProfileLatest(profileId) { it.copy(providerId = entry.id) }
                         }
                     )
                     // 仅 Gemini 协议显示: 原生搜索是 Gemini 服务端
@@ -197,7 +193,7 @@ fun ApiProfileEditScreen(
                         value = profile.baseUrl,
                         onValueChange = {
                             modelsViewModel.clearTestResult()
-                            viewModel.updateProfile(profile.copy(baseUrl = it))
+                            viewModel.updateProfileLatest(profileId) { current -> current.copy(baseUrl = it) }
                         },
                         placeholder = profile.provider.defaultBaseUrl,
                         subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_2264317dc171)
@@ -210,7 +206,7 @@ fun ApiProfileEditScreen(
                         value = profile.apiKey,
                         onValueChange = {
                             modelsViewModel.clearTestResult()
-                            viewModel.updateProfile(profile.copy(apiKey = it))
+                            viewModel.updateProfileLatest(profileId) { current -> current.copy(apiKey = it) }
                         },
                         placeholder = apiKeyHint(profile.provider),
                         passwordVisibleToggle = true
@@ -219,10 +215,10 @@ fun ApiProfileEditScreen(
 
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_19398128e0f8))
                 SettingsGroup(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
-                    SettingsDropdownItem(
-                        icon = IconBolt, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7f362bad0c29), subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_e928ced77864),
-                        options = profile.availablePrompts, selected = profile.activePrompt, label = { it.name },
-                        onSelect = { group -> viewModel.changePrompts(profileId) { it.copy(activePromptId = group.id) } }
+                    PromptGroupSelector(
+                        profile = profile, activeApi = store.active?.id == profileId,
+                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7f362bad0c29),
+                        icon = IconBolt, viewModel = viewModel
                     )
                     SettingsItemDivider()
                     PromptTextFieldItem(

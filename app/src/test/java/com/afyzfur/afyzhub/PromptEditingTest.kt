@@ -3,7 +3,10 @@ package com.afyzfur.afyzhub
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.lifecycle.ViewModelStore
+import com.afyzfur.afyzhub.data.remote.provider.ChatTurn
+import com.afyzfur.afyzhub.data.repository.applyChatPrompt
 import com.afyzfur.afyzhub.data.settings.*
+import com.afyzfur.afyzhub.util.Constants
 import com.afyzfur.afyzhub.domain.model.*
 import com.afyzfur.afyzhub.ui.settings.ApiProfilesViewModel
 import kotlinx.coroutines.*
@@ -47,7 +50,7 @@ class PromptEditingTest {
             assertEquals("自然聊天", profiles.profiles[0].availablePrompts[0].chat)
             assertEquals("你好", profiles.profiles[1].activePrompt.opening)
             vm.editPromptText("a", "g", "role", "未停顿就切换")
-            vm.changePrompts("a") { it.copy(activePromptId = "h") }
+            vm.selectPromptGroup("a", "h")
             runCurrent()
             assertEquals("未停顿就切换", repo.currentProfiles().profiles[0].availablePrompts[0].role)
             assertEquals("h", repo.currentProfiles().profiles[0].activePromptId)
@@ -60,6 +63,73 @@ class PromptEditingTest {
             assertEquals("离开页面", repo.currentProfiles().profiles[0].activePrompt.opening)
         } finally { owner.clear(); Dispatchers.resetMain() }
     }
+    @Test fun switchThenLeaveAndSendUsesSelectedGroupEvenDuringModelUpdates() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val owner = ViewModelStore()
+        try {
+            val repo = SettingsRepository(Store(), backgroundScope)
+            val first = PromptGroup("g", "同名", role = "旧角色", injectionMode = PromptInjectionMode.FIRST_REPLY)
+            val second = PromptGroup("h", "同名", role = "新角色", opening = "欢迎", chat = "简短",
+                injectionMode = PromptInjectionMode.CURRENT_MESSAGE, naturalStyle = false)
+            val profile = ApiProfile("a", "A", promptGroups = listOf(first, second), activePromptId = "g")
+            repo.saveProfiles(ApiProfileStore(listOf(profile), "a"))
+            val editor = ApiProfilesViewModel(repo, promptDispatcher = dispatcher)
+            val models = ApiProfilesViewModel(repo, promptDispatcher = dispatcher)
+            owner.put("editor", editor); owner.put("models", models); runCurrent()
+            val turns = listOf(ChatTurn("user", "问题"))
+            editor.editPromptText("a", "g", "role", "最后输入")
+            editor.selectPromptGroup("a", "h")
+            // 不等 UI 刷新，也不推进虚拟时钟就读取下一次发送的配置。
+            val settings = repo.current()
+            assertEquals("欢迎", settings.openingPrompt)
+            assertEquals("新角色\n\n简短", settings.systemPrompt)
+            val request = applyChatPrompt(turns, 0, false, settings)
+            assertNull(request.system)
+            assertEquals("对话参考：\n新角色\n\n简短\n\n用户消息：\n问题", request.turns.single().content)
+            assertEquals("问题", turns.single().content)
+
+            models.updateProfileLatest("a") { it.copy(cachedModels = listOf("new")) }
+            editor.editPromptText("a", "h", "chat", "新规则")
+            editor.selectPromptGroup("a", "g")
+            models.selectModelAndProfile("a", "new")
+            runCurrent()
+            val saved = requireNotNull(repo.currentProfiles().active)
+            assertEquals("new", saved.model)
+            assertEquals(listOf("new"), saved.cachedModels)
+            assertEquals("新规则", saved.promptGroups[1].chat)
+            val switched = repo.current()
+            assertNull(applyChatPrompt(turns, 0, false, switched).system)
+            assertTrue(requireNotNull(applyChatPrompt(turns, 0, true, switched).system).startsWith("最后输入"))
+
+            editor.changePrompts("a") { it.copy(promptsEnabled = false) }
+            editor.selectPromptGroup("a", "h")
+            editor.editPromptText("a", "h", "opening", "离页前修改")
+            editor.flushPromptText()
+            owner.clear()
+            val disabled = repo.current()
+            assertEquals("", disabled.openingPrompt)
+            assertEquals("", disabled.systemPrompt)
+            assertEquals(second.copy(chat = "新规则", opening = "离页前修改"), repo.currentProfiles().active?.activePrompt)
+        } finally { owner.clear(); Dispatchers.resetMain() }
+    }
+
+    @Test fun firstProfileMigrationPreservesLegacyPromptWithoutOverwritingLaterEdits() = runTest {
+        val raw = Store()
+        raw.data.value = preferencesOf(
+            stringPreferencesKey("${Constants.KEY_PREFIX_MODEL}_${AiProvider.DEFAULT.id}") to "legacy-model",
+            stringPreferencesKey(Constants.KEY_SYSTEM_PROMPT) to "旧设定"
+        )
+        val repo = SettingsRepository(raw, backgroundScope)
+        repo.migrateProfilesIfNeeded()
+        assertEquals("旧设定", repo.currentProfiles().active?.activePrompt?.role)
+        repo.updateProfiles { store -> store.copy(profiles = store.profiles.map { profile ->
+            profile.editActivePrompt { it.copy(role = "新设定") }
+        }) }
+        repo.migrateProfilesIfNeeded()
+        assertEquals("新设定", repo.current().systemPrompt)
+    }
+
     @Test fun metadataStylePersistsAndLegacyOrUnknownDefaultsRemainSeparate() = runTest {
         val raw = Store(); val repo = SettingsRepository(raw, backgroundScope)
         assertEquals(MetadataStyle.SEPARATE, repo.uiPreferencesFlow.first().messageDisplay.metadataStyle)

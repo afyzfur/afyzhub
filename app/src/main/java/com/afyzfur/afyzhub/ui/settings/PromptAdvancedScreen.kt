@@ -70,7 +70,11 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
                     )
                     SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7f362bad0c29))
                     SettingsGroup {
-                        SettingsDropdownItem(icon = Icons.Default.EditNote, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_2401b106e4ec), subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ffc95cc3f495), options = profile.availablePrompts, selected = group, label = { it.name }, onSelect = { selected -> viewModel.changePrompts(profileId) { it.copy(activePromptId = selected.id) } })
+                        PromptGroupSelector(
+                            profile = profile, activeApi = store.active?.id == profileId,
+                            title = stringResource(R.string.ui_2401b106e4ec), icon = Icons.Default.EditNote,
+                            viewModel = viewModel
+                        )
                         SettingsItemDivider()
                         PromptTextFieldItem(profileId = profileId, groupId = group.id, field = "name", viewModel = viewModel, singleLine = true, title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_65731c12ae52), value = group.name)
                         SettingsItemDivider()
@@ -117,4 +121,45 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
         AlertDialog(onDismissRequest = { pendingCard = null }, title = { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.card_import_title, card.name)) }, text = { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_3f68db538f8d)) }, confirmButton = { TextButton(onClick = { viewModel.changePrompts(profileId) { p -> p.copy(promptGroups = p.availablePrompts + card, activePromptId = card.id) }; pendingCard = null }) { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_60e2bcad85ac)) } }, dismissButton = { TextButton(onClick = { pendingCard = null }) { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_4d0b4688c787)) } })
     }
     importError?.let { message -> AlertDialog(onDismissRequest = { importError = null }, title = { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a01a8d53938f)) }, text = { Text(message) }, confirmButton = { TextButton(onClick = { importError = null }) { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_f526c89937e1)) } }) }
+}
+
+
+/** 两个编辑入口使用相同的选组逻辑，不用可变的提示词正文作为选中标识。 */
+@Composable
+internal fun PromptGroupSelector(
+    profile: com.afyzfur.afyzhub.domain.model.ApiProfile,
+    activeApi: Boolean,
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    viewModel: ApiProfilesViewModel
+) {
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) {
+        viewModel.flushPromptText()
+    }
+    val groups = profile.availablePrompts
+    val group = profile.activePrompt
+    val names = groups.mapIndexed { index, item ->
+        item.name.trim().ifEmpty { stringResource(R.string.prompt_group_number, index + 1) }
+    }
+    val counts = names.groupingBy { it }.eachCount()
+    val labels = groups.mapIndexed { index, item ->
+        val name = names[index]
+        item.id to if (counts.getValue(name) > 1) "$name · ${index + 1}" else name
+    }.toMap()
+    val hint = when {
+        !profile.promptsEnabled -> R.string.prompt_group_disabled
+        !activeApi -> R.string.prompt_group_inactive
+        profile.effectiveSystemPrompt.isBlank() -> R.string.prompt_group_empty
+        else -> when (group.injectionMode) {
+            com.afyzfur.afyzhub.domain.model.PromptInjectionMode.SYSTEM -> R.string.prompt_mode_system
+            com.afyzfur.afyzhub.domain.model.PromptInjectionMode.CURRENT_MESSAGE -> R.string.prompt_mode_message
+            com.afyzfur.afyzhub.domain.model.PromptInjectionMode.FIRST_REPLY -> R.string.prompt_group_first
+        }
+    }
+    val ids = groups.map { it.id }
+    SettingsDropdownItem(
+        icon = icon, title = title, subtitle = stringResource(hint),
+        options = ids, selected = group.id, label = labels::getValue,
+        onSelect = { viewModel.selectPromptGroup(profile.id, it) }
+    )
 }

@@ -16,7 +16,11 @@ import com.afyzfur.afyzhub.ui.theme.ThemePalette
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.builtins.serializer
 import com.afyzfur.afyzhub.util.Constants
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
@@ -136,7 +140,7 @@ class SettingsRepository(
         }
     }
 
-    /** 覆盖写入全部配置组。增删改都走这里，调用方先拿到完整 store 再改 */
+    /** 整体写入已知的配置快照；编辑已有配置使用 updateProfiles。 */
     suspend fun saveProfiles(store: ApiProfileStore) {
         dataStore.edit { prefs ->
             val parameterKey = stringPreferencesKey("parameter_groups_v1")
@@ -147,21 +151,30 @@ class SettingsRepository(
         }
     }
 
-    /** Atomic read/transform/write for prompt edits and optimization conflict checks. */
-    suspend fun updateProfiles(edit: (ApiProfileStore) -> ApiProfileStore) {
-        dataStore.edit { prefs ->
-            val current = readProfiles(prefs)
-            val next = edit(current)
-            if (next != current) {
-                val parameterKey = stringPreferencesKey("parameter_groups_v1")
-                if (prefs[parameterKey] == null) prefs[parameterKey] = profileJson.encodeToString(ParameterGroupStore.serializer(), readParameterGroups(prefs))
-                prefs[apiProfilesKey] = profileJson.encodeToString(ApiProfileStore.serializer(), next)
-                prefs[profilesMigratedKey] = true
+    // 两个编辑页各有 ViewModel。在切换到 IO 之前排队，发送时也等待已提交的编辑。
+    private val profileWrites = Mutex()
+
+    suspend fun updateProfiles(
+        dispatcher: CoroutineDispatcher = Dispatchers.IO,
+        edit: (ApiProfileStore) -> ApiProfileStore
+    ) {
+        profileWrites.withLock {
+            withContext(dispatcher) {
+                dataStore.edit { prefs ->
+                    val current = readProfiles(prefs)
+                    val next = edit(current)
+                    if (next != current) {
+                        val parameterKey = stringPreferencesKey("parameter_groups_v1")
+                        if (prefs[parameterKey] == null) prefs[parameterKey] = profileJson.encodeToString(ParameterGroupStore.serializer(), readParameterGroups(prefs))
+                        prefs[apiProfilesKey] = profileJson.encodeToString(ApiProfileStore.serializer(), next)
+                        prefs[profilesMigratedKey] = true
+                    }
+                }
             }
         }
     }
 
-    suspend fun currentProfiles(): ApiProfileStore = apiProfilesFlow.first()
+    suspend fun currentProfiles(): ApiProfileStore = profileWrites.withLock { apiProfilesFlow.first() }
 
     /**
      * 首次进入多组配置时，把旧的按提供商单组配置搬过来。
@@ -200,6 +213,8 @@ class SettingsRepository(
         )
 
         dataStore.edit { edit ->
+            // 其他页面可能在读取旧配置后已完成迁移或写入了新分组。
+            if (edit[profilesMigratedKey] == true || readProfiles(edit).profiles.isNotEmpty()) return@edit
             val parameters = readParameterGroups(edit)
             if (migrated.profiles.isNotEmpty()) {
                 val activeProfile = requireNotNull(migrated.active)
@@ -209,7 +224,10 @@ class SettingsRepository(
                 edit[stringPreferencesKey("parameter_groups_v1")] = profileJson.encodeToString(
                     ParameterGroupStore.serializer(), parameters.copy(values = parameters.values + (target to oldValues), groups = emptyList(), bindings = emptyMap())
                 )
-                edit[apiProfilesKey] = profileJson.encodeToString(ApiProfileStore.serializer(), migrated)
+                val legacyPrompt = edit[systemPromptKey].orEmpty()
+                val profiles = migrated.profiles.map { it.copy(systemPrompt = legacyPrompt) }
+                edit[apiProfilesKey] = profileJson.encodeToString(ApiProfileStore.serializer(), migrated.copy(profiles = profiles))
+                edit.remove(systemPromptKey)
             }
             edit[profilesMigratedKey] = true
         }
@@ -340,7 +358,7 @@ class SettingsRepository(
     suspend fun currentSystemPrompt(): String =
         dataStore.data.first()[systemPromptKey].orEmpty()
 
-    override suspend fun current(): AppSettings = settingsFlow.first()
+    override suspend fun current(): AppSettings = profileWrites.withLock { settingsFlow.first() }
     private fun imageOptionsBinding(profile: String, model: String): String = "${profile.length}:$profile$model"
     private fun readImageOptions(prefs: Preferences): Map<String, com.afyzfur.afyzhub.data.image.ImageGenerationOptions> = try {
         Json { ignoreUnknownKeys = true }.decodeFromString(

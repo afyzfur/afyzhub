@@ -102,7 +102,7 @@ fun ApiProfileModelsScreen(
                         identityKey = profileId,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_38719c9968ae),
                         value = profile.model,
-                        onValueChange = { viewModel.updateProfile(profile.copy(model = it)) },
+                        onValueChange = { model -> viewModel.updateProfileLatest(profileId) { it.copy(model = model) } },
                         placeholder = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.model_default_hint, profile.provider.fallbackModel)
                     )
                     SettingsItemDivider()
@@ -111,9 +111,7 @@ fun ApiProfileModelsScreen(
                         hasModels = profile.cachedModels.isNotEmpty(),
                         onRefresh = {
                             modelsViewModel.fetchModels(profile) { models ->
-                                viewModel.updateProfile(
-                                    profile.copy(cachedModels = models)
-                                )
+                                viewModel.updateProfileLatest(profileId) { it.copy(cachedModels = models) }
                             }
                         }
                     )
@@ -132,7 +130,11 @@ fun ApiProfileModelsScreen(
                     SettingsGroup {
                         ModelSelectionSection(
                             profile = profile,
-                            onChange = viewModel::updateProfile
+                            onChange = { selection ->
+                                viewModel.updateProfileLatest(profileId) { current ->
+                                    current.copy(model = selection.model, selectedModels = selection.selectedModels)
+                                }
+                            }
                         )
                     }
                 }

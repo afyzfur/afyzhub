@@ -30,10 +30,13 @@ fun PromptTextFieldItem(
         }
         SettingsTextFieldItem(
             identityKey = listOf(profileId, groupId, field), title = title, value = draft,
-            onValueChange = {
-                draft = it
-                dirty = true
-                viewModel.editPromptText(profileId, groupId, field, it)
+            onValueChange = { text ->
+                // 光标和输入法组合区变化不应重新写入旧文本。
+                if (text != draft) {
+                    draft = text
+                    dirty = text != value
+                    viewModel.editPromptText(profileId, groupId, field, text)
+                }
             },
             modifier = Modifier.onFocusChanged {
                 focused = it.hasFocus
