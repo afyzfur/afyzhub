@@ -3,7 +3,13 @@ package com.afyzfur.afyzhub.ui.settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -114,24 +120,15 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
                 val labels = presetLabels(presets)
                 val selected = profile.activePrompt.id
                 Column(Modifier.weight(1f).verticalScroll(listScroll)) {
-                    SettingsGroup {
-                        presets.forEachIndexed { index, preset ->
-                            key(preset.id) {
-                                if (index > 0) SettingsItemDivider()
-                                val status = listOfNotNull(
-                                    if (selected == preset.id) stringResource(R.string.prompt_preset_selected) else null,
-                                    if (preset.enabled ?: profile.promptsEnabled) null else stringResource(R.string.prompt_preset_off)
-                                )
-                                SettingsNavItem(
-                                    if (selected == preset.id) Icons.Default.Check else Icons.Default.EditNote,
-                                    labels.getValue(preset.id), status.joinToString(" · ")
-                                ) { editingId = preset.id }
-                            }
-                        }
-                    }
                     PresetActions(presets.size) { preset ->
                         viewModel.changePrompts(profileId) { p -> p.copy(promptGroups = p.availablePrompts + preset) }
                         editingId = preset.id
+                    }
+                    presets.forEach { preset ->
+                        key(preset.id) {
+                            PresetCard(preset, labels.getValue(preset.id), selected == preset.id,
+                                preset.enabled ?: profile.promptsEnabled) { editingId = preset.id }
+                        }
                     }
                     Spacer(Modifier.height(16.dp))
                 }
@@ -151,6 +148,45 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
 }
 
 @Composable
+private fun PresetCard(preset: PromptGroup, label: String, selected: Boolean, enabled: Boolean, onEdit: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val summary = preset.role.ifBlank { preset.chat }.ifBlank { preset.opening }.trim()
+    val status = listOfNotNull(
+        if (selected) stringResource(R.string.prompt_preset_selected) else null,
+        if (!enabled) stringResource(R.string.prompt_preset_off) else null
+    ).joinToString(" · ")
+    Surface(
+        onClick = onEdit,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = colors.surfaceContainerLowest,
+        border = if (selected) BorderStroke(1.dp, colors.primary.copy(alpha = 0.55f)) else null
+    ) {
+        Row(Modifier.padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (status.isNotEmpty()) {
+                        Surface(shape = RoundedCornerShape(8.dp),
+                            color = if (enabled) colors.primaryContainer else colors.surfaceContainerHigh) {
+                            Text(status, Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                color = if (enabled) colors.onPrimaryContainer else colors.onSurfaceVariant)
+                        }
+                    }
+                }
+                Text(if (summary.isBlank()) stringResource(R.string.prompt_preset_empty) else summary,
+                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = colors.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
 private fun PresetEditor(profile: ApiProfile, preset: PromptGroup, viewModel: ApiProfilesViewModel, onClose: () -> Unit) {
     val profileId = profile.id
     val id = preset.id
@@ -159,31 +195,43 @@ private fun PresetEditor(profile: ApiProfile, preset: PromptGroup, viewModel: Ap
         viewModel.changePrompts(profileId) { it.editPrompt(id, transform) }
     }
     SettingsGroup {
-        PromptTextFieldItem(profileId, id, "name", stringResource(R.string.ui_65731c12ae52), preset.name, viewModel, singleLine = true)
+        Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                PromptTextFieldItem(profileId, id, "name", stringResource(R.string.ui_65731c12ae52), preset.name, viewModel,
+                    placeholder = stringResource(R.string.ui_65731c12ae52), singleLine = true)
+            }
+            PromptOptimizationSettings(profile, preset, viewModel)
+        }
         SettingsItemDivider()
         PromptTextFieldItem(profileId, id, "role", stringResource(R.string.ui_338affe37fbd), preset.role, viewModel,
             placeholder = stringResource(R.string.prompt_role_example))
-        SettingsItemDivider()
         PromptTextFieldItem(profileId, id, "chat", stringResource(R.string.ui_7f80204448ae), preset.chat, viewModel,
             placeholder = stringResource(R.string.prompt_chat_example))
-        SettingsItemDivider()
         PromptTextFieldItem(profileId, id, "opening", stringResource(R.string.ui_05adbf557d50), preset.opening, viewModel,
-            subtitle = stringResource(R.string.prompt_opening_help))
+            placeholder = stringResource(R.string.prompt_preset_opening_hint), subtitle = stringResource(R.string.prompt_opening_help))
+        Spacer(Modifier.height(6.dp))
     }
     PromptInjectionSettings(preset,
         onModeChange = { mode -> edit { it.copy(injectionMode = mode) } },
         onNaturalStyleChange = { enabled -> edit { it.copy(naturalStyle = enabled) } }
     )
-    PromptOptimizationSettings(profile, preset, viewModel)
-    SettingsGroup {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (profile.activePrompt.id != id) {
-            SettingsActionItem(Icons.Default.Check, stringResource(R.string.prompt_preset_use)) {
+            Button(onClick = {
                 viewModel.selectPromptGroup(profileId, id)
                 onClose()
+            }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Icon(Icons.Default.Check, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.prompt_preset_use))
             }
-            SettingsItemDivider()
+        } else Spacer(Modifier.weight(1f))
+        TextButton(onClick = { deleting = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+            Icon(Icons.Default.Delete, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.ui_3755f56f2f83))
         }
-        SettingsActionItem(Icons.Default.Delete, stringResource(R.string.ui_28f3d050234f), destructive = true) { deleting = true }
     }
     if (deleting) {
         val defaultName = stringResource(R.string.ui_881373050260)
@@ -226,13 +274,20 @@ private fun PresetActions(count: Int, onAdd: (PromptGroup) -> Unit) {
             finally { importing = false }
         }
     }
-    SettingsGroup {
-        SettingsActionItem(Icons.Default.Add, stringResource(R.string.prompt_preset_create)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Button(onClick = {
             onAdd(PromptGroup(UUID.randomUUID().toString(), context.getString(R.string.prompt_group_number, count + 1)))
+        }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(10.dp)) {
+            Icon(Icons.Default.Add, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.prompt_preset_create))
         }
-        SettingsItemDivider()
-        SettingsActionItem(Icons.Default.FileOpen, stringResource(if (importing) R.string.ui_20d49aca4989 else R.string.ui_eff24c79566c)) {
-            if (!importing) launcher.launch(arrayOf("*/*"))
+        FilledTonalButton(onClick = { launcher.launch(arrayOf("*/*")) }, enabled = !importing,
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(10.dp)) {
+            Icon(Icons.Default.FileOpen, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(if (importing) R.string.ui_20d49aca4989 else R.string.ui_eff24c79566c))
         }
     }
     pendingCard?.let { card ->

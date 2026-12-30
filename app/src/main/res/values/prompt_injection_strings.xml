@@ -20,7 +20,11 @@
     <string name="prompt_preset_import">导入为独立预设，不切换当前预设。仅使用角色、开场白和聊天规则，不执行脚本。</string>
     <string name="prompt_natural_style">自然表达</string>
     <string name="prompt_natural_style_help">附加自然表达引导，关闭后只发送原文。</string>
-    <string name="prompt_role_example">模型的身份与说话风格</string>
-    <string name="prompt_chat_example">回答时需要遵循的规则</string>
-    <string name="prompt_opening_help">仅在新会话中显示</string>
+    <string name="prompt_role_example">例如：你是一位耐心的英语口语陪练</string>
+    <string name="prompt_chat_example">例如：先用英语对话，再用中文解释容易出错的地方</string>
+    <string name="prompt_opening_help">选填 · 仅在新会话中显示</string>
+    <string name="prompt_preset_empty">还没有内容，点此编辑</string>
+    <string name="prompt_preset_opening_hint">写下第一句问候</string>
+    <string name="prompt_preset_ai">AI 扩写</string>
+    <string name="prompt_preset_undo">撤销</string>
 </resources>

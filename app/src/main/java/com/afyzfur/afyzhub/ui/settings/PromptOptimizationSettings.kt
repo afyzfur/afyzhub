@@ -2,13 +2,21 @@ package com.afyzfur.afyzhub.ui.settings
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.afyzhub.chat.R
 import com.afyzfur.afyzhub.domain.model.ApiProfile
 import com.afyzfur.afyzhub.domain.model.PromptGroup
 import kotlinx.coroutines.CancellationException
@@ -16,13 +24,13 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** Must be keyed by profile + prompt ID so leaving/switching cancels the request and clears previews. */
+/** The enclosing editor is keyed by API and preset ID; previews never follow the chat selection. */
 @Composable
 fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewModel: ApiProfilesViewModel) {
     val scope = rememberCoroutineScope()
-    var show by remember { mutableStateOf(false) }
-    var running by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
     var job by remember { mutableStateOf<Job?>(null) }
+    var running by remember { mutableStateOf(false) }
     var direction by remember { mutableStateOf("") }
     var original by remember { mutableStateOf<PromptGroup?>(null) }
     var preview by remember { mutableStateOf<PromptGroup?>(null) }
@@ -30,95 +38,131 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
     var error by remember { mutableStateOf<String?>(null) }
     fun close() {
         job?.cancel()
+        job = null
         running = false
-        show = false
+        original = null
         preview = null
         error = null
     }
-    SettingsGroup {
-        SettingsActionItem(Icons.Default.AutoFixHigh, "AI 优化提示词", "预览后再应用") {
-            show = true
+    Column(horizontalAlignment = Alignment.End) {
+        FilledTonalButton(onClick = {
+            original = viewModel.promptSnapshot(profile.id, preset)
+            focus.clearFocus(force = true)
             error = null
+        }, enabled = !running, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)) {
+            Icon(Icons.Default.AutoAwesome, null, Modifier.size(17.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.prompt_preset_ai))
         }
-        if (undo != null) {
-            SettingsItemDivider()
-            SettingsActionItem(Icons.Default.AutoFixHigh, "撤销上次优化", "仅恢复当前预设的文字，保留注入方式等设置") {
-                val pair = undo ?: return@SettingsActionItem
+        undo?.let { pair ->
+            TextButton(enabled = !running, onClick = {
+                focus.clearFocus(force = true)
+                running = true
                 scope.launch {
                     try {
                         if (viewModel.applyOptimization(profile.id, pair.second, pair.first)) undo = null
-                        else error = "提示词已被修改，无法直接撤销，请保留当前内容或手动编辑"
+                        else error = "预设已修改，无法直接撤销。"
                     } catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { error = "保存失败，原提示词未改动，请重试" }
+                    catch (_: Exception) { error = "撤销失败，请重试。" }
+                    finally { running = false }
+                }
+            }) { Text(stringResource(R.string.prompt_preset_undo)) }
+        }
+    }
+    val source = original
+    if (source == null) {
+        error?.let { message ->
+            AlertDialog(onDismissRequest = { error = null }, title = { Text("提示词未更改") },
+                text = { Text(message) }, confirmButton = { TextButton(onClick = { error = null }) { Text("知道了") } })
+        }
+        return
+    }
+    val fromIdea = source.role.isBlank() && source.chat.isBlank() && source.opening.isBlank()
+    val candidate = preview
+    val saving = running && candidate != null
+    Dialog(onDismissRequest = { if (!saving) close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier = Modifier.imePadding().padding(16.dp).widthIn(max = 520.dp).fillMaxWidth(),
+            shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                        Icon(Icons.Default.AutoAwesome, null, Modifier.padding(11.dp).size(22.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(when {
+                            candidate != null -> "预览与调整"
+                            fromIdea -> "一句话生成预设"
+                            else -> "AI 扩写与优化"
+                        }, style = MaterialTheme.typography.titleLarge)
+                        Text("${profile.displayName} · ${profile.effectiveModel}", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                val dialogFocus = LocalFocusManager.current
+                val contentScroll = rememberScrollState()
+                LaunchedEffect(candidate != null) { contentScroll.scrollTo(0) }
+                Column(Modifier.weight(1f, fill = false).verticalScroll(contentScroll),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (candidate == null) {
+                        Text(if (fromIdea) "说说你想要的角色或任务，AI 会补全具体设定和互动规则。"
+                            else "AI 会保留原意，细化简短设定，梳理已有规则。",
+                            style = MaterialTheme.typography.bodyMedium)
+                        OutlinedTextField(value = direction, onValueChange = { direction = it },
+                            label = { Text(if (fromIdea) "你的想法" else "补充要求（可选）") },
+                            placeholder = { Text(if (fromIdea) "例如：陪我练习日常英语的耐心外教" else "例如：多用生活中的例子，少讲术语") },
+                            minLines = 3, maxLines = 6, shape = RoundedCornerShape(16.dp),
+                            enabled = !running, modifier = Modifier.fillMaxWidth())
+                        Text("仅发送本预设的文本和输入的要求，不含聊天记录。可能消耗 API 额度。",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        if (fromIdea || source.role.isNotBlank() || source.chat.isNotBlank()) {
+                            PreviewField("角色设定", candidate.role, !saving) { preview = candidate.copy(role = it) }
+                            PreviewField("聊天规则", candidate.chat, !saving) { preview = candidate.copy(chat = it) }
+                        }
+                        if (source.opening.isNotBlank()) {
+                            PreviewField("开场白", candidate.opening, !saving) { preview = candidate.copy(opening = it) }
+                        }
+                    }
+                    if (running) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = ::close, enabled = !saving) { Text(if (running && !saving) "停止生成" else "取消") }
+                    Spacer(Modifier.width(8.dp))
+                    Button(enabled = !running && (!fromIdea || direction.isNotBlank()), onClick = {
+                        dialogFocus.clearFocus(force = true)
+                        running = true
+                        error = null
+                        job = scope.launch {
+                            try {
+                                if (candidate == null) {
+                                    preview = viewModel.optimizePrompt(profile, source, direction)
+                                } else if (viewModel.applyOptimization(profile.id, source, candidate)) {
+                                    undo = source to candidate
+                                    direction = ""
+                                    job = null
+                                    close()
+                                } else error = "原文已修改或删除，请取消后重新生成。"
+                            } catch (_: TimeoutCancellationException) { error = "生成超时，原文未改动，请重试。" }
+                            catch (e: CancellationException) { throw e }
+                            catch (e: IllegalArgumentException) { error = e.message ?: "请检查输入或模型返回的内容。" }
+                            catch (_: Exception) { error = if (candidate == null) "生成失败，请检查模型、网络和额度。" else "保存失败，请重试。" }
+                            finally { running = false }
+                        }
+                    }) { Text(when {
+                        saving -> "保存中…"
+                        running -> "生成中…"
+                        candidate != null -> "应用到此预设"
+                        else -> "生成预览"
+                    }) }
                 }
             }
         }
     }
-    if (show) AlertDialog(
-        onDismissRequest = { close() },
-        title = { Text(if (preview == null) "自动优化提示词" else "预览优化结果") },
-        text = {
-            Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (preview == null) {
-                    Text("使用 ${profile.displayName} · ${profile.effectiveModel}。将发送此预设的角色、开场白和聊天规则，可能消耗 API 额度；不发送聊天历史，未经确认不会覆盖原文。")
-                    OutlinedTextField(value = direction, onValueChange = { direction = it },
-                        label = { Text("优化方向（可选）") },
-                        placeholder = { Text("例如：更像自然聊天，保留角色个性，少用套话") },
-                        enabled = !running, modifier = Modifier.fillMaxWidth())
-                    if (running) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                        Text("正在润色，可随时取消…")
-                    }
-                } else {
-                    Text("确认前可以继续编辑。只替换当前预设的三项文字，不改名称、注入方式或自然表达开关。")
-                    val candidate = checkNotNull(preview)
-                    OutlinedTextField(candidate.role, { preview = candidate.copy(role = it) },
-                        label = { Text("角色设定") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(candidate.opening, { preview = candidate.copy(opening = it) },
-                        label = { Text("开场白") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(candidate.chat, { preview = candidate.copy(chat = it) },
-                        label = { Text("聊天规则") }, modifier = Modifier.fillMaxWidth())
-                }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !running, onClick = {
-                error = null
-                if (preview == null) {
-                    val source = viewModel.promptSnapshot(profile.id, preset)
-                    original = source
-                    running = true
-                    job = scope.launch {
-                        try { preview = viewModel.optimizePrompt(profile, source, direction) }
-                        catch (_: TimeoutCancellationException) { error = "优化超时，原提示词未改动，请重试" }
-                        catch (e: CancellationException) { throw e }
-                        catch (e: IllegalArgumentException) { error = e.message ?: "输入或模型返回内容无效" }
-                        catch (_: Exception) { error = "优化失败，原提示词未改动。请检查模型、网络和额度后重试。" }
-                        finally { running = false }
-                    }
-                } else {
-                    val source = original ?: return@TextButton
-                    val result = preview ?: return@TextButton
-                    running = true
-                    job = scope.launch {
-                        try {
-                            if (viewModel.applyOptimization(profile.id, source, result)) {
-                                undo = source to result
-                                job = null
-                                close()
-                            } else error = "当前预设已修改或删除。为避免覆盖新内容，请取消后重新优化。"
-                        } catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { error = "保存失败，原提示词未改动，请重试" }
-                        finally { running = false }
-                    }
-                }
-            }) { Text(if (preview == null) "开始优化" else "应用到此预设") }
-        },
-        dismissButton = { TextButton(onClick = { close() }) { Text(if (running) "取消优化" else "取消") } }
-    )
-    if (!show && error != null) AlertDialog(onDismissRequest = { error = null },
-        title = { Text("提示词未更改") }, text = { Text(error.orEmpty()) },
-        confirmButton = { TextButton(onClick = { error = null }) { Text("知道了") } })
+}
+
+@Composable
+private fun PreviewField(label: String, value: String, enabled: Boolean, onChange: (String) -> Unit) {
+    OutlinedTextField(value, onChange, label = { Text(label) }, shape = RoundedCornerShape(16.dp),
+        minLines = 2, modifier = Modifier.fillMaxWidth(), enabled = enabled)
 }

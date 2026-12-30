@@ -37,9 +37,26 @@ class OptimizePromptTest {
         assertEquals(source.copy(role = "自然角色", opening = "今天聊什么？", chat = "自然规则"), result)
         assertEquals("原角色", source.role)
     }
-    @Test fun blankFieldsStayBlankEvenWhenModelInventsContent() {
-        val result = OptimizePromptUseCase.parseOptimizedPrompt(response, source.copy(opening = "", chat = ""))
-        assertEquals("", result.opening); assertEquals("", result.chat)
+    @Test fun oneLineOrEmptyPresetWithBriefExpandsWithoutInventingOpening() = runBlocking {
+        val idea = "耐心的英语口语陪练"
+        val client = FakeClient().apply {
+            answer = """{"role":"面向初学者的英语陪练，帮助用户放心开口。","chat":"根据用户水平调整难度。先回应，再给一个更自然的说法。","opening":"多余的问候"}"""
+        }
+        val settings = AppSettings(apiKey = "test")
+        val empty = source.copy(role = "", chat = "", opening = "", enabled = false)
+        val expected = empty.copy(role = "面向初学者的英语陪练，帮助用户放心开口。", chat = "根据用户水平调整难度。先回应，再给一个更自然的说法。")
+        for (seed in listOf(empty, empty.copy(role = idea), empty.copy(chat = idea))) {
+            val result = useCase(client)(seed, settings, if (seed == empty) idea else "")
+            assertEquals(expected, result)
+            assertTrue(client.turns.first().content.contains("主动扩写"))
+            assertTrue(client.turns.last().content.contains(idea))
+            assertFalse(client.turns.last().content.contains("card"))
+        }
+        assertEquals("", empty.role)
+    }
+    @Test fun openingOnlyDoesNotInventACharacter() {
+        val opening = source.copy(role = "", chat = "")
+        assertEquals(opening.copy(opening = "今天聊什么？"), OptimizePromptUseCase.parseOptimizedPrompt(response, opening))
     }
     @Test fun malformedMissingEmptyAndOversizeResultsAreRejected() {
         listOf("", "不是 JSON", "{}", """{"role":"","opening":"hi","chat":"rule"}""", "x".repeat(48001)).forEach {

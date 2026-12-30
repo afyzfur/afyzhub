@@ -11,6 +11,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.ViewModelStore
 import com.afyzfur.afyzhub.data.settings.SettingsRepository
+import com.afyzfur.afyzhub.data.settings.AppSettings
+import com.afyzfur.afyzhub.data.remote.provider.*
+import com.afyzfur.afyzhub.domain.model.AiProvider
 import com.afyzfur.afyzhub.domain.model.ApiProfile
 import com.afyzfur.afyzhub.domain.model.ApiProfileStore
 import com.afyzfur.afyzhub.domain.model.PromptGroup
@@ -35,11 +38,20 @@ class PromptGroupSwitchTest {
         }
         try {
             val repo = SettingsRepository(store, scope)
-            val profile = ApiProfile("api", "A", promptGroups = listOf(
+            val profile = ApiProfile("api", "A", apiKey = "test", promptGroups = listOf(
                 PromptGroup("a", "同名", role = "原文"), PromptGroup("b", "同名", role = "第二组")
             ))
             runBlocking { repo.saveProfiles(ApiProfileStore(listOf(profile), profile.id)) }
-            val vm = compose.runOnIdle { ApiProfilesViewModel(repo).also { owner.put("edit", it) } }
+            val client = object : ChatClient {
+                override suspend fun complete(turns: List<ChatTurn>, settings: AppSettings): CompletionResult {
+                    check(turns.last().content.contains("我的口语陪练"))
+                    return CompletionResult("""{"role":"耐心的日常英语陪练","chat":"优先纠正影响理解的错误","opening":""}""")
+                }
+                override fun stream(turns: List<ChatTurn>, settings: AppSettings) = kotlinx.coroutines.flow.emptyFlow<StreamEvent>()
+                override suspend fun listModels(settings: AppSettings) = emptyList<String>()
+            }
+            val clients = ChatClientRegistry(mapOf(AiProvider.DEFAULT to client))
+            val vm = compose.runOnIdle { ApiProfilesViewModel(repo, clients).also { owner.put("edit", it) } }
             val manage = mutableStateOf(false)
             compose.setContent {
                 MaterialTheme {
@@ -85,6 +97,28 @@ class PromptGroupSwitchTest {
             val saved = runBlocking { repo.currentProfiles().active?.promptGroups }
             org.junit.Assert.assertEquals(listOf("保留最后输入", "只改第二个预设"), saved?.map { it.role })
             org.junit.Assert.assertEquals(listOf(null, false), saved?.map { it.enabled })
+
+            // 空预设直接描述想法；预览不是保存，应用与撤销都不能影响正在使用的预设。
+            compose.onNodeWithText("管理预设").performClick()
+            compose.onNodeWithText("新建预设").performClick()
+            awaitText("AI 扩写")
+            compose.onNodeWithText("AI 扩写").performClick()
+            compose.onNodeWithText("生成预览").assertIsNotEnabled()
+            compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("我的口语陪练")
+            compose.onNodeWithText("生成预览").performClick()
+            awaitText("应用到此预设")
+            compose.onNodeWithText("耐心的日常英语陪练").assertExists()
+            compose.onNodeWithText("优先纠正影响理解的错误").assertExists()
+            org.junit.Assert.assertEquals("", vm.store.value.active?.promptGroups?.last()?.role)
+            compose.onNodeWithText("应用到此预设").performClick()
+            compose.waitUntil(5_000) { vm.store.value.active?.promptGroups?.last()?.role == "耐心的日常英语陪练" }
+            awaitText("撤销")
+            compose.onNodeWithText("撤销").performClick()
+            compose.waitUntil(5_000) { vm.store.value.active?.promptGroups?.last()?.role == "" }
+            val restored = runBlocking { repo.currentProfiles().active }
+            org.junit.Assert.assertEquals("", restored?.promptGroups?.last()?.chat)
+            org.junit.Assert.assertEquals(saved, restored?.promptGroups?.take(2))
+            org.junit.Assert.assertEquals("a", restored?.activePromptId)
         } finally {
             compose.runOnUiThread { owner.clear() }
             scope.cancel()
