@@ -14,7 +14,6 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -57,16 +56,11 @@ fun SettingsHomeScreen(
     onNavigateToMemory: () -> Unit = {},
     memoryViewModel: MemoryViewModel = koinViewModel(),
     uiPreferencesViewModel: UiPreferencesViewModel = koinViewModel(),
-    settingsViewModel: SettingsViewModel = koinViewModel(),
     apiProfilesViewModel: ApiProfilesViewModel = koinViewModel()
 ) {
     val prefs by uiPreferencesViewModel.preferences.collectAsState()
-    // 当前生效的配置组。流式开关仍走 SettingsViewModel——它是全局项，
-    // 不属于任何一组配置
     val profileStore by apiProfilesViewModel.store.collectAsState()
     val activeProfile = profileStore.active
-    val streamEnabled by settingsViewModel.streamEnabled.collectAsState()
-    val webSearchEnabled by settingsViewModel.webSearchEnabled.collectAsState()
     val memory by memoryViewModel.state.collectAsState()
 
 
@@ -150,13 +144,6 @@ fun SettingsHomeScreen(
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_76598035e91b),
                         subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a50e255aa5c0),
                         onClick = onNavigateToMessageDisplay
-                    )
-                    SettingsSwitchItem(
-                        icon = Icons.Default.PlayArrow,
-                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_5b6aae8c30dd),
-                        subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_8f7adf702cd8),
-                        checked = streamEnabled,
-                        onCheckedChange = settingsViewModel::updateStreamEnabled
                     )
                     SettingsNavItem(
                         icon = Icons.Default.Search,

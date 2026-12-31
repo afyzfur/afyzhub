@@ -30,8 +30,6 @@ class SettingsViewModel(
     private val _baseUrl = MutableStateFlow(AiProvider.DEFAULT.defaultBaseUrl)
     val baseUrl: StateFlow<String> = _baseUrl.asStateFlow()
 
-    private val _streamEnabled = MutableStateFlow(true)
-    val streamEnabled: StateFlow<Boolean> = _streamEnabled.asStateFlow()
     private val _webSearchEnabled = MutableStateFlow(false)
     val webSearchEnabled: StateFlow<Boolean> = _webSearchEnabled.asStateFlow()
     private val _geminiSearchEnabled = MutableStateFlow(false)
@@ -91,7 +89,6 @@ class SettingsViewModel(
             _apiKey.value = settings.apiKey
             _selectedModel.value = settings.model
             _baseUrl.value = settings.baseUrl
-            _streamEnabled.value = settings.streamEnabled
             _geminiSearchEnabled.value = settings.geminiSearchEnabled
             _webSearchEnabled.value = settings.webSearchEnabled
             // 直接展示上次拉取的结果，避免每次进入设置页都要重新获取。
@@ -128,8 +125,7 @@ class SettingsViewModel(
             provider = _provider.value,
             apiKey = _apiKey.value,
             model = _selectedModel.value,
-            baseUrl = _baseUrl.value,
-            streamEnabled = _streamEnabled.value
+            baseUrl = _baseUrl.value
         )
         _saveSuccess.value = true
     }
@@ -200,14 +196,6 @@ class SettingsViewModel(
                 _loadingModels.value = false
             }
         }
-    }
-
-    fun updateStreamEnabled(value: Boolean) {
-        _streamEnabled.value = value
-        // 只写这一项，不走 saveNow()：后者会把 Key、地址、模型一并
-        // 写回旧键位，而那些值是本 ViewModel 初始化时的快照，
-        // 用户之后在配置组里改过的话会被这次写入覆盖成旧值
-        viewModelScope.launch { settingsRepository.setStreamEnabled(value) }
     }
 
     fun updateWebSearchEnabled(value: Boolean) {

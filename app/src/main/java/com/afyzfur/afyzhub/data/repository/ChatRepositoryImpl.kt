@@ -7,9 +7,6 @@ import com.afyzfur.afyzhub.data.local.entity.MessageEntity
 import com.afyzfur.afyzhub.data.memory.MemoryProvider
 import com.afyzfur.afyzhub.data.remote.provider.ChatClientRegistry
 import com.afyzfur.afyzhub.data.remote.provider.ChatTurn
-import com.afyzfur.afyzhub.data.remote.provider.CompletionResult
-import com.afyzfur.afyzhub.data.remote.provider.StreamEvent
-import com.afyzfur.afyzhub.data.remote.provider.TokenUsage
 import com.afyzfur.afyzhub.data.remote.provider.WebSearchService
 import com.afyzfur.afyzhub.data.remote.provider.filterSearchResults
 import com.afyzfur.afyzhub.data.remote.provider.mergeTokenUsage
@@ -156,35 +153,23 @@ class ChatRepositoryImpl(
             val outcome = if (imageMode != null) {
                 onPhase(SendPhase.GENERATING_IMAGE)
                 checkNotNull(imageGenerator) { "生图服务未初始化" }.generate(turns, settings)
-            } else if (settings.streamEnabled) {
-                // 先占位再逐段填充，界面即可实时看到增量文本。
+            } else {
+                // 两种文本请求共用同一条助手消息；在首个增量到达之前就能显示正确的模型。
                 val placeholderId = messageDao.insertMessage(
                     MessageEntity(
                         conversationId = conversationId,
                         content = "",
                         role = Constants.ROLE_ASSISTANT,
-                        status = Constants.STATUS_SENDING
+                        status = Constants.STATUS_SENDING,
+                        model = settings.model
                     )
                 )
                 assistantId = placeholderId
-                // When application search is enabled, buffer the first model response until we know
-                // whether it is a search request. Otherwise speculative text can reach the chat before
-                // the actual search-backed answer and cannot be retracted from the visible stream.
-                if (settings.webSearchEnabled && settings.provider != AiProvider.GEMINI) {
-                    val buffered = StringBuilder()
-                    var usage: TokenUsage? = null
-                    client.stream(turns, settings).collect { event ->
-                        when (event) {
-                            is StreamEvent.TextDelta -> buffered.append(event.delta)
-                            is StreamEvent.Finished -> usage = mergeTokenUsage(usage, event.usage)
-                        }
-                    }
-                    CompletionResult(buffered.toString(), usage)
-                } else {
+                if (settings.streamEnabled) {
                     streamCollector.collect(client, turns, settings, messageDao, placeholderId, onPhase)
+                } else {
+                    client.complete(turns, settings)
                 }
-            } else {
-                client.complete(turns, settings)
             }
 
             var reply = outcome.content
@@ -202,6 +187,10 @@ class ChatRepositoryImpl(
                 settings.provider != AiProvider.GEMINI
             ) {
                 onPhase(SendPhase.SEARCHING)
+                val searchEvent = searchTimelinePrefix(reply)
+                if (settings.streamEnabled) {
+                    assistantId?.let { messageDao.updateContent(it, searchEvent) }
+                }
                 val rawResults = webSearchService.search(searchQuery, engineId = settings.searchEngine, tavilyApiKey = settings.tavilyApiKey)
                 val results = filterSearchResults(searchQuery, rawResults)
                 // 结果已拿到，进入读取整理阶段；结果为空时直接跳过
@@ -217,7 +206,6 @@ class ChatRepositoryImpl(
                 // 用户原始问题: 搜索查询词可能比问题窄(模型缩写), 回答必须
                 // 覆盖完整需求。从上下文取最后一条 user 轮, retry 路径同样有效。
                 val originalQuestion = context.originalQuestion?.let { com.afyzfur.afyzhub.data.image.ChatImages.text(it) }?.ifBlank { searchQuery } ?: searchQuery
-                val searchEvent = searchTimelinePrefix(reply)
                 val searchedTurns = turns + listOf(
                     // 第二轮请求的 assistant 历史: 保留第一轮原始内容(含搜索
                     // 标签, 代表"我已发起这次搜索"), 并在末尾追加占位说明,
@@ -251,8 +239,8 @@ class ChatRepositoryImpl(
                 )
                 // Preserve the emitted timeline exactly once across the request boundary.
                 val timelinePrefix = searchEvent + sourcesBlock + "\n"
-                assistantId?.let { messageDao.updateContent(it, timelinePrefix) }
                 val secondOutcome = if (settings.streamEnabled) {
+                    assistantId?.let { messageDao.updateContent(it, timelinePrefix) }
                     streamCollector.collect(client, searchedTurns, settings, messageDao, requireNotNull(assistantId) { "Assistant placeholder must exist before streaming" }, onPhase, timelinePrefix)
                 } else {
                     client.complete(searchedTurns, settings)

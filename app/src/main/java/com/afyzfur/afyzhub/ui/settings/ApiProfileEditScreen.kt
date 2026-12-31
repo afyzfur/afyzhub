@@ -254,6 +254,16 @@ fun ApiProfileEditScreen(
 
                 SettingsCategoryTitle("模型参数")
                 SettingsGroup {
+                    SettingsSwitchItem(
+                        icon = Icons.Default.PlayArrow,
+                        title = stringResource(R.string.ui_5b6aae8c30dd),
+                        subtitle = "边生成边显示回复，需接口支持",
+                        checked = profile.streamEnabled ?: true,
+                        onCheckedChange = { enabled ->
+                            viewModel.updateProfileLatest(profileId) { it.copy(streamEnabled = enabled) }
+                        }
+                    )
+                    SettingsItemDivider()
                     SettingsSwitchItem(Icons.Default.Psychology, "启用思考", "", thinkingEnabled, parametersViewModel::setThinkingEnabled)
                     if (thinkingEnabled) {
                         SettingsItemDivider()

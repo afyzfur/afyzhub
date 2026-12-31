@@ -24,6 +24,47 @@ class PromptEditingTest {
         override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
             transform(data.value).also { data.value = it; writes++ }
     }
+    @Test fun streamPreferenceMigratesAndFollowsProfileIdNotGroup() = runTest {
+        val raw = Store()
+        raw.data.value = preferencesOf(
+            booleanPreferencesKey(Constants.KEY_STREAM_ENABLED) to false,
+            stringPreferencesKey(Constants.KEY_API_PROFILES) to """{"activeId":"a","profiles":[{"id":"a","name":"A","group":"same"},{"id":"b","name":"B","group":"same"}]}"""
+        )
+        val repo = SettingsRepository(raw, backgroundScope)
+        assertFalse(repo.current().streamEnabled)
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val owner = ViewModelStore()
+        try {
+            val vm = ApiProfilesViewModel(repo, promptDispatcher = dispatcher)
+            owner.put("profiles", vm)
+            runCurrent()
+            assertEquals(listOf(false, false), repo.currentProfiles().profiles.map { it.streamEnabled })
+            raw.edit { it[booleanPreferencesKey(Constants.KEY_STREAM_ENABLED)] = true }
+            assertFalse(repo.current().streamEnabled)
+            vm.updateProfileLatest("a") { it.copy(streamEnabled = true) }
+            runCurrent()
+            assertTrue(repo.current().streamEnabled)
+            vm.selectProfile("b")
+            vm.duplicateProfile("b")
+            vm.addProfile()
+            runCurrent()
+            val reopened = SettingsRepository(raw, backgroundScope)
+            assertEquals(listOf(true, false, false, true), reopened.currentProfiles().profiles.map { it.streamEnabled })
+            vm.selectProfile("b")
+            vm.updateProfileLatest("b") { it.copy(name = "renamed", group = "moved", model = "other") }
+            runCurrent()
+            assertFalse(reopened.current().streamEnabled)
+            vm.updateProfileLatest("b") { it.copy(streamEnabled = true) }
+            runCurrent()
+            assertTrue(reopened.current().streamEnabled)
+            assertEquals(false, reopened.currentProfiles().profiles[2].streamEnabled)
+        } finally {
+            owner.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
     @Test fun fastTypingCoalescesFieldsFlushesOnSwitchAndNeverRestoresDeletedGroups() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

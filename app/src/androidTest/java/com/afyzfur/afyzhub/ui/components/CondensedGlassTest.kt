@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -830,8 +831,8 @@ class CondensedGlassTest {
                 }
             }
         }
-        val buttons=listOf("model-picker-button","thinking-effort-button","send-button")
-        val contents=listOf("model-button-content","thinking-button-content","send-button-content")
+        val buttons=listOf("model-picker-button","thinking-effort-button","send-button","attach-menu-button")
+        val contents=listOf("model-button-content","thinking-button-content","send-button-content","attach-button-content")
         val parent=compose.onNodeWithTag("chat-input-surface",useUnmergedTree=true)
         fun offset(node: SemanticsNodeInteraction)=node.fetchSemanticsNode().config[GlassDragOffset]
         buttons.forEachIndexed { index, tag ->
@@ -861,7 +862,21 @@ class CondensedGlassTest {
         }
         // Drags cross slop, so none of them sends or opens a sheet by mistake.
         compose.runOnIdle { assertEquals(listOf(0,0,0),listOf(picks,thinks,sends)) }
-        buttons.forEach { compose.onNodeWithTag(it,useUnmergedTree=true).performTouchInput { click() } }
+        val attach = compose.onNodeWithTag("attach-menu-button", useUnmergedTree = true)
+        compose.mainClock.autoAdvance = false
+        attach.performTouchInput { down(center); moveBy(Offset(36f, -40f), 32) }
+        compose.mainClock.advanceTimeBy(160)
+        assertTrue(offset(attach).x > 0f)
+        attach.performTouchInput { moveBy(Offset(-72f, 80f), 32) }
+        compose.mainClock.advanceTimeBy(160)
+        assertTrue(offset(attach).x < 0f)
+        attach.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1500)
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("图片").assertDoesNotExist()
+        buttons.filterNot { it == "attach-menu-button" }.forEach {
+            compose.onNodeWithTag(it,useUnmergedTree=true).performTouchInput { click() }
+        }
         compose.runOnIdle { assertEquals(listOf(1,1,1),listOf(picks,thinks,sends)); loading=true }
         compose.onNodeWithTag("model-picker-button",useUnmergedTree=true).assertIsNotEnabled()
         compose.onNodeWithTag("thinking-effort-button",useUnmergedTree=true).assertIsNotEnabled()
@@ -881,6 +896,9 @@ class CondensedGlassTest {
                 !it.config.contains(GlassDragOffset)
             })
         }
+        compose.runOnIdle { glass = true }
+        attach.performTouchInput { click() }
+        compose.onNodeWithText("图片").assertIsDisplayed()
     }
 
     @Test fun thinkingPopupControlsActuallyUseGlassLight() = checkThinkingPopupGlass(false)

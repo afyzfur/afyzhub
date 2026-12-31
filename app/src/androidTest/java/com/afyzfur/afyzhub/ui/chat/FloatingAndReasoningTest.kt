@@ -111,6 +111,60 @@ class FloatingAndReasoningTest {
         compose.onNodeWithText("测试会话", substring = true).assertExists()
     }
 
+    @Test fun pendingAssistantUsesActualModelAndYieldsToReasoningOrAnswer() {
+        var message by mutableStateOf(Message(2, 1, "", "assistant", status = "sending", createdAt = 0, model = "gpt-4o"))
+        compose.setContent { MaterialTheme {
+            MessageBlock(message, MessageDisplayOptions(),
+                ChatAppearance(showAssistantAvatar = true), "配置名")
+        } }
+        compose.onNodeWithTag("assistant-model-gpt-4o", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("assistant-waiting").assertIsDisplayed()
+        compose.runOnIdle { message = message.copy(content = "<think>正在分析") }
+        compose.onNodeWithTag("assistant-waiting").assertDoesNotExist()
+        compose.onNodeWithTag("message-reasoning").assertIsDisplayed()
+        compose.runOnIdle { message = message.copy(content = "第一段") }
+        compose.onNodeWithText("第一段").assertIsDisplayed()
+        compose.onNodeWithTag("assistant-waiting").assertDoesNotExist()
+    }
+
+    @Test fun logCardBottomPaddingAndLongPressUseTheWholeCard() {
+        var selecting by mutableStateOf(false)
+        var toggled = false
+        val entry = com.afyzfur.afyzhub.data.log.RequestLogEntry(
+            id = 5, startedAt = 0, host = "example.test", provider = null, model = null,
+            method = "POST", url = "https://example.test", headers = emptyMap(), requestBody = null,
+            statusCode = 200, responseBody = null, error = null, durationMs = 12
+        )
+        compose.setContent { MaterialTheme {
+            com.afyzfur.afyzhub.ui.settings.LogCard(entry, {}, selecting, selecting,
+                onLongPress = { selecting = true }, onToggleSelect = { toggled = true })
+        } }
+        val card = compose.onNodeWithTag("request-log-5")
+        card.performTouchInput { click(Offset(center.x, height - 5f)) }
+        compose.onNodeWithText("URL", useUnmergedTree = true).assertIsDisplayed()
+        card.performTouchInput { longClick(Offset(center.x, 5f)) }
+        compose.runOnIdle { assertTrue(selecting) }
+        card.performClick()
+        compose.runOnIdle { assertTrue(toggled) }
+    }
+
+    @Test fun drawerEndsRemainReachableBetweenFixedPanels() {
+        val rows = List(24) { ConversationItem(it.toLong(), "标题 $it", 100L - it, "简介", null) }
+        compose.setContent { MaterialTheme {
+            ConversationDrawer(rows, null, "test", ChatAppearance(), onConversationClick = {},
+                onNewConversation = {}, onDeleteConversation = {}, onSettingsClick = {}, onModelClick = {})
+        } }
+        fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        val top = bounds("drawer-top")
+        val bottom = bounds("drawer-bottom")
+        assertTrue(bounds("conversation-row-0").top >= top.bottom)
+        compose.onNodeWithTag("drawer-list").performScrollToNode(hasTestTag("conversation-row-23"))
+        compose.onNodeWithTag("conversation-row-23").assertIsDisplayed()
+        assertTrue(bounds("conversation-row-23").bottom <= bottom.top)
+        assertEquals(top, bounds("drawer-top"))
+        assertEquals(bottom, bounds("drawer-bottom"))
+    }
+
     @Test fun selectedConversationLongPressOnTitleUsesWholeRowTarget() {
         compose.setContent { MaterialTheme {
             Box(Modifier.fillMaxSize()) {

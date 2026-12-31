@@ -130,7 +130,7 @@ class SettingsRepository(
         initialValue = ApiProfileStore()
     )
 
-    private fun readProfiles(prefs: Preferences): ApiProfileStore {
+    private fun storedProfiles(prefs: Preferences): ApiProfileStore {
         val raw = prefs[apiProfilesKey]
         if (raw.isNullOrBlank()) return ApiProfileStore()
         return try {
@@ -138,6 +138,16 @@ class SettingsRepository(
         } catch (_: Exception) {
             ApiProfileStore()
         }
+    }
+
+    // 聊天可能早于配置页迁移启动，读取时也要继承旧值。
+    private fun readProfiles(prefs: Preferences): ApiProfileStore {
+        val store = storedProfiles(prefs)
+        val legacy = prefs[streamKey] ?: true
+        if (store.profiles.none { it.streamEnabled == null }) return store
+        return store.copy(profiles = store.profiles.map {
+            if (it.streamEnabled == null) it.copy(streamEnabled = legacy) else it
+        })
     }
 
     /** 整体写入已知的配置快照；编辑已有配置使用 updateProfiles。 */
@@ -185,11 +195,17 @@ class SettingsRepository(
     suspend fun migrateProfilesIfNeeded() {
         val prefs = dataStore.data.first()
         if (credentialsUnavailable.value) return
-        if (prefs[profilesMigratedKey] == true) return
-
-        val existing = readProfiles(prefs)
-        if (existing.profiles.isNotEmpty()) {
-            dataStore.edit { it[profilesMigratedKey] = true }
+        // 已经迁移过提供商的配置也可能没有流式字段。仅补缺失项，写入时重新读取，
+        // 不用迁移开始前的快照覆盖用户刚修改的模型或提示词。
+        val existing = storedProfiles(prefs)
+        if (prefs[profilesMigratedKey] == true || existing.profiles.isNotEmpty()) {
+            if (prefs[profilesMigratedKey] == true && existing.profiles.none { it.streamEnabled == null }) return
+            dataStore.edit { current ->
+                if (storedProfiles(current).profiles.any { it.streamEnabled == null }) {
+                    current[apiProfilesKey] = profileJson.encodeToString(ApiProfileStore.serializer(), readProfiles(current))
+                }
+                current[profilesMigratedKey] = true
+            }
             return
         }
 
@@ -225,7 +241,9 @@ class SettingsRepository(
                     ParameterGroupStore.serializer(), parameters.copy(values = parameters.values + (target to oldValues), groups = emptyList(), bindings = emptyMap())
                 )
                 val legacyPrompt = edit[systemPromptKey].orEmpty()
-                val profiles = migrated.profiles.map { it.copy(systemPrompt = legacyPrompt) }
+                val profiles = migrated.profiles.map {
+                    it.copy(systemPrompt = legacyPrompt, streamEnabled = edit[streamKey] ?: true)
+                }
                 edit[apiProfilesKey] = profileJson.encodeToString(ApiProfileStore.serializer(), migrated.copy(profiles = profiles))
                 edit.remove(systemPromptKey)
             }
@@ -259,7 +277,7 @@ class SettingsRepository(
                 generationParameters = generationParameters,
                 imageGeneration = imageOptions,
                 parameterBindingKey = parameterBindingKey(prefs),
-                streamEnabled = prefs[streamKey] ?: true,
+                streamEnabled = active.streamEnabled ?: true,
                 thinkingEnabled = generationParameters.thinkingEnabled,
                 thinkingEffort = generationParameters.thinkingEffort,
                 thinkingGuidanceEnabled = prefs[thinkingGuidanceEnabledKey] ?: false,
@@ -393,13 +411,6 @@ class SettingsRepository(
         )
     }
 
-    /**
-     * 只写流式开关。
-     *
-     * 它是全局项，不属于任何配置组。单独提供这个方法是因为 [save]
-     * 会连带写入 Key、地址、模型——设置首页只想改开关时用 save
-     * 会把界面上那份可能已过时的快照写回去。
-     */
     suspend fun setThinkingEnabled(enabled: Boolean) {
         setThinkingEnabledForApi(enabled)
     }
@@ -412,16 +423,12 @@ class SettingsRepository(
         dataStore.edit { it[thinkingGuidanceEnabledKey] = enabled }
     }
 
-    suspend fun setStreamEnabled(enabled: Boolean) {
-        dataStore.edit { it[streamKey] = enabled }
-    }
-
     suspend fun save(
         provider: AiProvider,
         apiKey: String,
         model: String,
         baseUrl: String,
-        streamEnabled: Boolean
+        streamEnabled: Boolean? = null
     ) {
         dataStore.edit { prefs ->
             val key = stringPreferencesKey("parameter_groups_v1")
@@ -430,7 +437,8 @@ class SettingsRepository(
             prefs[apiKeyKey(provider)] = apiKey.trim()
             prefs[modelKey(provider)] = model.trim().ifBlank { provider.fallbackModel }
             prefs[baseUrlKey(provider)] = normalizeBaseUrl(baseUrl, provider)
-            prefs[streamKey] = streamEnabled
+            // 仅供迁移前的旧式配置使用，不能用当前 API 的快照覆盖旧偏好。
+            if (streamEnabled != null && prefs[apiProfilesKey] == null) prefs[streamKey] = streamEnabled
         }
     }
 

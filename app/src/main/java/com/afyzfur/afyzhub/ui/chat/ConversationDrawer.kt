@@ -18,6 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -99,83 +105,65 @@ fun ConversationDrawer(
 
     Column(modifier = modifier.fillMaxSize()) {
 
-        // 头像放在标题左侧：这是抽屉里唯一属于"用户自身"的位置，
-        // 而消息列表里的头像会随滚动移出视野
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 8.dp)
-        ) {
-            if (appearance.showAvatars && appearance.showUserAvatar) {
-                UserAvatar(appearance = appearance, size = 36.dp)
-                Spacer(Modifier.size(12.dp))
+        val panel = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            .clip(AppShapeTokens.SettingsGroup).background(MaterialTheme.colorScheme.surfaceContainerLowest)
+        Spacer(Modifier.height(12.dp))
+        Column(panel.testTag("drawer-top")) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp)
+            ) {
+                if (appearance.showAvatars && appearance.showUserAvatar) {
+                    UserAvatar(appearance = appearance, size = 36.dp)
+                    Spacer(Modifier.size(12.dp))
+                }
+                Text("AfyzHub", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface)
+                IconButton(onClick = { searching = !searching }) {
+                    Icon(Icons.Default.Search,
+                        contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a89c91c27ebe),
+                        tint = if (searching) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = { showGroupSheet = true }) {
+                    Icon(IconFolder,
+                        contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ca99aa479c5d),
+                        tint = if (groupFilter != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            Text(
-                text = "AfyzHub",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            // 搜索与分组：两个最常用的"从一堆会话里找到那一个"的手段
-            IconButton(onClick = { searching = !searching }) {
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a89c91c27ebe),
-                    tint = if (searching) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-            }
-            IconButton(onClick = { showGroupSheet = true }) {
-                Icon(
-                    // FolderOpen 比 List 更贴"分组"：后者在这一栏里
-                    // 容易读成"列表视图"
-                    IconFolder,
-                    contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ca99aa479c5d),
-                    tint = if (groupFilter != null) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-            }
-        }
-
-        if (searching) {
-            ConversationSearchField(
-                query = query,
-                onQueryChange = { query = it },
-                onClose = {
+            if (searching) {
+                ConversationSearchField(query = query, onQueryChange = { query = it }, onClose = {
                     searching = false
                     query = ""
-                }
-            )
-        }
-
-        // 正在筛分组时给一条可清除的说明：否则列表少了一半却看不出原因
-        groupFilter?.let { name ->
-            GroupFilterChip(
-                group = name,
-                onClear = { groupFilter = null }
-            )
-        }
-
-        DrawerActionRow(
-            text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_b3e55858d9d4),
-            onClick = onNewConversation,
-            leading = {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                })
             }
-        )
-
+            groupFilter?.let { name ->
+                GroupFilterChip(group = name, onClear = { groupFilter = null })
+            }
+            DrawerActionRow(
+                text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_b3e55858d9d4),
+                onClick = onNewConversation
+            ) {
+                Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Spacer(Modifier.height(8.dp))
 
-        LazyColumn(modifier = Modifier.weight(1f)) {
+        val list = rememberLazyListState()
+        val background = MaterialTheme.colorScheme.surfaceContainer
+        LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth().testTag("drawer-list")
+            .drawWithCache {
+                val fade = minOf(20.dp.toPx(), size.height / 2f)
+                val edge = Size(size.width, fade)
+                val transparent = background.copy(alpha = 0f)
+                val top = Brush.verticalGradient(listOf(background, transparent), endY = fade)
+                val bottom = Brush.verticalGradient(listOf(transparent, background),
+                    startY = size.height - fade, endY = size.height)
+                onDrawWithContent {
+                    drawContent()
+                    if (fade > 0f && list.canScrollBackward) drawRect(top, size = edge)
+                    if (fade > 0f && list.canScrollForward) drawRect(bottom, Offset(0f, size.height - fade), edge)
+                }
+            }) {
             grouped.forEach { (group, items) ->
                 item(key = "header-${group.label}") {
                     Text(
@@ -221,30 +209,17 @@ fun ConversationDrawer(
 
         Spacer(Modifier.height(8.dp))
 
-        // 底部两行，均带文字标签。参考对象用五个无标签圆形图标，可发现性差
-        // 点模型直接进提供商配置：模型与 Key 是最常改动的项，
-        // 经设置首页多绕一层没有必要
-        DrawerActionRow(
-            text = modelLabel,
-            onClick = onModelClick,
-            leading = {
-                // 按模型名匹配 AfyzHub 自绘模型标记，匹配不到时退回首字母
-                ModelIcon(modelName = modelLabel)
+        Column(panel.testTag("drawer-bottom")) {
+            DrawerActionRow(modelLabel, onModelClick) { ModelIcon(modelName = modelLabel) }
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+            DrawerActionRow(
+                text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7debf9cb0372),
+                onClick = onSettingsClick
+            ) {
+                Icon(Icons.Default.Settings, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        )
-
-        DrawerActionRow(
-            text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7debf9cb0372),
-            onClick = onSettingsClick,
-            leading = {
-                Icon(
-                    Icons.Default.Settings,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        )
-
+        }
         Spacer(Modifier.height(16.dp))
     }
 
@@ -270,10 +245,8 @@ private fun DrawerActionRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(AppShapeTokens.InputField)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         leading()
         Spacer(Modifier.width(12.dp))

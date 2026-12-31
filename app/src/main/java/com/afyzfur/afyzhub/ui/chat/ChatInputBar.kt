@@ -50,7 +50,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.graphics.lerp
@@ -416,11 +415,29 @@ fun ChatInputBar(
                     )
                 }
                 Box {
-                    IconButton(
-                        onClick = { attachmentMenu = true },
-                        enabled = !isLoading && !importing && !previewOnly && attachments.size < 4,
+                    val canAttach = !isLoading && !importing && !previewOnly && attachments.size < 4
+                    var attachmentDragged by remember { mutableStateOf(false) }
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier.size(40.dp).testTag("attach-menu-button")
-                    ) { Icon(Icons.Default.Add, "添加附件", modifier = Modifier.size(24.dp)) }
+                            .glassControl(AppShapeTokens.CircleButton, Color.Transparent, canAttach,
+                                onContactChange = { controlContact = it; if (it) attachmentDragged = false },
+                                onDrag = { attachmentDragged = true }, paintSurface = false)
+                            .clip(AppShapeTokens.CircleButton)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = if (glass) null else androidx.compose.material3.ripple(),
+                                enabled = canAttach, role = androidx.compose.ui.semantics.Role.Button
+                            ) {
+                                if (!glass || !attachmentDragged) {
+                                    feedbackView.selectionTick()
+                                    attachmentMenu = true
+                                }
+                            }
+                            .alpha(if (canAttach) 1f else 0.38f)
+                    ) {
+                        Icon(Icons.Default.Add, "添加附件", Modifier.size(24.dp).testTag("attach-button-content"))
+                    }
                     DropdownMenu(
                         expanded = attachmentMenu,
                         onDismissRequest = { attachmentMenu = false },

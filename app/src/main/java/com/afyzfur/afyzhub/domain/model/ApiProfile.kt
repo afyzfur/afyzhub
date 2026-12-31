@@ -40,7 +40,9 @@ data class ApiProfile(
     /** 该组上次拉取到的模型列表，避免每次重进都要重新获取 */
     val cachedModels: List<String> = emptyList(),
     /** 用户筛选的模型，空表示未筛选（显示全部）*/
-    val selectedModels: List<String> = emptyList()
+    val selectedModels: List<String> = emptyList(),
+    /** 旧配置缺失此字段时，由 SettingsRepository 按旧全局偏好补齐。 */
+    val streamEnabled: Boolean? = null
 ) {
     val availablePrompts: List<PromptGroup>
         get() {

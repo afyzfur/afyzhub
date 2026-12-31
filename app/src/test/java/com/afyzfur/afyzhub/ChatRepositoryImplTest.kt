@@ -12,6 +12,7 @@ import com.afyzfur.afyzhub.data.settings.AppSettings
 import com.afyzfur.afyzhub.data.settings.SettingsProvider
 import com.afyzfur.afyzhub.domain.model.AiProvider
 import com.afyzfur.afyzhub.util.Constants
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -134,6 +135,100 @@ class ChatRepositoryImplTest {
         FixedSettings(settings),
         com.afyzfur.afyzhub.data.remote.provider.WebSearchService(NoopTransport)
     )
+
+    @Test fun firstDeltaIsObservableBeforeCompletionWithAndWithoutSearch() = runTest {
+        for (search in listOf(false, true)) {
+            val id = newConversation()
+            val resume = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val finish = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val client = object : ChatClient by RecordingClient() {
+                override fun stream(turns: List<ChatTurn>, settings: AppSettings) = flow<StreamEvent> {
+                    emit(StreamEvent.TextDelta("第一段"))
+                    resume.await()
+                    emit(StreamEvent.TextDelta("第二段"))
+                    finish.await()
+                    emit(StreamEvent.Finished())
+                }
+            }
+            val repo = repository(client, AppSettings(apiKey = "key", model = "qwen3", streamEnabled = true, webSearchEnabled = search))
+            val sending = async { repo.sendMessage(id, "问题").getOrThrow() }
+            val first = kotlinx.coroutines.withTimeout(2000) {
+                repo.getMessagesByConversationId(id).first { messages ->
+                    messages.any { !it.isFromUser && it.content == "第一段" && it.isSending }
+                }.last()
+            }
+            assertEquals("qwen3", first.model)
+            assertFalse(sending.isCompleted)
+            resume.complete(Unit)
+            kotlinx.coroutines.withTimeout(2000) {
+                repo.getMessagesByConversationId(id).first { messages ->
+                    messages.lastOrNull()?.let { it.content == "第一段第二段" && it.isSending } == true
+                }
+            }
+            finish.complete(Unit)
+            assertEquals("第一段第二段", sending.await().content)
+            assertEquals(first.id, repo.getMessagesByConversationId(id).first().last().id)
+        }
+    }
+
+    @Test fun splitSearchTagIsNotPublishedAsAnswerText() = runTest {
+        val client = object : ChatClient by RecordingClient() {
+            var requests = 0
+            override fun stream(turns: List<ChatTurn>, settings: AppSettings) = flow<StreamEvent> {
+                requests++
+                if (requests == 1) {
+                    emit(StreamEvent.TextDelta("<web_se"))
+                    assertEquals("", messageDao.current.last().content)
+                    emit(StreamEvent.TextDelta("arch>重庆今日天气</web_search>猜测"))
+                    assertEquals("", messageDao.current.last().content)
+                } else emit(StreamEvent.TextDelta("无法确认。"))
+                emit(StreamEvent.Finished())
+            }
+        }
+        val repo = repository(client, AppSettings(apiKey = "key", streamEnabled = true, webSearchEnabled = true))
+        val answer = repo.sendMessage(newConversation(), "天气").getOrThrow().content
+        assertEquals(2, client.requests)
+        assertFalse(answer.contains("猜测"))
+        assertTrue(answer.endsWith("无法确认。"))
+    }
+
+    @Test fun nonStreamingShowsOnlyTheModelUntilTheCallFinishes() = runTest {
+        val id = newConversation()
+        val client = object : ChatClient by RecordingClient() {
+            override suspend fun complete(turns: List<ChatTurn>, settings: AppSettings): CompletionResult {
+                val pending = messageDao.getMessagesOnce(id).last()
+                assertEquals(Constants.ROLE_ASSISTANT, pending.role)
+                assertEquals(Constants.STATUS_SENDING, pending.status)
+                assertEquals("gpt-4o", pending.model)
+                assertEquals("", pending.content)
+                return CompletionResult("完整正文")
+            }
+        }
+        assertEquals("完整正文", repository(client).sendMessage(id, "问题").getOrThrow().content)
+        assertEquals(2, messageDao.getMessagesOnce(id).size)
+    }
+
+    @Test fun cancellationPreservesTextWithoutPartialTagsOrSurrogates() = runTest {
+        for (tail in listOf("<thi", "<web_se", "\uD83D")) {
+            val id = newConversation()
+            val client = object : ChatClient by RecordingClient() {
+                override fun stream(turns: List<ChatTurn>, settings: AppSettings) = flow<StreamEvent> {
+                    emit(StreamEvent.TextDelta("保留" + tail))
+                    kotlinx.coroutines.awaitCancellation()
+                }
+            }
+            val repo = repository(client, AppSettings(apiKey = "key", streamEnabled = true, webSearchEnabled = true))
+            val request = async { repo.sendMessage(id, "问题") }
+            kotlinx.coroutines.withTimeout(2000) {
+                repo.getMessagesByConversationId(id).first { it.lastOrNull()?.content == "保留" }
+            }
+            request.cancel()
+            request.join()
+            val saved = messageDao.getMessagesOnce(id).last()
+            assertEquals("保留", saved.content)
+            assertEquals(Constants.STATUS_SUCCESS, saved.status)
+        }
+    }
 
     @Test fun exposedReasoningSurvivesPersistenceForNewMessagesInEveryDeliveryMode() = runTest {
         for (streaming in listOf(false, true)) for (search in listOf(false, true)) {

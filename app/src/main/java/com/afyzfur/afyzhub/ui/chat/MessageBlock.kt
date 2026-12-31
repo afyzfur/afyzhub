@@ -15,6 +15,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.Canvas
+import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.afyzfur.afyzhub.ui.components.matchModelIcon
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedVisibility
@@ -117,7 +128,8 @@ fun MessageBlock(
                 appearance = appearance,
                 fromUser = false,
                 providerLabel = providerLabel,
-                modelName = message.model
+                modelName = message.model,
+                sending = message.isSending
             )
             Spacer(Modifier.size(8.dp))
         }
@@ -185,6 +197,25 @@ fun MessageBlock(
         }
     }
 }
+@Composable
+private fun WaitingBubble(opacity: Float) {
+    val colors = MaterialTheme.colorScheme
+    val pulse = rememberInfiniteTransition(label = "waiting")
+    val phase by pulse.animateFloat(0f, 1f,
+        infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "waiting-dots")
+    Surface(shape = AppShapeTokens.AssistantMessage,
+        color = colors.surfaceContainerLowest.copy(alpha = opacity),
+        modifier = Modifier.testTag("assistant-waiting").semantics { contentDescription = "等待模型回复" }) {
+        Canvas(Modifier.size(64.dp, 36.dp)) {
+            repeat(3) { i ->
+                val lift = ((kotlin.math.sin((phase - i * 0.16f) * 2 * Math.PI) + 1) / 2).toFloat()
+                drawCircle(colors.primary.copy(alpha = 0.35f + 0.55f * lift), 3.dp.toPx(),
+                    Offset(center.x + (i - 1) * 11.dp.toPx(), center.y + (0.5f - lift) * 5.dp.toPx()))
+            }
+        }
+    }
+}
+
 /**
  * 消息正文。
  *
@@ -288,6 +319,10 @@ private fun MessageBody(
     // 思考/搜索块按出现顺序独立成栏, 与正式回答是并列关系。
     // 两次思考+一次搜索 = 三个条, 段落先后与模型实际行为一致
     if (!fromUser && renderSegments) {
+        if (message.isSending && contentBlocks.isEmpty()) {
+            WaitingBubble(bodyOpacity)
+            return
+        }
         contentBlocks.forEachIndexed { index, block ->
             if (index > 0) Spacer(Modifier.size(8.dp))
             when (block) {
@@ -298,11 +333,7 @@ private fun MessageBody(
         }
         return
     }
-    // 思考进行中而正文尚未开始时不渲染气泡，否则会出现一个空容器。
-    // 这正是截图里那条空白圆角块的来源
-    //
-    // 等待首 token 时（无思考、正文仍为空）同样不渲染：等 AI 开口
-    // 之前界面上不该有任何占位框，进度由输入栏的阶段文字说明
+    // 等待状态只在最外层渲染一次，不在分段正文中重复显示。
     if (message.isSending && answerText.isBlank() && !fromUser) {
         return
     }
@@ -371,7 +402,8 @@ private fun MessageAvatar(
     fromUser: Boolean,
     providerLabel: String,
     /** 该条消息使用的模型名，用于匹配厂商图标；v3 之前的消息为 null */
-    modelName: String?
+    modelName: String?,
+    sending: Boolean = false
 ) {
     // 用户侧直接复用共用组件，与抽屉顶部保持一致
     if (fromUser) {
@@ -405,12 +437,16 @@ private fun MessageAvatar(
                 modifier = Modifier.size(32.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    // 优先用消息自身记录的模型名——历史消息可能来自
-                    // 与当前配置不同的模型；未知名称由 ModelIcon 显示首字母
-                    ModelIcon(
-                        modelName = modelName ?: providerLabel,
-                        size = 24.dp
-                    )
+                    val known = remember(modelName) { matchModelIcon(modelName.orEmpty()) != null }
+                    if (sending && !known) {
+                        Icon(Icons.Default.SmartToy, "AI 助手", Modifier.size(20.dp))
+                    } else {
+                        ModelIcon(
+                            modelName = modelName ?: providerLabel,
+                            size = 24.dp,
+                            modifier = Modifier.testTag("assistant-model-$modelName")
+                        )
+                    }
                 }
             }
         }

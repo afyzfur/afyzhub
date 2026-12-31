@@ -64,7 +64,7 @@ class ApiProfilesViewModel(
             settingsRepository.updateProfiles(promptDispatcher) { current ->
                 val profile = ApiProfile(
                     id = id, name = name.ifBlank { "新配置 ${current.profiles.size + 1}" },
-                    group = group.trim(), providerId = provider.id
+                    group = group.trim(), providerId = provider.id, streamEnabled = true
                 )
                 current.copy(profiles = current.profiles + profile, activeId = id)
             }
@@ -177,7 +177,7 @@ class ApiProfilesViewModel(
             apiKey = profile.apiKey, model = profile.effectiveModel,
             baseUrl = profile.effectiveBaseUrl.trim().trimEnd('/') + "/",
             parameterBindingKey = profileParameterKey(profile), generationParameters = parameters,
-            streamEnabled = settingsRepository.current().streamEnabled
+            streamEnabled = profile.streamEnabled ?: true
         )
         return OptimizePromptUseCase(checkNotNull(clientRegistry))(source, settings, direction, onProgress)
     }

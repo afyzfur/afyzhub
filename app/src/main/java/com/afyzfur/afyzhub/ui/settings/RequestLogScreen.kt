@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.settings
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.draw.clip
@@ -314,7 +316,7 @@ fun RequestLogScreen(
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun LogCard(
+internal fun LogCard(
     entry: RequestLogEntry,
     onDelete: () -> Unit,
     selected: Boolean,
@@ -333,24 +335,16 @@ private fun LogCard(
             .clip(AppShapeTokens.SettingsGroup)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            // 交互层只包住摘要区域。展开详情不改变 ripple 的绘制尺寸，
-            // 因此点击展开时波纹不会随着卡片变高重新计算成大圆。
-            Column(
-                modifier = Modifier
-                    .clip(AppShapeTokens.SettingsGroup)
-                    .combinedClickable(
+            modifier = Modifier.fillMaxWidth().testTag("request-log-${entry.id}")
+                .combinedClickable(
                     interactionSource = cardInteractionSource,
                     indication = androidx.compose.material3.ripple(bounded = true),
-                    onClick = {
-                        if (inSelection) onToggleSelect() else expanded = !expanded
-                    },
+                    onClick = { if (inSelection) onToggleSelect() else expanded = !expanded },
                     onLongClick = onLongPress
-                ).padding(12.dp)
-            ) {
+                )
+                .animateContentSize(animationSpec = androidx.compose.animation.core.tween(180))
+                .padding(16.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (inSelection) {
                     Checkbox(
@@ -399,7 +393,6 @@ private fun LogCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
-            }
             }
 
             if (expanded) {
