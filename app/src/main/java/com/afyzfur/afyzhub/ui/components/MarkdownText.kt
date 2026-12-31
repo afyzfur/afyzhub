@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,7 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.afyzfur.afyzhub.util.markdown.InlineSpan
 import com.afyzfur.afyzhub.util.markdown.InlineStyle
 import com.afyzfur.afyzhub.util.markdown.MarkdownBlock
@@ -219,15 +217,13 @@ private fun MarkdownBlockView(
             onLinkClick = onLinkClick,
             onLongPress = onLongPress
         )
-        is MarkdownBlock.Quote -> Row {
-            // 用一条竖线表示引用层级。
+        is MarkdownBlock.Quote -> Row(Modifier.height(IntrinsicSize.Min)) {
             Surface(
-                color = color.copy(alpha = 0.4f),
-                modifier = Modifier
-                    .width(3.dp)
-                    .heightIn(min = 20.dp)
+                color = linkColor.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(2.dp),
+                modifier = Modifier.width(3.dp).fillMaxHeight()
             ) {}
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             if (onLinkClick != null) {
                 LinkAwareText(
                     text = block.spans.buildAnnotated(linkColor, codeBackground),
@@ -273,9 +269,8 @@ private fun MarkdownTableView(
             .horizontalScroll(rememberScrollState())
     ) {
         Surface(
-            shape = RoundedCornerShape(6.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            tonalElevation = 1.dp
+            shape = com.afyzfur.afyzhub.ui.theme.AppShapeTokens.CodeBlock,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
         ) {
             Column {
                 rows.forEachIndexed { rowIndex, row ->
@@ -328,8 +323,8 @@ private fun CodeBlockView(block: MarkdownBlock.CodeBlock) {
     val context = LocalContext.current
 
     Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shape = com.afyzfur.afyzhub.ui.theme.AppShapeTokens.CodeBlock,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
@@ -353,10 +348,7 @@ private fun CodeBlockView(block: MarkdownBlock.CodeBlock) {
             // 代码不折行，横向滚动查看长行。
             Text(
                 text = block.code,
-                style = LocalTextStyle.current.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 13.sp
-                ),
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurface,
                 softWrap = false,
                 modifier = Modifier

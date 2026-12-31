@@ -103,7 +103,7 @@ fun ConversationDrawer(
         // 而消息列表里的头像会随滚动移出视野
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 24.dp, end = 8.dp, top = 28.dp, bottom = 16.dp)
+            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 8.dp)
         ) {
             if (appearance.showAvatars && appearance.showUserAvatar) {
                 UserAvatar(appearance = appearance, size = 36.dp)
@@ -180,10 +180,10 @@ fun ConversationDrawer(
                 item(key = "header-${group.label}") {
                     Text(
                         text = group.label,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(
-                            start = 28.dp,
+                            start = 32.dp,
                             top = 16.dp,
                             bottom = 6.dp
                         )
@@ -270,8 +270,8 @@ private fun DrawerActionRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .clip(AppShapeTokens.Pill)
+            .padding(horizontal = 16.dp)
+            .clip(AppShapeTokens.InputField)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
@@ -318,11 +318,11 @@ private fun ConversationRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp)
+            .padding(horizontal = 16.dp, vertical = 2.dp)
             .clip(AppShapeTokens.SettingsGroup)
             .background(
                 if (selected) MaterialTheme.colorScheme.secondaryContainer
-                else MaterialTheme.colorScheme.surface
+                else androidx.compose.ui.graphics.Color.Transparent
             )
             .testTag("conversation-row-${conversation.id}")
             .combinedClickable(
@@ -342,7 +342,7 @@ private fun ConversationRow(
             }
             Text(
                 text = com.afyzfur.afyzhub.domain.usecase.limitConversationText(conversation.title, 15),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                 maxLines = if (selected) Int.MAX_VALUE else 1,
                 softWrap = selected,

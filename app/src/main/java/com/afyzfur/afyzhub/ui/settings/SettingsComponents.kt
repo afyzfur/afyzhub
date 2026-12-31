@@ -83,7 +83,7 @@ fun SettingsCategoryTitle(
         color = MaterialTheme.colorScheme.primary,
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 32.dp, end = 32.dp, top = 20.dp, bottom = 8.dp)
+            .padding(start = 32.dp, end = 32.dp, top = 16.dp, bottom = 4.dp)
     )
 }
 
@@ -110,7 +110,7 @@ fun Modifier.settingsRowClickable(onClick: () -> Unit): Modifier {
 fun SettingsGroup(
     modifier: Modifier = Modifier,
     color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surfaceContainerLowest,
-    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp),
+    shape: androidx.compose.ui.graphics.Shape = AppShapeTokens.SettingsGroup,
     content: @Composable () -> Unit
 ) {
     Surface(
@@ -147,7 +147,7 @@ fun SettingsGroup(
 fun SettingsItemDivider() {
     HorizontalDivider(
         thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
         modifier = Modifier.padding(horizontal = 16.dp)
     )
 }
@@ -191,8 +191,8 @@ fun SettingsTextFieldItem(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )
             trailing?.invoke()
@@ -256,11 +256,9 @@ fun SettingsTextFieldItem(
             Icon(
                 imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                 contentDescription = if (passwordVisible) com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_f3d9423a572e) else com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_caddc83f0131),
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(AppShapeTokens.CircleButton)
-                    .padding(end = 2.dp)
-                    .clickable { passwordVisible = !passwordVisible },
+                modifier = Modifier.size(48.dp).clip(AppShapeTokens.CircleButton)
+                    .clickable { passwordVisible = !passwordVisible }
+                    .padding(14.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -351,6 +349,7 @@ fun SettingsSwitchItem(
         icon = icon,
         title = title,
         subtitle = subtitle,
+        enabled = enabled,
         modifier = if (enabled) {
             Modifier.settingsRowClickable { onCheckedChange(!checked) }
         } else {
@@ -398,7 +397,7 @@ fun SettingsValueItem(
  * 点之前看不到有哪些选项。相比进子页面：下拉不离开当前页，选完
  * 立刻能看到效果，适合像颜色模式这种"改完要马上看结果"的项。
  *
- * 右侧的胶囊按钮本身显示当前值，兼作展开入口——不额外放一个箭头
+ * 右侧的选择按钮本身显示当前值，兼作展开入口——不额外放一个箭头
  * 图标是因为按钮自带的下箭头已经表明可展开。
  */
 @Composable
@@ -421,20 +420,13 @@ fun <T> SettingsDropdownItem(
         Box {
             Surface(
                 onClick = { expanded = true },
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                color = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 shape = AppShapeTokens.DropdownButton
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    // 竖向内边距给到 12dp：按钮更高，24dp 的圆角才有
-                    // 足够的弧度显出来，否则上下会被切平
-                    modifier = Modifier.padding(
-                        start = 18.dp,
-                        end = 12.dp,
-                        top = 12.dp,
-                        bottom = 12.dp
-                    )
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     Text(
                         text = label(selected),
@@ -568,6 +560,7 @@ private fun SettingsRowBase(
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     accent: androidx.compose.ui.graphics.Color? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
@@ -575,29 +568,32 @@ private fun SettingsRowBase(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
+        val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+        val disabled = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
         Icon(
             icon,
             contentDescription = null,
-            tint = accent ?: MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(22.dp)
+            tint = if (enabled) accent ?: secondary else disabled,
+            modifier = Modifier.size(20.dp)
         )
 
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = accent ?: MaterialTheme.colorScheme.onSurface
+                color = if (enabled) accent ?: MaterialTheme.colorScheme.onSurface else disabled
             )
             if (subtitle.isNotEmpty()) {
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (enabled) secondary else disabled
                 )
             }
         }
@@ -624,15 +620,13 @@ fun SettingsPageHeader(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
+            .padding(start = 12.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
             shape = AppShapeTokens.CircleButton,
-            // onClick 交给 Surface：此前点击加在内部的 Box 上，
-            // 涟漪取 Box 的矩形边界，在圆形按钮上显示为方块
             onClick = onNavigateBack,
-            modifier = Modifier.size(40.dp)
+            modifier = Modifier.size(48.dp).padding(4.dp)
         ) {
             Box(
                 contentAlignment = Alignment.Center
@@ -645,11 +639,11 @@ fun SettingsPageHeader(
             }
         }
 
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(12.dp))
 
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface
         )
     }

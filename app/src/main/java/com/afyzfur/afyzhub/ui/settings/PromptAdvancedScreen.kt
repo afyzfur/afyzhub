@@ -3,14 +3,17 @@ package com.afyzfur.afyzhub.ui.settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.ui.platform.testTag
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,7 +81,7 @@ internal fun PromptSettingsSection(
     }
     var expanded by remember(profile.id) { mutableStateOf(false) }
     SettingsGroup {
-        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(stringResource(R.string.ui_19398128e0f8), style = MaterialTheme.typography.titleMedium,
@@ -92,10 +95,10 @@ internal fun PromptSettingsSection(
                     p.editPrompt(selectedId) { it.copy(enabled = enabled) }
                 } })
         }
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, bottom = 12.dp),
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) {
-                Surface(onClick = { expanded = true }, enabled = !switching, shape = RoundedCornerShape(14.dp),
+                Surface(onClick = { expanded = true }, enabled = !switching, shape = AppShapeTokens.InputField,
                     color = MaterialTheme.colorScheme.surfaceContainer) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -106,7 +109,8 @@ internal fun PromptSettingsSection(
                         Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp))
                     }
                 }
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
+                    shape = MaterialTheme.shapes.large, containerColor = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
                     presets.forEachIndexed { index, preset ->
                         DropdownMenuItem(text = { Text(labels.getValue(preset.id), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             modifier = Modifier.testTag("settings-dropdown-option-$index"),
@@ -185,16 +189,25 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
                 } else key(profileId, target) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         PresetEditor(profile, preset, viewModel, ::back)
-                        Spacer(Modifier.height(16.dp))
-                    }
-                    Button(onClick = { deletingId = target },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).heightIn(min = 54.dp),
-                        shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
-                        Icon(Icons.Default.Delete, null, Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.prompt_preset_remove), style = MaterialTheme.typography.titleSmall)
+                        val colors = MaterialTheme.colorScheme
+                        // 触摸区至少 48dp，底色上下各收 4dp，大字号时随文字增高。
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                                .clip(AppShapeTokens.InputField)
+                                .clickable(role = Role.Button) { deletingId = target }
+                                .heightIn(min = 48.dp).padding(vertical = 4.dp)
+                                .background(androidx.compose.ui.graphics.lerp(
+                                    colors.surfaceContainerLowest, colors.errorContainer, 0.58f
+                                ), AppShapeTokens.InputField)
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = colors.onErrorContainer)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.prompt_preset_remove), style = MaterialTheme.typography.titleSmall,
+                                color = colors.onErrorContainer)
+                        }
                     }
                 }
             }
@@ -204,7 +217,8 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
                 AlertDialog(
                     onDismissRequest = { deletingId = null },
                     title = { Text(stringResource(R.string.ui_30352098391a)) },
-                    text = { Text(stringResource(R.string.prompt_delete_confirm, label)) },
+                    text = { Text(stringResource(R.string.prompt_delete_confirm, label),
+                        modifier = Modifier.verticalScroll(rememberScrollState())) },
                     confirmButton = { TextButton(onClick = {
                         deletingId = null
                         viewModel.deletePreset(profileId, removing.id, defaultName)
@@ -233,33 +247,28 @@ private fun PresetCard(
     ).joinToString(" · ")
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.surfaceContainerLowest,
-        border = if (selected) BorderStroke(1.dp, colors.primary.copy(alpha = 0.55f)) else null
+        shape = AppShapeTokens.SettingsGroup,
+        color = if (selected) colors.secondaryContainer else colors.surfaceContainerLowest,
+        contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface
     ) {
         Row(Modifier.combinedClickable(onClick = onEdit, onLongClick = { menu = true },
             onLongClickLabel = stringResource(R.string.prompt_preset_more))
-            .padding(start = 18.dp, end = 4.dp, top = 14.dp, bottom = 14.dp),
+            .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (status.isNotEmpty()) {
-                        Surface(shape = RoundedCornerShape(8.dp),
-                            color = if (enabled) colors.primaryContainer else colors.surfaceContainerHigh) {
-                            Text(status, Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                color = if (enabled) colors.onPrimaryContainer else colors.onSurfaceVariant)
-                        }
-                    }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (status.isNotEmpty()) {
+                    Text(status, style = MaterialTheme.typography.labelMedium,
+                        color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant)
                 }
+                Text(label, style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(if (summary.isBlank()) stringResource(R.string.prompt_preset_empty) else summary,
-                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (!selected || !enabled) {
-                FilledTonalButton(onClick = onApply, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+                FilledTonalButton(onClick = onApply, shape = AppShapeTokens.InputField, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
                     Text(stringResource(R.string.prompt_preset_apply))
                 }
             }
@@ -267,7 +276,8 @@ private fun PresetCard(
                 IconButton(onClick = { menu = true }) {
                     Icon(Icons.Default.MoreVert, stringResource(R.string.prompt_preset_more), tint = colors.onSurfaceVariant)
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false },
+                    shape = MaterialTheme.shapes.large, containerColor = colors.surfaceContainer, shadowElevation = 3.dp) {
                     if (!selected || !enabled) DropdownMenuItem(
                         text = { Text(stringResource(R.string.prompt_preset_use)) },
                         leadingIcon = { Icon(Icons.Default.Check, null) }, onClick = { menu = false; onApply() })
@@ -319,7 +329,8 @@ private fun PresetEditor(profile: ApiProfile, preset: PromptGroup, viewModel: Ap
         Button(onClick = {
             viewModel.applyPreset(profileId, id)
             onClose()
-        }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).heightIn(min = 48.dp)) {
+        }, shape = AppShapeTokens.InputField,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Icon(Icons.Default.Check, null, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.prompt_preset_use))
@@ -351,14 +362,14 @@ private fun PresetActions(count: Int, onAdd: (PromptGroup) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Button(onClick = {
             onAdd(PromptGroup(UUID.randomUUID().toString(), context.getString(R.string.prompt_group_number, count + 1)))
-        }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(10.dp)) {
+        }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = AppShapeTokens.InputField, contentPadding = PaddingValues(10.dp)) {
             Icon(Icons.Default.Add, null, Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.prompt_preset_create))
         }
         FilledTonalButton(onClick = { launcher.launch(arrayOf("*/*")) }, enabled = !importing,
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(10.dp)) {
-            Icon(Icons.Default.FileOpen, null, Modifier.size(18.dp))
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = AppShapeTokens.InputField, contentPadding = PaddingValues(10.dp)) {
+            Icon(Icons.Default.FileOpen, null, Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
             Text(stringResource(if (importing) R.string.ui_20d49aca4989 else R.string.ui_eff24c79566c))
         }

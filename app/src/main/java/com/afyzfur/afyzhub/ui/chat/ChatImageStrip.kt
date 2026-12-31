@@ -41,10 +41,10 @@ internal fun ChatImageStrip(content: String, large: Boolean, onRemove: ((String)
         attachments.forEach { item ->
             val id = item.id
             if (!item.isImage) {
-                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Row(Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.widthIn(max = 156.dp).padding(end = 6.dp)) {
-                            Text(item.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.widthIn(max = 156.dp)) {
+                            Text(item.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                             val type = when {
                                 item.isVideo -> "视频"
                                 item.mime == "application/pdf" -> "PDF 文档"
@@ -60,7 +60,7 @@ internal fun ChatImageStrip(content: String, large: Boolean, onRemove: ((String)
                 }
                 return@forEach
             }
-            Box(Modifier.size(if (large) 180.dp else 80.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+            Box(Modifier.size(if (large) 180.dp else 80.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 SubcomposeAsyncImage(
                     model = ChatImages.file(id), contentDescription = null,
                     contentScale = ContentScale.Crop,

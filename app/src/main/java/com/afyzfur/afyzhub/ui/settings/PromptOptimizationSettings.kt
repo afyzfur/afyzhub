@@ -61,8 +61,8 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
             original = viewModel.promptSnapshot(profile.id, preset)
             focus.clearFocus(force = true)
             error = null
-        }, enabled = !running, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)) {
-            Icon(Icons.Default.AutoAwesome, null, Modifier.size(17.dp))
+        }, enabled = !running, shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+            Icon(Icons.Default.AutoAwesome, null, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.prompt_preset_ai))
         }
@@ -94,8 +94,8 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
     val saving = running && candidate != null
     Dialog(onDismissRequest = { if (!saving) close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.imePadding().padding(16.dp).widthIn(max = 520.dp).fillMaxWidth(),
-            shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                         Icon(Icons.Default.AutoAwesome, null, Modifier.padding(11.dp).size(22.dp))
@@ -114,6 +114,7 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
                 val contentScroll = rememberScrollState()
                 LaunchedEffect(candidate != null) { contentScroll.scrollTo(0) }
                 if (running && !saving) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(if (progress.isBlank()) "等待模型返回正文 · ${seconds} 秒" else "正在扩写 · ${seconds} 秒",
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
@@ -128,7 +129,8 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
                         OutlinedTextField(value = direction, onValueChange = { direction = it },
                             label = { Text(if (fromIdea) "你的想法" else "补充要求（可选）") },
                             placeholder = { Text(if (fromIdea) "例如：耐心的英语口语陪练" else "例如：多举例，少用术语") },
-                            minLines = if (fromIdea) 2 else 1, maxLines = 4, shape = RoundedCornerShape(14.dp),
+                            minLines = if (fromIdea) 2 else 1, maxLines = 4, shape = MaterialTheme.shapes.small,
+                            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth())
                         Text("仅发送预设文本与要求，不含聊天记录，使用 API 额度。",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -141,13 +143,13 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
                             PreviewField("开场白", candidate.opening, !saving) { preview = candidate.copy(opening = it) }
                         }
                     }
-                    if (running) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
                     error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = ::close, enabled = !saving) { Text(if (running && !saving) "停止生成" else "取消") }
                     Spacer(Modifier.width(8.dp))
-                    Button(enabled = !running && (!fromIdea || direction.isNotBlank()), onClick = {
+                    Button(shape = MaterialTheme.shapes.small, enabled = !running && (!fromIdea || direction.isNotBlank()), onClick = {
                         dialogFocus.clearFocus(force = true)
                         progress = ""
                         seconds = 0
@@ -183,6 +185,7 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
 
 @Composable
 private fun PreviewField(label: String, value: String, enabled: Boolean, onChange: (String) -> Unit) {
-    OutlinedTextField(value, onChange, label = { Text(label) }, shape = RoundedCornerShape(16.dp),
-        minLines = 2, modifier = Modifier.fillMaxWidth(), enabled = enabled)
+    OutlinedTextField(value, onChange, label = { Text(label) }, shape = MaterialTheme.shapes.small,
+        colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
+        minLines = 2, maxLines = 8, modifier = Modifier.fillMaxWidth(), enabled = enabled)
 }

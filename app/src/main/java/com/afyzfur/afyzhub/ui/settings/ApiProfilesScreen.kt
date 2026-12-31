@@ -187,25 +187,24 @@ private fun ProfileRow(
     onEdit: () -> Unit
 ) {
     // 卡片式行: 卡片主体点击进编辑, 右侧"使用/使用中"chip 切换生效。
-    // 选中态只通过字重和右侧的“使用中”标识表达，卡片底色保持一致。
     Surface(
         onClick = onEdit,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = AppShapeTokens.SettingsGroup,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 5.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)
+            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = profile.displayName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -237,13 +236,13 @@ private fun ProfileRow(
             ) {
                 Text(
                     text = if (selected) com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_e6aa2cbd7b42) else com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_0e2d3a3c09c2),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelLarge,
                     color = if (selected) {
                         MaterialTheme.colorScheme.onPrimary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                 )
             }
         }

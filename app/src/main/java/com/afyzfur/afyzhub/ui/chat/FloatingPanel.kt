@@ -4,9 +4,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
@@ -179,8 +177,8 @@ internal fun chatTextShadow(transmission: Float): Shadow {
 internal fun ChatSelectorHeader(icon: ImageVector?, title: String, shadow: Shadow, trailing: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(10.dp))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
         }
         Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.copy(shadow = shadow),
             fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
@@ -193,13 +191,13 @@ internal fun ChatSelectorHeader(icon: ImageVector?, title: String, shadow: Shado
 internal fun FloatingPanelPlate(glass: Boolean, transparency: Float, modifier: Modifier = Modifier,
     contentPadding: Dp = 8.dp, selector: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     var childContact by remember { mutableStateOf(false) }
-    val shape = if (selector) AppShapeTokens.FloatingInputContainer else RoundedCornerShape(24.dp)
+    val shape = if (selector) AppShapeTokens.FloatingInputContainer else AppShapeTokens.ActionPanel
     val colors = MaterialTheme.colorScheme
     val useGlass = glass && com.afyzfur.afyzhub.ui.components.LocalGlassState.current != null
     if (!selector && !useGlass) {
         Box(modifier) {
             Surface(shape = shape, color = colors.surfaceContainer.copy(alpha = 1f - transparency),
-                border = BorderStroke(0.5.dp, colors.outlineVariant.copy(alpha = 0.35f)), shadowElevation = 8.dp) {
+                shadowElevation = 3.dp) {
                 Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
             }
         }

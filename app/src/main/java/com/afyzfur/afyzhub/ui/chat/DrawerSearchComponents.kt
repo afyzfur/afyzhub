@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,8 +57,8 @@ fun ConversationSearchField(
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = AppShapeTokens.Pill,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = AppShapeTokens.InputField,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -121,7 +123,7 @@ fun GroupFilterChip(
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shape = AppShapeTokens.Pill,
+        shape = AppShapeTokens.InputField,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
     ) {
         Row(
@@ -170,12 +172,15 @@ fun GroupFilterSheet(
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(
+        shape = AppShapeTokens.BottomSheet,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
         Column(
             modifier = Modifier
                 .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(bottom = 24.dp)
         ) {
             Text(

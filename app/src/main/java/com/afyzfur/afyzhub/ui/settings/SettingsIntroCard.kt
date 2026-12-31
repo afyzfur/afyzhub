@@ -30,30 +30,27 @@ fun SettingsIntroCard(
     modifier: Modifier = Modifier,
     footer: (@Composable () -> Unit)? = null
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val foreground = scheme.onSurfaceVariant
+    val colors = MaterialTheme.colorScheme
     Surface(
-        color = scheme.surfaceContainerLowest,
-        contentColor = foreground,
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+        color = colors.surfaceContainerLowest,
+        contentColor = colors.onSurfaceVariant,
+        shape = AppShapeTokens.SettingsGroup,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
     ) {
-        Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.Top) {
+        Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.Top) {
             Surface(
-                color = foreground.copy(alpha = 0.10f),
-                contentColor = foreground,
-                shape = AppShapeTokens.CircleButton,
-                modifier = Modifier.size(36.dp)
-            ) {
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shape = AppShapeTokens.IconContainer, modifier = Modifier.size(36.dp)) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
                 }
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(6.dp))
-                Text(body, style = MaterialTheme.typography.bodyMedium)
+                Text(title, style = MaterialTheme.typography.titleSmall, color = colors.onSurface, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text(body, style = MaterialTheme.typography.bodySmall)
                 if (footer != null) {
                     Spacer(Modifier.height(12.dp))
                     footer()

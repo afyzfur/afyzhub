@@ -2,7 +2,7 @@ package com.afyzfur.afyzhub.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -71,7 +71,7 @@ fun PromptTextFieldItem(
                 }.keepEditorVisible(),
                 decorationBox = { inner ->
                     val background = if (singleLine) Modifier else Modifier
-                        .background(if (focused) colors.surfaceContainer else colors.surfaceContainerLow, RoundedCornerShape(14.dp))
+                        .background(if (focused) colors.surfaceContainer else colors.surfaceContainerLow, AppShapeTokens.InputField)
                         .padding(12.dp)
                     Box(Modifier.fillMaxWidth().then(background)) {
                         if (draft.text.isEmpty()) Text(placeholder, style = style, color = colors.onSurfaceVariant)

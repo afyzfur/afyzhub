@@ -64,6 +64,10 @@ fun TextInputDialog(
                 value = field,
                 onValueChange = { field = it },
                 placeholder = { Text(placeholder) },
+                shape = MaterialTheme.shapes.small,
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                ),
                 isError = overLimit,
                 supportingText = { maxCharacters?.let { maximum -> Text("$length / $maximum 字" + if (overLimit) "，请精简后保存" else "") } },
                 singleLine = singleLine,
@@ -140,6 +144,10 @@ fun GroupPickerDialog(
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = newGroup,
+                    shape = MaterialTheme.shapes.small,
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                    ),
                     onValueChange = { newGroup = it },
                     label = { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_fa4ff6b10e32)) },
                     placeholder = { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_dfdc59b706f1)) },
@@ -165,7 +173,8 @@ private fun GroupOption(
 ) {
     Surface(
         onClick = onClick,
-        color = MaterialTheme.colorScheme.surface,
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+        shape = MaterialTheme.shapes.small,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(

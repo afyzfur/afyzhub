@@ -131,9 +131,9 @@ private fun ActionRow(
             imageVector = icon,
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(20.dp)
         )
-        Spacer(Modifier.size(20.dp))
+        Spacer(Modifier.size(16.dp))
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge,

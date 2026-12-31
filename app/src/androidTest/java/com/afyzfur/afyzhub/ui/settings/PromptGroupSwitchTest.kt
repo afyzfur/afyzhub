@@ -2,7 +2,9 @@ package com.afyzfur.afyzhub.ui.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -57,10 +59,14 @@ class PromptGroupSwitchTest {
             val clients = ChatClientRegistry(mapOf(AiProvider.DEFAULT to client))
             val vm = compose.runOnIdle { ApiProfilesViewModel(repo, clients).also { owner.put("edit", it) } }
             val manage = mutableStateOf(false)
+            // 约束编辑区高度，确保这次检查确实需要滚动，不依赖模拟器分辨率。
+            val compactEditor = mutableStateOf(false)
             compose.setContent {
-                MaterialTheme {
+                com.afyzfur.afyzhub.ui.theme.AfyzHubTheme(darkTheme = compactEditor.value, dynamicColor = false) {
                     if (manage.value) {
-                        PromptAdvancedScreen(profile.id, { manage.value = false }, vm)
+                        Column(if (compactEditor.value) Modifier.height(480.dp) else Modifier) {
+                            PromptAdvancedScreen(profile.id, { manage.value = false }, vm)
+                        }
                     } else vm.store.collectAsState().value.active?.let { current ->
                         Column { PromptSettingsSection(current, true, vm) { manage.value = true } }
                     }
@@ -126,8 +132,12 @@ class PromptGroupSwitchTest {
             org.junit.Assert.assertEquals("", restored?.promptGroups?.last()?.chat)
             org.junit.Assert.assertEquals(saved, restored?.promptGroups?.take(2))
             org.junit.Assert.assertEquals("a", restored?.activePromptId)
-            compose.onNodeWithText("删除预设").assertIsDisplayed().performClick()
+            compose.runOnIdle { compactEditor.value = true }
+            compose.onNodeWithText("删除预设").assertExists().assertIsNotDisplayed()
+            compose.onNodeWithText("删除预设").performScrollTo().assertIsDisplayed()
+                .assertHeightIsAtLeast(48.dp).assertHasClickAction().performClick()
             compose.onNodeWithText("删除").performClick()
+            compose.runOnIdle { compactEditor.value = false }
             compose.waitUntil(5_000) { vm.store.value.active?.promptGroups?.size == 2 }
             compose.onNodeWithText("同名 · 2").performTouchInput { longClick() }
             compose.onNodeWithText("上移").performClick()

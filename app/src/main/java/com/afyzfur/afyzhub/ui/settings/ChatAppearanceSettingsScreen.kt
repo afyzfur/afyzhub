@@ -545,7 +545,7 @@ private fun BubbleStyleItem(
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerHighest
                     },
-                    shape = AppShapeTokens.Pill,
+                    shape = AppShapeTokens.InputField,
                     // 涟漪要跟随胶囊形状，必须走 Surface 的 onClick
                     onClick = { onSelect(style) }
                 ) {
@@ -717,18 +717,18 @@ internal fun AppearancePercentSlider(
         if (!pending) onPreview(null)
     }
 
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
             )
             Text(
                 text = "${(displayValue * 100).roundToInt()}%",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
             )
         }
         Slider(

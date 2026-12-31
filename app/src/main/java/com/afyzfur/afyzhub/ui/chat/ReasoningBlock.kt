@@ -82,7 +82,7 @@ fun ReasoningBlock(
                     .clip(AppShapeTokens.SettingsGroup)
                     .testTag("reasoning-toggle")
                     .clickable { manualExpanded = !expanded }
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
                 Text(
                     text = if (thinking) com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_774d85ae0a40) else com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_bcc347f5ce36),
@@ -116,8 +116,8 @@ fun ReasoningBlock(
                     // 思考过程用弱化的颜色，与正式回答区分主次
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(
-                        start = 14.dp,
-                        end = 14.dp,
+                        start = 16.dp,
+                        end = 16.dp,
                         bottom = 12.dp
                     )
                 )

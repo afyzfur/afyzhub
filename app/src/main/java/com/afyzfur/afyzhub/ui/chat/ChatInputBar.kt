@@ -421,7 +421,13 @@ fun ChatInputBar(
                         enabled = !isLoading && !importing && !previewOnly && attachments.size < 4,
                         modifier = Modifier.size(40.dp).testTag("attach-menu-button")
                     ) { Icon(Icons.Default.Add, "添加附件", modifier = Modifier.size(24.dp)) }
-                    DropdownMenu(expanded = attachmentMenu, onDismissRequest = { attachmentMenu = false }) {
+                    DropdownMenu(
+                        expanded = attachmentMenu,
+                        onDismissRequest = { attachmentMenu = false },
+                        shape = MaterialTheme.shapes.large,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        shadowElevation = 3.dp
+                    ) {
                         DropdownMenuItem(
                             text = { Text("图片") },
                             leadingIcon = { Icon(Icons.Default.Image, null) },

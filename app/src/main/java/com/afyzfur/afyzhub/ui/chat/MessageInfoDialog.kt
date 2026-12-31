@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,7 +40,7 @@ fun MessageInfoDialog(
         },
         title = { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7cd1a72b10ac)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 InfoRow(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_6b26695e4dce), if (message.isFromUser) com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_9ba763ea3423) else com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_9b0519a157ee))
                 InfoRow(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_89b4aa6364ce), formatTime(message.createdAt))
                 InfoRow(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_10f48e5a005e), "${message.content.length}")

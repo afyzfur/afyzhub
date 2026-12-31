@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.activity.compose.BackHandler
@@ -94,6 +95,7 @@ fun RequestLogScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .statusBarsPadding()
     ) {
         if (inSelection) {
@@ -267,7 +269,7 @@ fun RequestLogScreen(
                 TextButton(onClick = {
                     confirmClearAll = false
                     viewModel.clear()
-                }) { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_84fcd70d4280)) }
+                }) { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_84fcd70d4280), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmClearAll = false }) { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_4d0b4688c787)) }
@@ -284,7 +286,7 @@ fun RequestLogScreen(
                 TextButton(onClick = {
                     confirmDeleteSelected = false
                     viewModel.deleteSelected()
-                }) { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_3755f56f2f83)) }
+                }) { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_3755f56f2f83), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDeleteSelected = false }) { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_4d0b4688c787)) }
@@ -301,7 +303,7 @@ fun RequestLogScreen(
                 TextButton(onClick = {
                     confirmDeleteFiltered = false
                     viewModel.deleteFiltered()
-                }) { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_3755f56f2f83)) }
+                }) { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_3755f56f2f83), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDeleteFiltered = false }) { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_4d0b4688c787)) }
@@ -423,7 +425,7 @@ private fun LogCard(
                 if (!inSelection) {
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = onDelete) { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_bcf10102a080)) }
+                        TextButton(onClick = onDelete) { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_bcf10102a080), color = MaterialTheme.colorScheme.error) }
                     }
                 }
             } else {
@@ -474,8 +476,8 @@ private fun DetailSection(label: String, content: String) {
         )
         Spacer(Modifier.height(4.dp))
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = AppShapeTokens.CodeBlock,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
@@ -484,7 +486,7 @@ private fun DetailSection(label: String, content: String) {
                 fontFamily = FontFamily.Monospace,
                 modifier = Modifier
                     .horizontalScroll(rememberScrollState())
-                    .padding(8.dp)
+                    .padding(12.dp)
             )
         }
     }

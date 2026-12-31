@@ -63,7 +63,7 @@ fun MessageMetaRow(
         parts.forEach { part ->
             Text(
                 text = part,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("metadata-chip").then(
                     if (!combined) plate else Modifier

@@ -270,7 +270,7 @@ internal fun ChatContent(
                             bottom = if (overlayInput) inputBarHeight + 24.dp else 24.dp
                         ),
                         // 间距比改版前放宽，助手消息取消容器后需要更多留白来分隔
-                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         items(messages, key = { it.id }, contentType = { it.isFromUser }) { message ->
                             MessageBlock(

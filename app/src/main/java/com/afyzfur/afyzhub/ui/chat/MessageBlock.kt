@@ -250,11 +250,7 @@ private fun MessageBody(
             if (com.afyzfur.afyzhub.data.image.ChatImages.text(answerText).isNotBlank()) MarkdownText(
                 // 用剥掉标签后的正文，否则 <think> 会原样显示
                 text = com.afyzfur.afyzhub.data.image.ChatImages.text(answerText),
-                color = if (style == BubbleStyle.BUBBLE) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+                color = MaterialTheme.colorScheme.onSurface,
                 onLinkClick = onLinkClick,
                 // 链接文本内部的 pointerInput 会消费指针事件,
                 // 外层 combinedClickable 收不到长按, 故在这里一并传递
@@ -316,7 +312,7 @@ private fun MessageBody(
             color = if (fromUser) {
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = bodyOpacity)
             } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = bodyOpacity)
+                MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = bodyOpacity)
             },
             // 两侧形状一致，来源方向由对齐与底色区分
             shape = if (fromUser) {
@@ -548,7 +544,7 @@ internal fun SearchBlock(
                     .fillMaxWidth()
                     .clip(AppShapeTokens.SettingsGroup)
                     .clickable { expanded = !expanded }
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
                 // 图标跟随当前实际选择的搜索引擎。
                 SiteIcon(
@@ -572,9 +568,9 @@ internal fun SearchBlock(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.size(8.dp))
                 Icon(
                     imageVector = if (expanded) {
                         Icons.Filled.KeyboardArrowUp
@@ -596,7 +592,7 @@ internal fun SearchBlock(
                             text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7e79e0dfc05f),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 14.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp),
                         )
                     }
                     sources.forEach { (title, url) ->
@@ -606,7 +602,7 @@ internal fun SearchBlock(
                                 .fillMaxWidth()
                                 .clip(AppShapeTokens.SettingsGroup)
                                 .clickable { onLinkClick?.invoke(url) }
-                                .padding(horizontal = 14.dp, vertical = 5.dp)
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
                         ) {
                             // 站点图标: 直连 favicon, 失败退首字母
                             SiteIcon(url = url, size = 16.dp)

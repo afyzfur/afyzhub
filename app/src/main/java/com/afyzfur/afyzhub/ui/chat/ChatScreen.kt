@@ -677,7 +677,7 @@ internal fun ModelPickerSheet(
                         val chosen = pending
                         val isSelected = if (chosen == null) profile.id == activeId && model == profile.effectiveModel
                             else profile.id == chosen.first && model == chosen.second
-                        val rowShape = AppShapeTokens.Pill
+                        val rowShape = AppShapeTokens.InputField
                         var optionDragged by remember { mutableStateOf(false) }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

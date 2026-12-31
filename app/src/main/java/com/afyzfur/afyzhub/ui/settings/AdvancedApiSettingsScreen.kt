@@ -2,7 +2,6 @@ package com.afyzfur.afyzhub.ui.settings
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Tune
@@ -75,7 +74,8 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,custo
                     customJson, vm::setCustomJson, label = { Text("JSON 对象") }, minLines = 4,
                     isError = errors["custom"] != null,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).keepEditorVisible().testTag("advanced-custom-json"),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = MaterialTheme.shapes.small,
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant)
                 )
                 errors["custom"]?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp)) }
                 Spacer(Modifier.height(16.dp))
@@ -112,7 +112,8 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,custo
                             keyboardOptions = KeyboardOptions(keyboardType = if (spec.integer && !isTokens) KeyboardType.Number else KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth().keepEditorVisible().testTag("advanced-value-${spec.apiName}"),
                             isError = errors[spec.apiName] != null || (text.isNotBlank() && number == null),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = MaterialTheme.shapes.small,
+                            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
                             trailingIcon = if (!isTokens) null else {
                                 {
                                     var expanded by remember { mutableStateOf(false) }
