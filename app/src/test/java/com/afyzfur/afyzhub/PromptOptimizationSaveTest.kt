@@ -30,7 +30,8 @@ class PromptOptimizationSaveTest {
             val source = PromptGroup("g", "original", role = "original role")
             val other = PromptGroup("other", "other", role = "other role")
             val a = ApiProfile("a", "A", promptGroups = listOf(source, other), activePromptId = "other")
-            val b = ApiProfile("b", "B", promptGroups = listOf(source))
+            // 已保存的另一条配置显式关闭流式；应用/撤销都不得改它的字段。
+            val b = ApiProfile("b", "B", promptGroups = listOf(source), streamEnabled = false)
             repo.saveProfiles(ApiProfileStore(listOf(a, b), "b"))
             val vm = ApiProfilesViewModel(repo)
             owner.put("vm", vm)

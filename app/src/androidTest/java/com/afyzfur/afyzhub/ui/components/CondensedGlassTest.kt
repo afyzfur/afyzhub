@@ -1065,8 +1065,13 @@ class CondensedGlassTest {
         compose.mainClock.advanceTimeBy(1200)
         compose.mainClock.autoAdvance = true
         compose.runOnIdle { assertEquals(1, clicks) }
-        // Crossing threshold still starts real input drag, rather than disabling feedback entirely.
-        parent.performTouchInput { down(androidx.compose.ui.geometry.Offset(width*0.75f,height*0.5f)); moveTo(androidx.compose.ui.geometry.Offset(width*0.75f,height*0.5f-40f)) }
+        // 加号也有自己的拖动层，底板测试从思考按钮与加号之间的空隙起手。
+        val plate = parent.fetchSemanticsNode().boundsInRoot
+        val effortBounds = compose.onNodeWithTag("thinking-effort-button", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val attachBounds = compose.onNodeWithTag("attach-menu-button", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue(attachBounds.left > effortBounds.right)
+        val freeSpace = Offset((effortBounds.right + attachBounds.left) / 2f, attachBounds.center.y) - plate.topLeft
+        parent.performTouchInput { down(freeSpace); moveBy(Offset(0f, -40f)) }
         compose.mainClock.advanceTimeBy(200)
         assertTrue("Intentional drag retains elastic displacement", offset().y < -1f)
         parent.performTouchInput { up() }
