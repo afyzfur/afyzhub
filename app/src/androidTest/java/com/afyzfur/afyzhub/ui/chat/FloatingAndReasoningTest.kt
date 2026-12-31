@@ -100,6 +100,9 @@ class FloatingAndReasoningTest {
                 {}, {}, {}, {}, {}, {}, {})
         } }
         val panel = compose.onNodeWithTag("conversation-action-popup").fetchSemanticsNode().boundsInRoot
+        val title = compose.onNodeWithText("测试会话").fetchSemanticsNode().boundsInRoot
+        val divider = compose.onNodeWithTag("conversation-header-divider").fetchSemanticsNode().boundsInRoot
+        assertEquals(title.top - panel.top, divider.top - title.bottom, 1f)
         val row = compose.onNodeWithTag("conversation-action-删除对话").fetchSemanticsNode().boundsInRoot
         assertEquals(panel.left, row.left, 1f)
         assertEquals(panel.right, row.right, 1f)

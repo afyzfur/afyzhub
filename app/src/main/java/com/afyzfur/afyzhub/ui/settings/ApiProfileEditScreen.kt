@@ -1,5 +1,11 @@
 package com.afyzfur.afyzhub.ui.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.afyzhub.chat.R
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Column
@@ -102,8 +108,13 @@ fun ApiProfileEditScreen(
     }
 
     val testing by modelsViewModel.testing.collectAsState()
-    var testSeconds by remember { mutableIntStateOf(0) }
-    LaunchedEffect(testing) { while (testing) { delay(1000); testSeconds++ } }
+    var testSeconds by remember(profileId, testing) { mutableIntStateOf(0) }
+    LaunchedEffect(profileId, testing) {
+        while (testing) {
+            delay(1000)
+            testSeconds++
+        }
+    }
     val testResult by modelsViewModel.testResult.collectAsState()
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -157,17 +168,12 @@ fun ApiProfileEditScreen(
 
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_f73eee9e85c6))
                 SettingsGroup {
-                    SettingsDropdownItem(
-                        icon = IconKey,
-                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_219c099b6e14),
-                        subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_4c8afa7576a9),
-                        options = listOf(AiProvider.OPENAI, AiProvider.OPENAI_RESPONSES, AiProvider.GEMINI, AiProvider.ANTHROPIC),
-                        selected = profile.provider,
-                        label = { it.displayName },
-                        onSelect = { entry ->
+                    ProviderSelector(profile.provider) { entry ->
+                        if (entry != profile.provider) {
+                            modelsViewModel.clearTestResult()
                             viewModel.updateProfileLatest(profileId) { it.copy(providerId = entry.id) }
                         }
-                    )
+                    }
                     // 仅 Gemini 协议显示: 原生搜索是 Gemini 服务端
                     // grounding 能力, 其他提供商没有对应实现
                     if (profile.provider == AiProvider.GEMINI) {
@@ -217,11 +223,16 @@ fun ApiProfileEditScreen(
                 SettingsGroup {
                     SettingsActionItem(
                         icon = Icons.Default.NetworkCheck,
-                        title = if (testing) com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.profile_test_running, testSeconds) else com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_27fc3c44360f),
-                        subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_6e995a7133c9),
+                        title = if (testing) stringResource(R.string.profile_test_running, testSeconds)
+                            else stringResource(R.string.ui_27fc3c44360f),
+                        subtitle = if (testing) null else stringResource(R.string.ui_6e995a7133c9),
                         onClick = { modelsViewModel.testConnection(profile) }
                     )
-                    testResult?.let { result ->
+                    if (testing) {
+                        androidx.compose.material3.LinearProgressIndicator(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp)
+                        )
+                    } else testResult?.let { result ->
                         SettingsItemDivider()
                         TestResultRow(result)
                     }
@@ -246,7 +257,7 @@ fun ApiProfileEditScreen(
                     SettingsSwitchItem(Icons.Default.Psychology, "启用思考", "", thinkingEnabled, parametersViewModel::setThinkingEnabled)
                     if (thinkingEnabled) {
                         SettingsItemDivider()
-                        SettingsDropdownItem(Icons.Default.Speed, "思考强度", "", com.afyzfur.afyzhub.domain.model.ThinkingEffort.entries, thinkingEffort, { it.label }, parametersViewModel::setThinkingEffort)
+                        SettingsDropdownItem(Icons.Default.Speed, "思考强度", "", com.afyzfur.afyzhub.domain.model.ThinkingEffort.entries, thinkingEffort, { it.id.uppercase() }, parametersViewModel::setThinkingEffort)
                     }
                     SettingsItemDivider()
                     SettingsNavItem(Icons.Default.Tune, "生成与自定义参数", "采样、长度和自定义请求", onClick = onNavigateToAdvancedSettings)
@@ -280,55 +291,53 @@ fun ApiProfileEditScreen(
     }
 }
 
-/**
- * 连接测试的结果行。
- *
- * 失败原因完整显示、不截断：服务端返回的原文往往直接指出问题
- * （密钥无效、模型不存在、额度耗尽），截断反而要用户去别处翻日志。
- */
+/** 协议名称较长，选择框单独占一行，避免挤压说明文字。 */
 @Composable
-private fun TestResultRow(result: TestResult) {
-    val (color, title, detail) = when (result) {
-        is TestResult.Success -> Triple(
-            MaterialTheme.colorScheme.primary,
-            com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_51991a5d111a),
-            com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.profile_test_success, result.elapsedMs, result.elapsedMs)
-        )
-        is TestResult.Failure -> Triple(
-            MaterialTheme.colorScheme.error,
-            com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_2c056f182f42),
-            "测试耗时 ${result.elapsedMs} ms\n${result.reason}"
+internal fun ProviderSelector(provider: AiProvider, onSelect: (AiProvider) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(IconKey, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.ui_219c099b6e14), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.ui_4c8afa7576a9), Modifier.testTag("provider-description"),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            }
+        }
+        SettingsDropdownControl(
+            options = listOf(AiProvider.OPENAI, AiProvider.OPENAI_RESPONSES, AiProvider.GEMINI, AiProvider.ANTHROPIC),
+            selected = provider, label = { it.displayName }, onSelect = onSelect, fullWidth = true
         )
     }
+}
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp)
-    ) {
-        Icon(
-            imageVector = if (result is TestResult.Success) {
-                Icons.Default.Check
-            } else {
-                Icons.Default.Close
-            },
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(Modifier.size(12.dp))
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = color
-            )
-            Spacer(Modifier.size(2.dp))
-            Text(
-                text = detail,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TestResultRow(result: TestResult) {
+    val colors = MaterialTheme.colorScheme
+    val success = result is TestResult.Success
+    val color = if (success) colors.primary else colors.error
+    val elapsed = when (result) {
+        is TestResult.Success -> result.elapsedMs
+        is TestResult.Failure -> result.elapsedMs
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(if (success) Icons.Default.Check else Icons.Default.Close, null, Modifier.size(20.dp), tint = color)
+                Text(stringResource(if (success) R.string.profile_test_success else R.string.profile_test_failed),
+                    style = MaterialTheme.typography.titleSmall, color = color)
+            }
+            if (success || elapsed > 0) {
+                Text(stringResource(R.string.profile_test_latency, elapsed),
+                    style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+            }
+        }
+        if (result is TestResult.Failure) {
+            Text(result.reason, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
     }
 }

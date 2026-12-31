@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -104,8 +106,11 @@ internal fun PromptSettingsSection(
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.Forum, stringResource(R.string.ui_2401b106e4ec), Modifier.size(18.dp),
                             tint = MaterialTheme.colorScheme.primary)
-                        Text(labels.getValue(selectedId), Modifier.weight(1f), maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                        val label = labels.getValue(selectedId)
+                        // 切换或重命名时从头开始，只有名称可以横向滚动。
+                        val nameScroll = remember(profile.id, selectedId, label) { ScrollState(0) }
+                        Text(label, Modifier.weight(1f).testTag("preset-name").horizontalScroll(nameScroll),
+                            maxLines = 1, softWrap = false, style = MaterialTheme.typography.titleSmall)
                         Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp))
                     }
                 }

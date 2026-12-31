@@ -243,7 +243,7 @@ fun ChatScreen(
     var drawerInteractive by remember { mutableStateOf(false) }
     var drawerTargetOpen by remember { mutableStateOf(false) }
     var drawerAnimation by remember { mutableStateOf<Job?>(null) }
-    val drawerFillColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val drawerFillColor = MaterialTheme.colorScheme.surfaceContainer
     val rootScreenOrigin = remember { mutableStateOf(Offset.Zero) }
 
     fun animateDrawer(open: Boolean, after: () -> Unit = {}) {

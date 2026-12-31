@@ -1,6 +1,12 @@
 package com.afyzfur.afyzhub.ui.settings
 
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -31,7 +37,7 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     var job by remember { mutableStateOf<Job?>(null) }
-    var progress by remember { mutableStateOf("") }
+    var progress by remember { mutableStateOf(emptyMap<String, String>()) }
     var seconds by remember { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(false) }
     LaunchedEffect(running) {
@@ -102,6 +108,7 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
                     }
                     Column(Modifier.weight(1f)) {
                         Text(when {
+                            running && !saving -> "AI 智能扩写"
                             candidate != null -> "预览与调整"
                             fromIdea -> "一句话生成预设"
                             else -> "AI 扩写与优化"
@@ -111,19 +118,40 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
                     }
                 }
                 val dialogFocus = LocalFocusManager.current
+                val generating = running && !saving
                 val contentScroll = rememberScrollState()
-                LaunchedEffect(candidate != null) { contentScroll.scrollTo(0) }
-                if (running && !saving) {
+                var follow by remember(generating) { mutableStateOf(true) }
+                val dragging by contentScroll.interactionSource.collectIsDraggedAsState()
+                LaunchedEffect(generating, candidate != null) { contentScroll.scrollTo(0) }
+                if (generating) {
+                    LaunchedEffect(dragging, contentScroll.isScrollInProgress) {
+                        if (dragging) follow = false
+                        else if (!contentScroll.isScrollInProgress && !contentScroll.canScrollForward) follow = true
+                    }
+                    LaunchedEffect(contentScroll.maxValue, follow) {
+                        if (follow && !dragging && contentScroll.maxValue != Int.MAX_VALUE) {
+                            contentScroll.animateScrollTo(contentScroll.maxValue, tween(140))
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(if (progress.isEmpty()) "等待模型响应…" else "正在扩写…",
+                            Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text("${seconds} 秒", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text(if (progress.isBlank()) "等待模型返回正文 · ${seconds} 秒" else "正在扩写 · ${seconds} 秒",
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
-                Column(Modifier.weight(1f, fill = false).verticalScroll(contentScroll),
+                Column(Modifier.weight(1f, fill = false)
+                    .heightIn(min = if (generating) 120.dp else 0.dp)
+                    .verticalScroll(contentScroll),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (running && candidate == null) {
-                        if (progress.isNotEmpty()) {
-                            Text(progress, style = MaterialTheme.typography.bodyMedium)
-                            LaunchedEffect(contentScroll.maxValue) { contentScroll.scrollTo(contentScroll.maxValue) }
+                    if (generating) {
+                        progress.forEach { (key, text) ->
+                            val title = when (key) {
+                                "role" -> "角色设定"
+                                "chat" -> "聊天规则"
+                                else -> "开场白"
+                            }
+                            ProgressSection(title, text, key == progress.keys.last())
                         }
                     } else if (candidate == null) {
                         OutlinedTextField(value = direction, onValueChange = { direction = it },
@@ -144,14 +172,23 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
                         }
                     }
                     if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+                    error?.let { message ->
+                        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = ::close, enabled = !saving) { Text(if (running && !saving) "停止生成" else "取消") }
+                    if (generating) {
+                        val count = progress.values.sumOf { it.codePointCount(0, it.length) }
+                        Text("已生成 $count 字", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FilledTonalButton(onClick = ::close, shape = MaterialTheme.shapes.small) { Text("停止生成") }
+                        return@Row
+                    }
+                    TextButton(onClick = ::close, enabled = !saving) { Text("取消") }
                     Spacer(Modifier.width(8.dp))
                     Button(shape = MaterialTheme.shapes.small, enabled = !running && (!fromIdea || direction.isNotBlank()), onClick = {
                         dialogFocus.clearFocus(force = true)
-                        progress = ""
+                        progress = emptyMap()
                         seconds = 0
                         running = true
                         error = null
@@ -173,13 +210,35 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
                         }
                     }) { Text(when {
                         saving -> "保存中…"
-                        running -> "生成中…"
                         candidate != null -> "应用到此预设"
+                        error != null -> "重新生成"
                         else -> "生成预览"
                     }) }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ProgressSection(title: String, text: String, active: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = MaterialTheme.typography.labelLarge, color = colors.primary)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface,
+            onTextLayout = { layout = it },
+            modifier = Modifier.fillMaxWidth().drawWithContent {
+                drawContent()
+                // 光标只参与绘制，不混入正文、字数或无障碍朗读。
+                val current = layout
+                if (active && current != null && current.layoutInput.text.text == text) {
+                    val caret = current.getCursorRect(text.length)
+                    val width = 2.dp.toPx()
+                    drawRect(colors.primary, Offset(caret.left.coerceAtMost(size.width - width), caret.top),
+                        Size(width, caret.height))
+                }
+            })
     }
 }
 

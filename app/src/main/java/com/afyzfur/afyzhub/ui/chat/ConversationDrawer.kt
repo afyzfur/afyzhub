@@ -318,11 +318,11 @@ private fun ConversationRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 2.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
             .clip(AppShapeTokens.SettingsGroup)
             .background(
                 if (selected) MaterialTheme.colorScheme.secondaryContainer
-                else androidx.compose.ui.graphics.Color.Transparent
+                else MaterialTheme.colorScheme.surfaceContainerLowest
             )
             .testTag("conversation-row-${conversation.id}")
             .combinedClickable(

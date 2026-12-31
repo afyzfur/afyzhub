@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.settings
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +37,34 @@ class SettingsDropdownRippleTest {
         compose.onNodeWithText("System").performClick()
         compose.onNodeWithTag("settings-dropdown-option-0").performClick()
         compose.runOnIdle { assertEquals(listOf("Dark", "System"), selected) }
+    }
+
+    @Test fun testResultReportsOneLatencyAndKeepsFailureReason() {
+        val result = androidx.compose.runtime.mutableStateOf<TestResult>(TestResult.Success("model", 4456))
+        compose.setContent { MaterialTheme { TestResultRow(result.value) } }
+        compose.onNodeWithText("连接成功").assertIsDisplayed()
+        compose.onNodeWithText("延迟 4456\u00a0ms").assertIsDisplayed()
+        compose.runOnIdle { result.value = TestResult.Failure("缺少密钥") }
+        compose.onNodeWithText("缺少密钥").assertIsDisplayed()
+        compose.onNodeWithText("延迟", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun longProtocolSitsBelowDescriptionAndStillSelects() {
+        val provider = com.afyzfur.afyzhub.domain.model.AiProvider.OPENAI_RESPONSES
+        var selected = provider
+        compose.setContent {
+            MaterialTheme {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.width(280.dp)) {
+                    ProviderSelector(provider) { selected = it }
+                }
+            }
+        }
+        val hint = compose.onNodeWithTag("provider-description").fetchSemanticsNode().boundsInRoot
+        val choice = compose.onNodeWithText(provider.displayName).assertIsDisplayed()
+        assertTrue(choice.fetchSemanticsNode().boundsInRoot.top >= hint.bottom)
+        choice.performClick()
+        compose.onNodeWithTag("settings-dropdown-option-2").performClick()
+        compose.runOnIdle { assertEquals(com.afyzfur.afyzhub.domain.model.AiProvider.GEMINI, selected) }
     }
 
     @Test fun menuEndShapesHaveSymmetricExposedCorners() {

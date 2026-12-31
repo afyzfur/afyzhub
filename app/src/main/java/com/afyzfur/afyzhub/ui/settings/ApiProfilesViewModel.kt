@@ -169,7 +169,7 @@ class ApiProfilesViewModel(
         }
     }
 
-    suspend fun optimizePrompt(profile: ApiProfile, source: PromptGroup, direction: String, onProgress: (String) -> Unit): PromptGroup {
+    suspend fun optimizePrompt(profile: ApiProfile, source: PromptGroup, direction: String, onProgress: (Map<String, String>) -> Unit): PromptGroup {
         flushPromptTextNow()
         val parameters = settingsRepository.parametersForProfile(profile.id)
         val settings = AppSettings(

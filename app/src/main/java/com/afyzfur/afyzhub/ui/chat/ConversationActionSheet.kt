@@ -43,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.afyzfur.afyzhub.domain.model.ConversationItem
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
@@ -82,24 +81,23 @@ fun ConversationActionSheet(
 
         ) {
             // 标题行显示会话名，确认操作对象——长按容易按错行
-            Text(
-                text = conversation.title,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp).horizontalScroll(rememberScrollState())
-            )
-            if (conversation.group.isNotEmpty()) {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
                 Text(
-                    text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.conversation_group, conversation.group),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    text = conversation.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
                 )
+                if (conversation.group.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.conversation_group, conversation.group),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-
-            Spacer(Modifier.height(8.dp))
-            HorizontalDivider()
+            HorizontalDivider(Modifier.testTag("conversation-header-divider"))
 
             ActionRow(
                 icon = Icons.Default.KeyboardArrowUp,

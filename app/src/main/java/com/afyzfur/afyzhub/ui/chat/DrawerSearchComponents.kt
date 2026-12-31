@@ -57,7 +57,7 @@ fun ConversationSearchField(
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
         shape = AppShapeTokens.InputField,
         modifier = Modifier
             .fillMaxWidth()

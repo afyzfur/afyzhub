@@ -108,8 +108,28 @@ class OptimizePromptTest {
     }
     @Test fun partialJsonOnlyDisplaysDecodedPresetText() {
         val partial = """{"role":"角色\"甲\"","chat":"一\n二\u00"""
-        assertEquals("角色\"甲\"\n\n一\n二", OptimizePromptUseCase.readableProgress(partial, source))
+        assertEquals(mapOf("role" to "角色\"甲\"", "chat" to "一\n二"), OptimizePromptUseCase.readableProgress(partial, source))
     }
+    @Test fun repeatedEscapesAreDecodedOnceAndStreamedByField() {
+        val raw = """{"role":"角色\\\"甲\\\"","chat":"调整。\\n\\n边界\\r\\n下一行\\t\\u4F60\\u597D","opening":"开场\n第二行"}"""
+        val result = OptimizePromptUseCase.parseOptimizedPrompt(raw, source)
+        assertEquals("角色\"甲\"", result.role)
+        assertEquals("调整。\n\n边界\n下一行\t你好", result.chat)
+        assertEquals("开场\n第二行", result.opening)
+        assertEquals("调整。", OptimizePromptUseCase.readableProgress(raw.substringBefore("n"), source)["chat"])
+        val partial = raw.substringBefore("60")
+        assertEquals("调整。\n\n边界\n下一行\t", OptimizePromptUseCase.readableProgress(partial, source)["chat"])
+        assertEquals(mapOf("role" to result.role, "chat" to result.chat, "opening" to result.opening),
+            OptimizePromptUseCase.readableProgress(raw, source))
+    }
+
+    @Test fun protectsCodePathsRegexAndLiteralBackslashes() {
+        val raw = """{"role":"`print(\\n)`","chat":"C:\\new\\test /\\d+\\t/ `\\u4F60` \\\\n","opening":"原文"}"""
+        val result = OptimizePromptUseCase.parseOptimizedPrompt(raw, source)
+        assertEquals("""`print(\n)`""", result.role)
+        assertEquals("""C:\new\test /\d+\t/ `\u4F60` \\n""", result.chat)
+    }
+
     @Test fun timeoutAndNonStreamingChoiceAreHonored() = runTest {
         val client = FakeClient().apply { wait = true }
         try {

@@ -410,77 +410,67 @@ fun <T> SettingsDropdownItem(
     label: (T) -> String,
     onSelect: (T) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    SettingsRowBase(icon = icon, title = title, subtitle = subtitle) {
+        SettingsDropdownControl(options, selected, label, onSelect, fullWidth = false)
+    }
+}
 
-    SettingsRowBase(
-        icon = icon,
-        title = title,
-        subtitle = subtitle
-    ) {
-        Box {
-            Surface(
-                onClick = { expanded = true },
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                shape = AppShapeTokens.DropdownButton
+@Composable
+internal fun <T> SettingsDropdownControl(
+    options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, fullWidth: Boolean
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Surface(
+            modifier = if (fullWidth) Modifier.fillMaxWidth() else Modifier,
+            onClick = { expanded = true },
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = AppShapeTokens.DropdownButton
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                ) {
-                    Text(
-                        text = label(selected),
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                Text(
+                    text = label(selected),
+                    modifier = if (fullWidth) Modifier.weight(1f) else Modifier,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = if (fullWidth) Int.MAX_VALUE else 1
+                )
+                Spacer(Modifier.width(6.dp))
+                Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp))
             }
-            if (expanded) {
-                Popup(
-                    popupPositionProvider = remember { SettingsMenuPositionProvider() },
-                    onDismissRequest = { expanded = false },
-                    properties = PopupProperties(focusable = true)
-                ) {
+        }
+        if (expanded) {
+            Popup(
+                popupPositionProvider = remember { SettingsMenuPositionProvider() },
+                onDismissRequest = { expanded = false },
+                properties = PopupProperties(focusable = true)
+            ) {
                 Surface(
                     shape = MaterialTheme.shapes.extraSmall,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     shadowElevation = 3.dp
                 ) {
-                // No padding outside the rows: their ripples reach the menu's top and bottom.
-                Column(Modifier.width(IntrinsicSize.Max).heightIn(max = 320.dp)
-                    .clip(MaterialTheme.shapes.extraSmall).testTag("settings-dropdown-content")
-                    .verticalScroll(rememberScrollState())) {
-                options.forEachIndexed { index, option ->
-                    DropdownMenuItem(
-                        modifier = Modifier
-                            .testTag("settings-dropdown-option-$index")
-                            .clip(settingsDropdownOptionShape(index, options.size)),
-                        text = { Text(label(option)) },
-                        onClick = {
-                            onSelect(option)
-                            expanded = false
-                        },
-                        trailingIcon = {
-                            // 只给当前项打勾，让展开后一眼看出选的是哪个
-                            if (option == selected) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                    Column(Modifier.width(IntrinsicSize.Max).heightIn(max = 320.dp)
+                        .clip(MaterialTheme.shapes.extraSmall).testTag("settings-dropdown-content")
+                        .verticalScroll(rememberScrollState())) {
+                        options.forEachIndexed { index, option ->
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("settings-dropdown-option-$index")
+                                    .clip(settingsDropdownOptionShape(index, options.size)),
+                                text = { Text(label(option)) },
+                                onClick = { onSelect(option); expanded = false },
+                                trailingIcon = {
+                                    if (option == selected) {
+                                        Icon(Icons.Default.Check, null, Modifier.size(18.dp),
+                                            tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                            )
                         }
-                    )
-                }
-                }
-                }
+                    }
                 }
             }
         }

@@ -51,7 +51,7 @@ class PromptGroupSwitchTest {
                     check(turns.last().content.contains("我的口语陪练"))
                     emit(StreamEvent.TextDelta("{\"role\":\"耐心的日常英语"))
                     release.await()
-                    emit(StreamEvent.TextDelta("陪练\",\"chat\":\"优先纠正影响理解的错误\",\"opening\":\"\"}"))
+                    emit(StreamEvent.TextDelta("陪练\",\"chat\":\"优先纠正影响理解的错误\\\\n\\\\n保持耐心\",\"opening\":\"\"}"))
                     awaitCancellation() // 故意不发送结束帧
                 }
                 override suspend fun listModels(settings: AppSettings) = emptyList<String>()
@@ -60,6 +60,7 @@ class PromptGroupSwitchTest {
             val vm = compose.runOnIdle { ApiProfilesViewModel(repo, clients).also { owner.put("edit", it) } }
             val manage = mutableStateOf(false)
             // 约束编辑区高度，确保这次检查确实需要滚动，不依赖模拟器分辨率。
+            val longNames = mutableStateOf(false)
             val compactEditor = mutableStateOf(false)
             compose.setContent {
                 com.afyzfur.afyzhub.ui.theme.AfyzHubTheme(darkTheme = compactEditor.value, dynamicColor = false) {
@@ -68,7 +69,10 @@ class PromptGroupSwitchTest {
                             PromptAdvancedScreen(profile.id, { manage.value = false }, vm)
                         }
                     } else vm.store.collectAsState().value.active?.let { current ->
-                        Column { PromptSettingsSection(current, true, vm) { manage.value = true } }
+                        val shown = if (!longNames.value) current else current.copy(
+                            promptGroups = current.promptGroups.map { it.copy(name = it.id + "很长的预设名称".repeat(12)) }
+                        )
+                        Column { PromptSettingsSection(shown, true, vm) { manage.value = true } }
                     }
                 }
             }
@@ -95,9 +99,20 @@ class PromptGroupSwitchTest {
             back()
             back()
             awaitText("管理预设")
-            compose.onNodeWithText("同名 · 1").performClick()
+            compose.runOnIdle { longNames.value = true }
+            val name = compose.onNodeWithTag("preset-name", useUnmergedTree = true)
+            val axis = androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange
+            fun scrollOffset() = name.fetchSemanticsNode().config[axis].value()
+            name.performTouchInput { swipeLeft() }
+            compose.waitForIdle()
+            org.junit.Assert.assertTrue(scrollOffset() > 0f)
+            compose.onNodeWithTag("settings-dropdown-option-1").assertDoesNotExist()
+            name.performTouchInput { click() }
             compose.onNodeWithTag("settings-dropdown-option-1").performClick()
             compose.waitUntil(5_000) { vm.store.value.active?.activePrompt?.id == "b" }
+            compose.waitForIdle()
+            org.junit.Assert.assertEquals(0f, scrollOffset(), 0f)
+            compose.runOnIdle { longNames.value = false }
             compose.onNodeWithContentDescription("启用当前预设").performClick()
             compose.waitUntil(5_000) { vm.store.value.active?.effectivePromptsEnabled == false }
             compose.onNodeWithText("同名 · 2").performClick()
@@ -117,14 +132,24 @@ class PromptGroupSwitchTest {
             compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("我的口语陪练")
             compose.onNodeWithText("生成预览").performClick()
             awaitText("耐心的日常英语")
+            compose.onNodeWithText("已生成 7 字").assertExists()
+            compose.onNodeWithText("生成预览").assertDoesNotExist()
             compose.onNodeWithText("应用到此预设").assertDoesNotExist()
+            compose.onNodeWithText("停止生成").performClick()
+            org.junit.Assert.assertEquals("", vm.store.value.active?.promptGroups?.last()?.role)
+            compose.onNodeWithText("AI 扩写").performClick()
+            compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("我的口语陪练")
+            compose.onNodeWithText("生成预览").performClick()
+            awaitText("耐心的日常英语")
             release.complete(Unit)
             awaitText("应用到此预设")
             compose.onNodeWithText("耐心的日常英语陪练").assertExists()
-            compose.onNodeWithText("优先纠正影响理解的错误").assertExists()
+            val expectedChat = "优先纠正影响理解的错误\n\n保持耐心"
+            compose.onNodeWithText(expectedChat).assertExists()
             org.junit.Assert.assertEquals("", vm.store.value.active?.promptGroups?.last()?.role)
             compose.onNodeWithText("应用到此预设").performClick()
             compose.waitUntil(5_000) { vm.store.value.active?.promptGroups?.last()?.role == "耐心的日常英语陪练" }
+            org.junit.Assert.assertEquals(expectedChat, runBlocking { repo.currentProfiles().active?.promptGroups?.last()?.chat })
             awaitText("撤销")
             compose.onNodeWithText("撤销").performClick()
             compose.waitUntil(5_000) { vm.store.value.active?.promptGroups?.last()?.role == "" }

@@ -4,9 +4,11 @@
   <string name="conversation_delete_confirm">确定要删除「%1$s」吗？此操作无法撤销。</string>
   <string name="reasoning_length">%1$s 字</string>
   <string name="messages_removed">已移除 %1$s 条消息</string>
-  <string name="profile_test_running">测试中… %1$ss</string>
+  <string name="profile_test_running">正在测试连接 · %1$s 秒</string>
   <string name="profile_delete_confirm">将删除「%1$s」及其中保存的 API Key，无法恢复。</string>
-  <string name="profile_test_success">配置可用 · 测试耗时 %1$s ms · 模型延迟 %2$s ms</string>
+  <string name="profile_test_success">连接成功</string>
+  <string name="profile_test_failed">连接失败</string>
+  <string name="profile_test_latency">延迟 %1$s\u00a0ms</string>
   <string name="model_default_hint">留空则使用 %1$s</string>
   <string name="profile_copy_hint">基于「%1$s」建一组副本</string>
   <string name="profile_delete_with_key">将删除「%1$s」，其中的 API Key 也会一并清除。</string>
