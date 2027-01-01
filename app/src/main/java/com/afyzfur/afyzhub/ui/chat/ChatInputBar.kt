@@ -261,7 +261,10 @@ fun ChatInputBar(
     // An echo of our own edit or an attachment change must not reset IME composition.
     val field = if (draft.text == text) draft else TextFieldValue(text, TextRange(text.length))
     androidx.compose.runtime.SideEffect { if (draft.text != text) draft = field }
-    val edit: (TextFieldValue) -> Unit = { next ->
+    fun edit(next: TextFieldValue, fullscreen: Boolean) {
+        // BasicTextField collapses its selection on focus loss. Ignore the retiring
+        // editor's callbacks once ownership has passed to the other window.
+        if (fullscreen != expanded || isLoading) return
         val changed = next.text != draft.text
         draft = next
         if (changed) onValueChange(ChatImages.draft(next.text, attachments))
@@ -341,7 +344,7 @@ fun ChatInputBar(
                         Icon(Icons.AutoMirrored.Filled.Send, "发送消息")
                     }
                 }
-                BasicTextField(value = field, onValueChange = edit, enabled = !isLoading,
+                BasicTextField(value = field, onValueChange = { edit(it, fullscreen = true) }, enabled = !isLoading,
                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("fullscreen-editor")
                         .background(colors.surfaceContainerLowest, AppShapeTokens.InputField)
                         .padding(16.dp).focusRequester(editorFocus),
@@ -416,7 +419,7 @@ fun ChatInputBar(
             Row(Modifier.fillMaxWidth().padding(end = 8.dp)) {
                 BasicTextField(
                     value = field,
-                    onValueChange = edit,
+                    onValueChange = { edit(it, fullscreen = false) },
                     enabled = !isLoading && !previewOnly && !expanded,
                     textStyle = editorStyle,
                     cursorBrush = cursor,
