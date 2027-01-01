@@ -27,7 +27,7 @@ class GeneratedImageStorageTest {
         val id = ChatImages.saveGenerated(bytes)
         try {
             assertArrayEquals(bytes, ChatImages.file(id).readBytes())
-            compose.setContent { MaterialTheme { ChatImageStrip(ChatImages.reference(id), large = true) } }
+            compose.setContent { MaterialTheme { MessageAttachments(ChatImages.attachments(ChatImages.reference(id)), fromUser = false, onLongPress = {}) } }
             compose.onNodeWithContentDescription("查看图片附件").performClick()
             compose.onNodeWithText("保存图片").assertExists()
             compose.onNodeWithText("分享图片").assertExists()

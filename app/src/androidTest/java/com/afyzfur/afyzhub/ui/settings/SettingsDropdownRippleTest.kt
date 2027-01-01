@@ -74,11 +74,11 @@ class SettingsDropdownRippleTest {
         val middle = settingsDropdownOptionShape(1, 3).createOutline(size, LayoutDirection.Ltr, density)
         val last = settingsDropdownOptionShape(2, 3).createOutline(size, LayoutDirection.Ltr, density) as Outline.Rounded
         assertEquals(first.roundRect.topLeftCornerRadius, first.roundRect.topRightCornerRadius)
-        assertEquals(26f, first.roundRect.topLeftCornerRadius.x, 0.01f)
+        assertEquals(24f, first.roundRect.topLeftCornerRadius.x, 0.01f)
         assertEquals(0f, first.roundRect.bottomLeftCornerRadius.x, 0.01f)
         assertTrue(middle is Outline.Rectangle || (middle is Outline.Rounded && middle.roundRect.topLeftCornerRadius.x == 0f))
         assertEquals(0f, last.roundRect.topLeftCornerRadius.x, 0.01f)
-        assertEquals(26f, last.roundRect.bottomLeftCornerRadius.x, 0.01f)
+        assertEquals(24f, last.roundRect.bottomLeftCornerRadius.x, 0.01f)
         assertEquals(last.roundRect.bottomLeftCornerRadius, last.roundRect.bottomRightCornerRadius)
     }
 
