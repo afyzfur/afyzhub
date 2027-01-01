@@ -269,6 +269,7 @@ class FloatingAndReasoningTest {
         compose.onNodeWithTag("conversation-action-popup").assertIsDisplayed()
     }
 
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
     @Test fun fullscreenSharesTextSelectionAttachmentsAndSubmitState() {
         val file = "![示例](afyzhub-file:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.txt)"
         var draft by mutableStateOf("甲乙\n丙  \n$file")
