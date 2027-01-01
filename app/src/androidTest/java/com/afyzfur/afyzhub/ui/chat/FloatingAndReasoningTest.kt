@@ -284,8 +284,10 @@ class FloatingAndReasoningTest {
         var created = 0
         var picked = 0
         var opened = 0
+        var modelName by mutableStateOf("qwen-" + "long-model-name-".repeat(8))
+        var visible by mutableStateOf(true)
         compose.setContent { MaterialTheme {
-            ConversationDrawer(rows, null, "qwen-" + "long-model-name-".repeat(8), ChatAppearance(),
+            ConversationDrawer(rows, null, modelName, ChatAppearance(), drawerVisible = visible,
                 onConversationClick = {}, onNewConversation = { created++ }, onDeleteConversation = {},
                 onSettingsClick = { opened++ }, onModelClick = { picked++ },
                 modifier = Modifier.width(300.dp).background(Color.Magenta))
@@ -323,9 +325,40 @@ class FloatingAndReasoningTest {
         val plus = compose.onNodeWithTag("drawer-new-icon", true).fetchSemanticsNode().boundsInRoot
         assertEquals(create.center.x, (plus.left + label.right) / 2f, 1.5f)
         assertEquals(with(compose.density) { 8.dp.toPx() }, bounds("conversation-row-1").top - first.bottom, 1.5f)
-        assertTrue(first.height >= with(compose.density) { 64.dp.toPx() })
+        val title = compose.onNodeWithTag("conversation-title-0", true).fetchSemanticsNode().boundsInRoot
+        val summary = compose.onNodeWithTag("conversation-summary-0", true).fetchSemanticsNode().boundsInRoot
+        val inset = with(compose.density) { 10.dp.toPx() }
+        assertEquals(inset, title.top - first.top, 1f)
+        assertEquals(inset, first.bottom - summary.bottom, 1f)
+        assertTrue(first.height >= buttonSize - 1f)
+        val card = compose.onNodeWithTag("conversation-row-0").captureToImage().toPixelMap()
+        val corner = with(compose.density) { 6.dp.roundToPx() }
+        assertEquals(Color.Magenta, card[0, 0])
+        assertEquals(card[card.width / 2, corner], card[corner, corner])
+
+        val name = compose.onNodeWithTag("drawer-model-name", useUnmergedTree = true)
+        fun offset() = name.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange].value()
+        name.assertTextEquals(modelName)
+        assertEquals(0f, offset(), 0f)
+        name.performTouchInput { swipeLeft() }
+        val forward = offset()
+        assertTrue(forward > 0f)
+        name.performTouchInput { swipeRight() }
+        assertTrue(offset() < forward)
+        name.performTouchInput { swipeLeft() }
+        assertTrue(offset() > 0f)
+        compose.runOnIdle { modelName = "other-$modelName" }
+        assertEquals(0f, offset(), 0f)
+        name.performTouchInput { swipeLeft() }
+        assertTrue(offset() > 0f)
+        compose.runOnIdle { visible = false }
+        compose.runOnIdle { visible = true }
+        assertEquals(0f, offset(), 0f)
+        assertEquals(model, bounds("drawer-model"))
+        assertEquals(settings, bounds("drawer-settings"))
+        compose.runOnIdle { assertEquals(0, picked) }
         compose.onNodeWithTag("drawer-new").performClick()
-        compose.onNodeWithTag("drawer-model").performClick()
+        name.performTouchInput { click() }
         compose.onNodeWithTag("drawer-settings").performClick()
         compose.runOnIdle { assertEquals(listOf(1,1,1), listOf(created,picked,opened)) }
         assertTrue(bounds("conversation-row-0").top >= top.bottom)

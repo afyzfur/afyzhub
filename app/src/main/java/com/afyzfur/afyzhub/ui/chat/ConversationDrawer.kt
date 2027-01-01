@@ -28,7 +28,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -82,7 +83,8 @@ fun ConversationDrawer(
     onMoveToGroup: (Long, String) -> Unit = { _, _ -> },
     onSettingsClick: () -> Unit,
     onModelClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    drawerVisible: Boolean = true
 ) {
     /** 搜索关键词，空串表示未搜索 */
     var query by remember { mutableStateOf("") }
@@ -218,13 +220,16 @@ fun ConversationDrawer(
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             val control = Modifier.clip(AppShapeTokens.Pill).background(colors.surfaceContainerLowest)
             Row(Modifier.weight(1f).then(control).testTag("drawer-model").clickable(role = Role.Button, onClick = onModelClick)
-                .heightIn(min = 48.dp).padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                .heightIn(min = 48.dp).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 ModelIcon(modelName = modelLabel, size = 22.dp, bare = true)
-                Text(modelLabel, modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
-                    style = MaterialTheme.typography.labelLarge, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, color = colors.onSurface)
-                Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+                Spacer(Modifier.width(10.dp))
+                // The sheet stays composed off-screen. Start each opening at the name's first character.
+                val nameScroll = remember(modelLabel, drawerVisible) { ScrollState(0) }
+                Text(modelLabel, modifier = Modifier.weight(1f).testTag("drawer-model-name")
+                    .horizontalScroll(nameScroll).padding(vertical = 10.dp),
+                    style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
+                    overflow = TextOverflow.Clip, color = colors.onSurface)
             }
             IconButton(modifier = Modifier.size(48.dp).then(control).testTag("drawer-settings"),
                 onClick = onSettingsClick) {
@@ -299,7 +304,7 @@ private fun ConversationRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(AppShapeTokens.SettingsGroup)
+            .clip(RoundedCornerShape(16.dp))
             .background(
                 if (selected) MaterialTheme.colorScheme.secondaryContainer
                 else MaterialTheme.colorScheme.surfaceContainerLowest
@@ -310,7 +315,7 @@ private fun ConversationRow(
                 onLongClick = { showSheet = true }
             )
             .heightIn(min = 48.dp)
-            .padding(horizontal = 17.dp, vertical = 13.dp)
+            .padding(horizontal = 17.dp, vertical = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (conversation.pinned) {

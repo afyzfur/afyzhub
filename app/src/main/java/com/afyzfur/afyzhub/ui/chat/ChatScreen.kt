@@ -453,6 +453,7 @@ fun ChatScreen(
                     conversations = conversations,
                     currentConversationId = currentConversationId,
                     modelLabel = settings.model,
+                    drawerVisible = drawerVisible,
                     appearance = uiPreferences.chatAppearance,
 onConversationClick = { id ->
                          hostViewModel.openConversation(id)
