@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.filled.Close
@@ -443,7 +442,7 @@ private fun StatusBadge(entry: RequestLogEntry) {
 
     Surface(
         color = color.copy(alpha = 0.12f),
-        shape = RoundedCornerShape(6.dp)
+        shape = AppShapeTokens.Pill
     ) {
         Text(
             text = text,

@@ -21,6 +21,20 @@ class MarkdownTableReuseTest {
         assertEquals("two", table.rows.single()[1].single().text)
     }
 
+    @Test fun streamReusesOnlyCompleteBlocksAndMatchesFullRender() {
+        val stream = MarkdownParser.Stream()
+        val source = "中文 [link](https://example.org)\r\n\r\n```kt\nval x = 1\n\n// body\n```\n\n" +
+            "A | B\n--- | ---\none | two\n\n末尾 **加粗**"
+        val first = stream.parse(source.substringBefore("```")).first()
+        for (n in source.indexOf("```")..source.length) {
+            val text = source.take(n)
+            val blocks = stream.parse(text)
+            assertEquals(MarkdownParser.parse(text), blocks)
+            org.junit.Assert.assertSame(first, blocks.first())
+        }
+        assertEquals(MarkdownParser.parse("重试"), stream.parse("重试"))
+    }
+
     @Test
     fun partialStreamTableCanBecomeCompleteWithoutStaleResults() {
         val prefix = "| A | B |\n| :--"

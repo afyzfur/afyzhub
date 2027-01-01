@@ -22,7 +22,7 @@ import androidx.compose.material3.*
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
-import androidx.compose.runtime.derivedStateOf
+import kotlinx.coroutines.flow.collect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.semantics
@@ -180,47 +180,9 @@ fun ChatScreen(
         }
     }
 
-    /**
-     * 滚动跟随策略。
-     *
-     * 贴底即时滚动（scrollToItem，无动画）+ 手势结算：
-     * - 跟随中内容每变一次立即贴底。不用 animateScrollToItem：动画会把
-     *   isScrollInProgress 置真，与用户手势无法区分；流式增量一个接一个，
-     *   动画反复被打断重启，跟随状态在竞争里悄悄失效。即时滚动没有动画，
-     *   isScrollInProgress 只剩用户手势一个来源
-     * - 手势进行中一旦离开底部区域立即停跟随——上滑要抢在 fling 结束前
-     *   生效，否则快速上滑会被中途到达的增量拽回底部
-     * - 手势结束（settle）时按最终位置结算：停在底部就恢复跟随
-     */
-    // 跟随不再依赖开关状态: 由 atBottom(末尾项是否可见) + 内容变化直接决定
-    // 手指按下即置位: 手势进行中暂停程序滚动, 抬起后按最终位置结算
     val pressedState = remember { mutableStateOf(false) }
-    val lastTouchAt = remember { mutableStateOf(0L) }
-
-    // 跟随判定: 看列表末尾那条内容“是否还在视口内可见”。
-    // scrollToItem(messages.size) 会把末尾锚点滚进视口; 用户上滑后
-    // 末尾项移出视口, layoutInfo 里就看不到它。这个判定与列表长短、
-    // 是否可继续滚动都无关, 也不依赖任何手势事件。
-    val atBottom by remember(listState) {
-        derivedStateOf {
-            val info = listState.layoutInfo
-            val lastIndex = info.totalItemsCount - 1
-            if (lastIndex < 0) false
-            else info.visibleItemsInfo.any { it.index == lastIndex }
-        }
-    }
-    val lastContentLength = messages.lastOrNull()?.content?.length ?: 0
-    LaunchedEffect(messages.size, lastContentLength) {
-        if (messages.isEmpty()) return@LaunchedEffect
-        // 紧接着用户发话: 无条件回底, 自己的话必须进视野
-        if (messages.last().isFromUser) {
-            listState.scrollToItem(messages.size)
-            return@LaunchedEffect
-        }
-        // 流式内容增长: 只有末尾项仍在视口内(用户没上滑离开底部)才跟随
-        if (atBottom) {
-            listState.scrollToItem(messages.size)
-        }
+    key(currentConversationId, messages.lastOrNull { it.isFromUser }?.id) {
+        FollowChatBottom(listState, pressedState, messages.size)
     }
     val settings by hostViewModel.settings.collectAsState()
 
@@ -331,7 +293,6 @@ fun ChatScreen(
                     var lastScreen = down.position + rootScreenOrigin.value
                     var drawerCaptured = false
                     pressedState.value = true
-                    lastTouchAt.value = System.currentTimeMillis()
                     try {
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -363,7 +324,6 @@ fun ChatScreen(
                         }
                     } finally {
                         pressedState.value = false
-                        lastTouchAt.value = System.currentTimeMillis()
                         if (drawerCaptured && !gesture.drawerWasActivated) {
                             animateDrawerState.value(gesture.drawerTargetOpen)
                         }
@@ -728,3 +688,20 @@ internal fun ModelPickerSheet(
 }
 
 private const val DRAWER_WIDTH_FRACTION = 0.82f
+
+/** Follow layout overflow, not token counts. A drag away suspends following until the user returns. */
+@Composable
+internal fun FollowChatBottom(list: LazyListState, pressed: State<Boolean>, count: Int) {
+    val anchor by rememberUpdatedState(count)
+    LaunchedEffect(list) {
+        var following = true
+        snapshotFlow {
+            Triple(pressed.value, list.isScrollInProgress, list.canScrollForward)
+        }.collect { (touching, scrolling, away) ->
+            if (scrolling || !away) following = !away
+            if (!touching && !scrolling && following && away && anchor > 0) {
+                list.scrollToItem(anchor)
+            }
+        }
+    }
+}

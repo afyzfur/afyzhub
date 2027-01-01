@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
@@ -105,13 +104,13 @@ fun ConversationDrawer(
 
     Column(modifier = modifier.fillMaxSize()) {
 
-        val panel = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-            .clip(AppShapeTokens.SettingsGroup).background(MaterialTheme.colorScheme.surfaceContainerLowest)
+        val iconButton = Modifier.size(48.dp).padding(3.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest, AppShapeTokens.CircleButton)
         Spacer(Modifier.height(12.dp))
-        Column(panel.testTag("drawer-top")) {
+        Column(Modifier.fillMaxWidth().testTag("drawer-top"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp)
+                modifier = Modifier.padding(start = 16.dp, end = 13.dp)
             ) {
                 if (appearance.showAvatars && appearance.showUserAvatar) {
                     UserAvatar(appearance = appearance, size = 36.dp)
@@ -119,12 +118,12 @@ fun ConversationDrawer(
                 }
                 Text("AfyzHub", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface)
-                IconButton(onClick = { searching = !searching }) {
+                IconButton(modifier = iconButton, onClick = { searching = !searching }) {
                     Icon(Icons.Default.Search,
                         contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a89c91c27ebe),
                         tint = if (searching) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onClick = { showGroupSheet = true }) {
+                IconButton(modifier = iconButton, onClick = { showGroupSheet = true }) {
                     Icon(IconFolder,
                         contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ca99aa479c5d),
                         tint = if (groupFilter != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -209,10 +208,8 @@ fun ConversationDrawer(
 
         Spacer(Modifier.height(8.dp))
 
-        Column(panel.testTag("drawer-bottom")) {
+        Column(Modifier.fillMaxWidth().testTag("drawer-bottom"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DrawerActionRow(modelLabel, onModelClick) { ModelIcon(modelName = modelLabel) }
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
             DrawerActionRow(
                 text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7debf9cb0372),
                 onClick = onSettingsClick
@@ -245,8 +242,11 @@ private fun DrawerActionRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(AppShapeTokens.SettingsGroup)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
         leading()
         Spacer(Modifier.width(12.dp))
@@ -302,7 +302,7 @@ private fun ConversationRow(
                 onClick = { if (selected) reading = true else onClick() },
                 onLongClick = { showSheet = true }
             )
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (conversation.pinned) {

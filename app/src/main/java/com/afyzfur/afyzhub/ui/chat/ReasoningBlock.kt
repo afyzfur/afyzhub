@@ -68,7 +68,7 @@ fun ReasoningBlock(
         shape = if (bubbleStyle == BubbleStyle.PLAIN) {
             RectangleShape
         } else {
-            AppShapeTokens.SettingsGroup
+            AppShapeTokens.AssistantMessage
         },
         modifier = modifier.fillMaxWidth().testTag("message-reasoning")
     ) {
@@ -79,7 +79,7 @@ fun ReasoningBlock(
                     .fillMaxWidth()
                     // clip 必须在 clickable 之前：否则涟漪按矩形绘制，
                     // 会溢出容器的上方圆角
-                    .clip(AppShapeTokens.SettingsGroup)
+                    .clip(AppShapeTokens.AssistantMessage)
                     .testTag("reasoning-toggle")
                     .clickable { manualExpanded = !expanded }
                     .padding(horizontal = 16.dp, vertical = 14.dp)

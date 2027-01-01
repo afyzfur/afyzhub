@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
+import com.afyzfur.afyzhub.ui.theme.MenuRadius
 
 /**
  * 设置页的公共组件。
@@ -147,8 +149,8 @@ fun SettingsGroup(
 fun SettingsItemDivider() {
     HorizontalDivider(
         thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-        modifier = Modifier.padding(horizontal = 16.dp)
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+        modifier = Modifier.padding(horizontal = 18.dp)
     )
 }
 
@@ -222,7 +224,9 @@ fun SettingsTextFieldItem(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainerLow, AppShapeTokens.InputField)
+                .heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
         BasicTextField(
@@ -424,7 +428,7 @@ internal fun <T> SettingsDropdownControl(
         Surface(
             modifier = if (fullWidth) Modifier.fillMaxWidth() else Modifier,
             onClick = { expanded = true },
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
             shape = AppShapeTokens.DropdownButton
         ) {
@@ -450,7 +454,7 @@ internal fun <T> SettingsDropdownControl(
             ) {
                 Surface(
                     shape = MaterialTheme.shapes.extraSmall,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     shadowElevation = 3.dp
                 ) {
                     Column(Modifier.width(IntrinsicSize.Max).heightIn(max = 320.dp)
@@ -499,10 +503,10 @@ internal class SettingsMenuPositionProvider : PopupPositionProvider {
 
 /** Match only the exposed ends of a menu; interior rows remain flush. */
 internal fun settingsDropdownOptionShape(index: Int, count: Int): RoundedCornerShape = RoundedCornerShape(
-    topStart = if (index == 0) 20.dp else 0.dp,
-    topEnd = if (index == 0) 20.dp else 0.dp,
-    bottomStart = if (index == count - 1) 20.dp else 0.dp,
-    bottomEnd = if (index == count - 1) 20.dp else 0.dp
+    topStart = if (index == 0) MenuRadius else 0.dp,
+    topEnd = if (index == 0) MenuRadius else 0.dp,
+    bottomStart = if (index == count - 1) MenuRadius else 0.dp,
+    bottomEnd = if (index == count - 1) MenuRadius else 0.dp
 )
 
 /**

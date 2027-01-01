@@ -59,7 +59,7 @@ internal fun AppearanceLivePreview(section: AppearanceSection, appearance: ChatA
         MaterialTheme.colorScheme.tertiaryContainer,
         MaterialTheme.colorScheme.secondaryContainer
     ))
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = AppShapeTokens.SettingsGroup, modifier = modifier.fillMaxWidth().testTag("appearance-preview-card")) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = AppShapeTokens.SettingsGroup, modifier = modifier.fillMaxWidth().testTag("appearance-preview-card")) {
         Column {
             if (section != AppearanceSection.INPUT) {
                 Text(stringResource(R.string.appearance_preview), style = MaterialTheme.typography.labelLarge,
@@ -202,7 +202,7 @@ internal fun FloatingPanelsPreview(appearance: ChatAppearance, modifier: Modifie
     val brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer,
         MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.secondaryContainer))
     Surface(modifier.fillMaxWidth().testTag("floating-panels-preview"),
-        shape = AppShapeTokens.SettingsGroup, color = MaterialTheme.colorScheme.surfaceContainer) {
+        shape = AppShapeTokens.SettingsGroup, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Column {
             if (!embedded) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = !thinking, onClick = { thinking = false }, modifier = Modifier.weight(1f).testTag("preview-select-model"), label = {
@@ -216,8 +216,8 @@ internal fun FloatingPanelsPreview(appearance: ChatAppearance, modifier: Modifie
             PreviewCanvas(appearance, brush, height = 208.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
                 Column(Modifier.fillMaxSize().glassSource(1f).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.18f),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(0.55f)) {
+                    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.18f),
+                        shape = AppShapeTokens.AssistantMessage, modifier = Modifier.fillMaxWidth(0.55f)) {
                         Text("今天有什么计划？", style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), modifier = Modifier.padding(10.dp))
                     }

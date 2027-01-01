@@ -44,16 +44,21 @@ internal class ChatStreamCollector {
             if (end <= lastWritten) null else builder.substring(0, end)
         }
 
+        var lastPublishNanos = 0L
         suspend fun publish() {
             val value = snapshot() ?: return
             messageDao.updateContent(placeholderId, value)
             lastWritten = value.length
+            lastPublishNanos = System.nanoTime()
         }
 
         val updates = Channel<Unit>(Channel.CONFLATED)
+        // Coalesce frequent arrivals, but don't make an isolated slow delta wait for a whole tick.
         val writer = launch {
             for (update in updates) {
-                delay(33)
+                val elapsedMs = (System.nanoTime() - lastPublishNanos) / 1_000_000L
+                if (elapsedMs < 64L) delay(64L - elapsedMs)
+                updates.tryReceive() // snapshot includes all deltas received during the wait
                 publish()
             }
         }
@@ -99,10 +104,12 @@ private const val SEARCH_OPEN = "<web_search"
 private val markers = listOf("<think>", "</think>", "<web_search>", "</web_search>", "<sources>", "</sources>")
 
 private fun visibleEnd(text: StringBuilder): Int {
-    val start = text.lastIndexOf('<')
-    if (start >= 0 && text.length - start < 14) {
-        val suffix = text.substring(start)
-        if (markers.any { suffix.length < it.length && it.startsWith(suffix, ignoreCase = true) }) return start
+    val start = (text.length - 14).coerceAtLeast(0)
+    for (i in text.lastIndex downTo start) {
+        if (text[i] != '<') continue
+        val suffix = text.substring(i)
+        if (markers.any { suffix.length < it.length && it.startsWith(suffix, ignoreCase = true) }) return i
+        break
     }
     return safeRevealBoundary(text, text.length)
 }
@@ -111,4 +118,12 @@ internal fun safeRevealBoundary(text: CharSequence, requested: Int): Int {
     val cut = requested.coerceIn(0, text.length)
     return if (cut > 0 && text[cut - 1].isHighSurrogate() &&
         (cut == text.length || text[cut].isLowSurrogate())) cut - 1 else cut
+}
+
+/** Shrink the remaining frame budget as a burst drains. Keep small deltas immediate. */
+internal fun nextRevealEnd(text: String, shown: Int, frames: Int): Int {
+    val remaining = text.length - shown
+    if (remaining <= 4 || frames <= 1) return safeRevealBoundary(text, text.length)
+    val step = maxOf(3, (remaining + frames - 1) / frames)
+    return safeRevealBoundary(text, shown + step)
 }

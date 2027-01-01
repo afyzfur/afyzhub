@@ -100,8 +100,8 @@ internal fun PromptSettingsSection(
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) {
-                Surface(onClick = { expanded = true }, enabled = !switching, shape = AppShapeTokens.InputField,
-                    color = MaterialTheme.colorScheme.surfaceContainer) {
+                Surface(onClick = { expanded = true }, enabled = !switching, shape = AppShapeTokens.DropdownButton,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.Forum, stringResource(R.string.ui_2401b106e4ec), Modifier.size(18.dp),
@@ -115,7 +115,7 @@ internal fun PromptSettingsSection(
                     }
                 }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
-                    shape = MaterialTheme.shapes.large, containerColor = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
+                    shape = MaterialTheme.shapes.extraSmall, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 3.dp) {
                     presets.forEachIndexed { index, preset ->
                         DropdownMenuItem(text = { Text(labels.getValue(preset.id), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             modifier = Modifier.testTag("settings-dropdown-option-$index"),
@@ -273,7 +273,7 @@ private fun PresetCard(
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (!selected || !enabled) {
-                FilledTonalButton(onClick = onApply, shape = AppShapeTokens.InputField, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                FilledTonalButton(onClick = onApply, shape = AppShapeTokens.Pill, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
                     Text(stringResource(R.string.prompt_preset_apply))
                 }
             }
@@ -282,7 +282,7 @@ private fun PresetCard(
                     Icon(Icons.Default.MoreVert, stringResource(R.string.prompt_preset_more), tint = colors.onSurfaceVariant)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false },
-                    shape = MaterialTheme.shapes.large, containerColor = colors.surfaceContainer, shadowElevation = 3.dp) {
+                    shape = MaterialTheme.shapes.extraSmall, containerColor = colors.surfaceContainerHigh, shadowElevation = 3.dp) {
                     if (!selected || !enabled) DropdownMenuItem(
                         text = { Text(stringResource(R.string.prompt_preset_use)) },
                         leadingIcon = { Icon(Icons.Default.Check, null) }, onClick = { menu = false; onApply() })
@@ -334,7 +334,7 @@ private fun PresetEditor(profile: ApiProfile, preset: PromptGroup, viewModel: Ap
         Button(onClick = {
             viewModel.applyPreset(profileId, id)
             onClose()
-        }, shape = AppShapeTokens.InputField,
+        }, shape = AppShapeTokens.Pill,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Icon(Icons.Default.Check, null, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
@@ -367,13 +367,13 @@ private fun PresetActions(count: Int, onAdd: (PromptGroup) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Button(onClick = {
             onAdd(PromptGroup(UUID.randomUUID().toString(), context.getString(R.string.prompt_group_number, count + 1)))
-        }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = AppShapeTokens.InputField, contentPadding = PaddingValues(10.dp)) {
+        }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = AppShapeTokens.Pill, contentPadding = PaddingValues(10.dp)) {
             Icon(Icons.Default.Add, null, Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.prompt_preset_create))
         }
         FilledTonalButton(onClick = { launcher.launch(arrayOf("*/*")) }, enabled = !importing,
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = AppShapeTokens.InputField, contentPadding = PaddingValues(10.dp)) {
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = AppShapeTokens.Pill, contentPadding = PaddingValues(10.dp)) {
             Icon(Icons.Default.FileOpen, null, Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
             Text(stringResource(if (importing) R.string.ui_20d49aca4989 else R.string.ui_eff24c79566c))

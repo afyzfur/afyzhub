@@ -10,6 +10,9 @@ import com.afyzfur.afyzhub.data.settings.ColorMode
 import com.afyzfur.afyzhub.ui.theme.StartupAppearance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import com.afyzfur.afyzhub.ui.theme.ThemePalette
+import com.afyzfur.afyzhub.ui.theme.blackPages
+import androidx.compose.ui.graphics.luminance
 import org.junit.Test
 
 class StartupThemeTest {
@@ -24,14 +27,33 @@ class StartupThemeTest {
 
     @Test fun darkStartingAndPostSplashWindowsNeverResolveToWhite() {
         val dark = contextFor(true)
-        assertEquals(Color.rgb(18, 18, 18), dark.getColor(R.color.splash_background))
+        assertEquals(Color.BLACK, dark.getColor(R.color.splash_background))
         val theme = dark.resources.newTheme().apply { applyStyle(R.style.Theme_AfyzHub_Starting, true) }
         val value = TypedValue()
         assertTrue(theme.resolveAttribute(androidx.core.splashscreen.R.attr.windowSplashScreenBackground, value, true))
-        assertEquals(Color.rgb(18, 18, 18), value.data)
+        assertEquals(Color.BLACK, value.data)
         val post = dark.resources.newTheme().apply { applyStyle(R.style.Theme_AfyzHub, true) }
         assertTrue(post.resolveAttribute(android.R.attr.windowBackground, value, true))
-        assertEquals(Color.rgb(18, 18, 18), value.data)
+        assertEquals(Color.BLACK, value.data)
+    }
+
+    @Test fun darkPagesKeepLayeredReadableSurfacesAcrossPalettes() {
+        val palettes = ThemePalette.entries.map { it.dark() }.toMutableList()
+        if (android.os.Build.VERSION.SDK_INT >= 31) palettes += androidx.compose.material3.dynamicDarkColorScheme(context)
+        palettes.forEach { palette ->
+            val colors = palette.blackPages()
+            assertEquals(palette.primary, colors.primary)
+            assertEquals(androidx.compose.ui.graphics.Color.Black, colors.surfaceContainer)
+            assertEquals(colors.surfaceContainer, colors.surface)
+            val card = colors.surfaceContainerLowest.luminance()
+            val field = colors.surfaceContainerHigh.luminance()
+            assertTrue(card > 0f && card < field && field < colors.surfaceContainerHighest.luminance())
+            assertTrue((colors.onSurfaceVariant.luminance() + 0.05f) / (field + 0.05f) >= 4.5f)
+        }
+        ThemePalette.entries.forEach {
+            val colors = it.light()
+            assertTrue((colors.surfaceContainerHigh.luminance() + 0.05f) / (colors.onSurface.luminance() + 0.05f) >= 4.5f)
+        }
     }
 
     @Test fun lightLaunchKeepsWarmBrandBackground() {
@@ -43,7 +65,7 @@ class StartupThemeTest {
         val theme = light.resources.newTheme().apply { applyStyle(R.style.Theme_AfyzHub_Starting_Dark, true) }
         val value = TypedValue()
         assertTrue(theme.resolveAttribute(androidx.core.splashscreen.R.attr.windowSplashScreenBackground, value, true))
-        assertEquals(Color.rgb(18, 18, 18), value.data)
+        assertEquals(Color.BLACK, value.data)
     }
 
     @Test fun applicationOverridesDoNotRequestGlobalNightMode() {

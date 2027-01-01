@@ -807,8 +807,8 @@ class CondensedGlassTest {
         compose.runOnIdle { assertEquals("Child click survives drag observer",1,clicks) }
     }
 
-    @Test fun threeInputButtonsAndContentsDragIndependentlyLight() = checkInputButtons(false)
-    @Test fun threeInputButtonsAndContentsDragIndependentlyDark() = checkInputButtons(true)
+    @Test fun fourInputControlsSharePlateLight() = checkInputButtons(false)
+    @Test fun fourInputControlsSharePlateDark() = checkInputButtons(true)
 
     private fun checkInputButtons(dark: Boolean) {
         var loading by mutableStateOf(false)
@@ -835,29 +835,27 @@ class CondensedGlassTest {
         val contents=listOf("model-button-content","thinking-button-content","send-button-content","attach-button-content")
         val parent=compose.onNodeWithTag("chat-input-surface",useUnmergedTree=true)
         fun offset(node: SemanticsNodeInteraction)=node.fetchSemanticsNode().config[GlassDragOffset]
-        buttons.forEachIndexed { index, tag ->
+        buttons.forEach { tag ->
             val node=compose.onNodeWithTag(tag,useUnmergedTree=true)
-            val child=compose.onNodeWithTag(contents[index],useUnmergedTree=true)
-            val before=child.fetchSemanticsNode().boundsInRoot.center
+            fun centers() = contents.map { compose.onNodeWithTag(it, useUnmergedTree=true).fetchSemanticsNode().boundsInRoot.center }
+            val before=centers()
+            node.assert(SemanticsMatcher("Only the plate owns drag motion") { !it.config.contains(GlassDragOffset) })
             compose.mainClock.autoAdvance=false
             node.performTouchInput { down(center) }
             repeat(8) { n ->
-                node.performTouchInput { moveTo(center+androidx.compose.ui.geometry.Offset((n+1)*4f,-(n+1)*5f),16) }
+                node.performTouchInput { moveTo(center+Offset((n+1)*4f,-(n+1)*5f),16) }
                 compose.mainClock.advanceTimeBy(16)
             }
             compose.mainClock.advanceTimeBy(160)
-            val delta=offset(node)
-            assertTrue("Each button moves right/up",delta.x>0.5f && delta.y < -0.5f)
-            assertEquals("Input plate must not double-drag",0f,offset(parent).getDistance(),0.1f)
-            val after=child.fetchSemanticsNode().boundsInRoot.center
-            assertEquals("Icon/text travels WITH the button",delta.x,after.x-before.x,1.2f)
-            assertEquals(delta.y,after.y-before.y,1.2f)
-            buttons.filter { it!=tag }.forEach {
-                assertEquals("Other buttons remain still",0f,offset(compose.onNodeWithTag(it,useUnmergedTree=true)).getDistance(),0.1f)
+            val delta=offset(parent)
+            assertTrue("Every drag moves the input right/up",delta.x>0.5f && delta.y < -0.5f)
+            centers().forEachIndexed { i, after ->
+                assertEquals("All controls travel with the plate",delta.x,after.x-before[i].x,1.2f)
+                assertEquals(delta.y,after.y-before[i].y,1.2f)
             }
             node.performTouchInput { up() }
             compose.mainClock.advanceTimeBy(1500)
-            assertEquals("Button springs to its original position",0f,offset(node).getDistance(),0.1f)
+            assertEquals("Plate springs to its original position",0f,offset(parent).getDistance(),0.1f)
             compose.mainClock.autoAdvance=true
         }
         // Drags cross slop, so none of them sends or opens a sheet by mistake.
@@ -866,10 +864,10 @@ class CondensedGlassTest {
         compose.mainClock.autoAdvance = false
         attach.performTouchInput { down(center); moveBy(Offset(36f, -40f), 32) }
         compose.mainClock.advanceTimeBy(160)
-        assertTrue(offset(attach).x > 0f)
+        assertTrue(offset(parent).x > 0f)
         attach.performTouchInput { moveBy(Offset(-72f, 80f), 32) }
         compose.mainClock.advanceTimeBy(160)
-        assertTrue(offset(attach).x < 0f)
+        assertTrue(offset(parent).x < 0f)
         attach.performTouchInput { up() }
         compose.mainClock.advanceTimeBy(1500)
         compose.mainClock.autoAdvance = true
@@ -887,7 +885,8 @@ class CondensedGlassTest {
             val node=compose.onNodeWithTag(tag,useUnmergedTree=true)
             node.performTouchInput { down(center);moveTo(center+androidx.compose.ui.geometry.Offset(0f,-12f)) }
             compose.mainClock.advanceTimeBy(200)
-            assertEquals("Preview buttons do not animate as active controls",0f,offset(node).getDistance(),0.1f)
+            assertEquals("Preview cannot drag the plate",0f,offset(parent).getDistance(),0.1f)
+            node.assertIsNotEnabled()
             node.performTouchInput { up() }
         }
         compose.runOnIdle { glass=false;preview=false }
@@ -1059,13 +1058,13 @@ class CondensedGlassTest {
             button.fetchSemanticsNode().boundsInRoot.width / send.fetchSemanticsNode().boundsInRoot.width, 0.02f)
         button.performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(96)
-        assertEquals("A simple button tap must not start the drag deformation", 1f, button.fetchSemanticsNode().config[GlassContactScale], 0.0001f)
+        button.assert(SemanticsMatcher("No independent lens on tap") { !it.config.contains(GlassContactScale) })
         assertEquals("Button press never flashes the parent", 1f, scale(), 0.0001f)
         button.performTouchInput { up() }
         compose.mainClock.advanceTimeBy(1200)
         compose.mainClock.autoAdvance = true
         compose.runOnIdle { assertEquals(1, clicks) }
-        // 加号也有自己的拖动层，底板测试从思考按钮与加号之间的空隙起手。
+        // Also check dragging from free plate space between the controls.
         val plate = parent.fetchSemanticsNode().boundsInRoot
         val effortBounds = compose.onNodeWithTag("thinking-effort-button", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val attachBounds = compose.onNodeWithTag("attach-menu-button", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -1080,7 +1079,7 @@ class CondensedGlassTest {
         val emptySend = compose.onNodeWithTag("send-button", useUnmergedTree = true)
         emptySend.performTouchInput { down(center); moveTo(center + androidx.compose.ui.geometry.Offset(0f, 24f), 80) }
         compose.mainClock.advanceTimeBy(120)
-        assertTrue("Unavailable empty send control still follows drag", emptySend.fetchSemanticsNode().config[GlassDragOffset].getDistance() > 1f)
+        assertTrue("Disabled send still moves the shared plate", offset().y > 1f)
         emptySend.performTouchInput { up() }
         compose.mainClock.advanceTimeBy(600)
         compose.runOnIdle { assertEquals("Drag-only release cannot send an empty message", 0, sends) }
@@ -1207,32 +1206,35 @@ class CondensedGlassTest {
         val parent = compose.onNodeWithTag("chat-input-surface", useUnmergedTree = true)
         val tags = listOf("model-picker-button", "thinking-effort-button", "send-button")
         fun image(node: SemanticsNodeInteraction) = node.captureToImage().toPixelMap()
-        fun assertStable(node: SemanticsNodeInteraction, before: androidx.compose.ui.graphics.PixelMap) {
-            val config = node.fetchSemanticsNode().config
-            assertEquals("Tap does not shrink a surface", 1f, config[GlassContactScale], 0.0001f)
-            assertEquals("Tap does not translate a surface", 0f, config[GlassDragOffset].getDistance(), 0.001f)
-            val after = image(node)
-            assertEquals(before.width, after.width); assertEquals(before.height, after.height)
-            var different = 0
-            for (y in 0 until before.height step 2) for (x in 0 until before.width step 2) {
-                if (before[x,y] != after[x,y]) different++
-            }
-            assertEquals("No bright/dark flash in actual rendered pixels, including release frames", 0, different)
-        }
         fun tapFrames(tag: String) {
             val node = compose.onNodeWithTag(tag, useUnmergedTree = true)
             val baseline = image(node)
             val plateBaseline = image(parent)
+            val bounds = node.fetchSemanticsNode().boundsInRoot.translate(-parent.fetchSemanticsNode().boundsInRoot.topLeft).inflate(3f)
+            fun checkFrame(pressed: Boolean) {
+                val config = parent.fetchSemanticsNode().config
+                assertEquals(1f, config[GlassContactScale], 0.0001f)
+                assertEquals(0f, config[GlassDragOffset].getDistance(), 0.001f)
+                val plate = image(parent)
+                for (y in 0 until plate.height step 5) for (x in 0 until plate.width step 5) {
+                    if (!bounds.contains(Offset(x.toFloat(), y.toFloat()))) {
+                        assertEquals("Tap never flashes the rest of the plate",plateBaseline[x,y],plate[x,y])
+                    }
+                }
+                val now = image(node)
+                val changed = (0 until baseline.height step 2).any { y ->
+                    (0 until baseline.width step 2).any { x -> baseline[x,y] != now[x,y] }
+                }
+                assertEquals("Feedback is local, enabled only, and returns to idle", pressed && (value.isNotEmpty() || loading), changed)
+            }
             compose.mainClock.autoAdvance = false
             repeat(2) {
-                node.performTouchInput { down(center) }
-                repeat(3) { compose.mainClock.advanceTimeBy(16); assertStable(node, baseline); assertStable(parent, plateBaseline) }
-                // Small hand jitter is still a tap, not a drag.
-                node.performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(1f, 1f),16) }
-                compose.mainClock.advanceTimeBy(16)
-                assertStable(node, baseline)
+                node.performTouchInput { down(center); moveBy(Offset(1f, 1f),16) }
+                compose.mainClock.advanceTimeBy(160)
+                checkFrame(true)
                 node.performTouchInput { up() }
-                repeat(4) { compose.mainClock.advanceTimeBy(16); assertStable(node, baseline); assertStable(parent, plateBaseline) }
+                compose.mainClock.advanceTimeBy(450)
+                checkFrame(false)
             }
             compose.mainClock.autoAdvance = true
         }
@@ -1247,11 +1249,11 @@ class CondensedGlassTest {
         compose.mainClock.autoAdvance = false
         stop.performTouchInput { down(center); moveBy(androidx.compose.ui.geometry.Offset(0f,-28f),80) }
         compose.mainClock.advanceTimeBy(120)
-        assertTrue(stop.fetchSemanticsNode().config[GlassDragOffset].y < -1f)
-        assertTrue(stop.fetchSemanticsNode().config[GlassContactScale] < 1f)
+        assertTrue(parent.fetchSemanticsNode().config[GlassDragOffset].y < -1f)
+        assertTrue(parent.fetchSemanticsNode().config[GlassContactScale] < 1f)
         stop.performTouchInput { up() }
         compose.mainClock.advanceTimeBy(1500)
-        assertEquals(0f,stop.fetchSemanticsNode().config[GlassDragOffset].getDistance(),0.1f)
+        assertEquals(0f,parent.fetchSemanticsNode().config[GlassDragOffset].getDistance(),0.1f)
         compose.mainClock.autoAdvance = true
         compose.runOnIdle { assertEquals("Drag release must not activate stop",2,stops) }
     }

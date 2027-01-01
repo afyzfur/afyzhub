@@ -39,7 +39,6 @@ import com.afyzfur.afyzhub.util.markdown.InlineSpan
 import com.afyzfur.afyzhub.util.markdown.InlineStyle
 import com.afyzfur.afyzhub.util.markdown.MarkdownBlock
 import com.afyzfur.afyzhub.util.markdown.MarkdownParser
-import kotlinx.coroutines.delay
 
 /**
  * 渲染 Markdown 文本。
@@ -62,12 +61,11 @@ fun MarkdownText(
     onLinkClick: ((String) -> Unit)? = null,
     /** 长按回调。链接文本会用 pointerInput 消费指针事件,
      *  外层 combinedClickable 收不到长按, 故需在这里一并处理。 */
-    onLongPress: (() -> Unit)? = null
+    onLongPress: (() -> Unit)? = null,
+    streaming: Boolean = false
 ) {
-    // 直接以当前文本解析。写库节奏已是 120ms 一次, parse 频率与之
-    // 一致; 此前的防抖方案因文本变化重启 delay 而永远无法完成,
-    // 导致渲染滞后、网络间隙时一次性跳出一大段, 已删除。
-    val blocks = remember(text) { MarkdownParser.parse(text) }
+    val stream = remember(streaming) { if (streaming) MarkdownParser.Stream() else null }
+    val blocks = remember(text, stream) { stream?.parse(text) ?: MarkdownParser.parse(text) }
 
     if (blocks.isEmpty()) {
         Text(text = text, color = color, modifier = modifier)

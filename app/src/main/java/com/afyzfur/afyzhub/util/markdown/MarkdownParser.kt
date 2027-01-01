@@ -13,7 +13,37 @@ object MarkdownParser {
     private const val FENCE = "```"
     private val tableSeparatorRegex = Regex(":?-{3,}:?")
 
-    fun parse(source: String): List<MarkdownBlock> {
+    fun parse(source: String): List<MarkdownBlock> = parseBlocks(source, null)
+
+    /** Only a completed blank line outside a fence/table seals the preceding blocks. */
+    class Stream {
+        private var prefix = ""
+        private var stable = emptyList<MarkdownBlock>()
+
+        fun parse(source: String): List<MarkdownBlock> {
+            val text = source.replace("\r\n", "\n")
+            if (!text.startsWith(prefix)) {
+                prefix = ""
+                stable = emptyList()
+            }
+            val start = prefix.length
+            var sealedLines = 0
+            var sealedBlocks = 0
+            val blocks = stable + parseBlocks(text.substring(start)) { lines, count ->
+                sealedLines = lines
+                sealedBlocks = count
+            }
+            if (sealedLines > 0) {
+                var end = start
+                repeat(sealedLines) { end = text.indexOf('\n', end) + 1 }
+                prefix = text.substring(0, end)
+                stable = blocks.take(stable.size + sealedBlocks)
+            }
+            return blocks
+        }
+    }
+
+    private fun parseBlocks(source: String, onBoundary: ((Int, Int) -> Unit)?): List<MarkdownBlock> {
         if (source.isBlank()) return emptyList()
 
         val blocks = mutableListOf<MarkdownBlock>()
@@ -37,7 +67,10 @@ object MarkdownParser {
             }
 
             when {
-                trimmed.isEmpty() -> flushParagraph(paragraph, blocks)
+                trimmed.isEmpty() -> {
+                    flushParagraph(paragraph, blocks)
+                    if (index < lines.lastIndex) onBoundary?.invoke(index + 1, blocks.size)
+                }
 
                 isDivider(trimmed) -> {
                     flushParagraph(paragraph, blocks)

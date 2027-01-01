@@ -196,7 +196,7 @@ internal fun FloatingPanelPlate(glass: Boolean, transparency: Float, modifier: M
     val useGlass = glass && com.afyzfur.afyzhub.ui.components.LocalGlassState.current != null
     if (!selector && !useGlass) {
         Box(modifier) {
-            Surface(shape = shape, color = colors.surfaceContainer.copy(alpha = 1f - transparency),
+            Surface(shape = shape, color = colors.surfaceContainerHigh.copy(alpha = 1f - transparency),
                 shadowElevation = 3.dp) {
                 Column(Modifier.fillMaxWidth().padding(vertical = contentPadding), content = content)
             }

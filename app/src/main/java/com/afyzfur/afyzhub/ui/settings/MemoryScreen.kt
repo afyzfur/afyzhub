@@ -229,7 +229,7 @@ private fun MemoryIntroCard() {
 @Composable
 private fun MemoryInfoPill(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shape = AppShapeTokens.DropdownButton
     ) {

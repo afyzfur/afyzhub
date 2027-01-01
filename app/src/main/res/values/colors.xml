@@ -3,7 +3,7 @@
     <!-- Matches the adaptive launcher icon background. -->
     <color name="ic_launcher_background">#FDF7EA</color>
     <color name="splash_light">#FDF7EA</color>
-    <color name="splash_dark">#121212</color>
+    <color name="splash_dark">#000000</color>
     <color name="splash_background">@color/splash_light</color>
     <bool name="startup_light_bars">true</bool>
 </resources>

@@ -4,6 +4,9 @@ import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -59,7 +62,21 @@ internal val LightColors = lightColorScheme(
     scrim = LightScrim
 )
 
-/** 静态深色配色。背景为暖调深灰而非纯黑，见 Color.kt 说明 */
+/** surfaceContainer is the page canvas in AfyzHub. Apply after palette/dynamic selection. */
+internal fun ColorScheme.blackPages(): ColorScheme {
+    fun tinted(gray: Long) = lerp(Color(gray), primary, 0.065f)
+    return copy(
+        background = Color.Black, surface = Color.Black, surfaceDim = Color.Black,
+        surfaceContainer = Color.Black,
+        surfaceContainerLowest = tinted(0xFF171717),
+        surfaceContainerLow = tinted(0xFF1D1D1D),
+        surfaceContainerHigh = tinted(0xFF242424),
+        surfaceContainerHighest = tinted(0xFF303030),
+        surfaceVariant = tinted(0xFF343434)
+    )
+}
+
+/** Base palette; the same surface treatment is applied to dynamic colors. */
 internal val DarkColors = darkColorScheme(
     primary = DarkPrimary,
     onPrimary = DarkOnPrimary,
@@ -124,7 +141,7 @@ fun AfyzHubTheme(
 
             darkTheme -> palette.dark()
             else -> palette.light()
-        }
+        }.let { if (darkTheme) it.blackPages() else it }
     }
 
     // 状态栏与导航栏交由内容延伸绘制，图标明暗跟随主题。

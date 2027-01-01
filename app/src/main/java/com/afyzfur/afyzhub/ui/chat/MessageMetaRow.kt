@@ -3,7 +3,6 @@ package com.afyzfur.afyzhub.ui.chat
 import com.afyzfur.afyzhub.data.settings.MetadataStyle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.Arrangement
@@ -47,8 +46,8 @@ fun MessageMetaRow(
 
     val combined = options.metadataStyle == MetadataStyle.COMBINED
     val plate = if (contrastBackground) Modifier
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = opacity.coerceIn(0f, 1f)), if (combined) com.afyzfur.afyzhub.ui.theme.AppShapeTokens.Pill else RoundedCornerShape(10.dp))
-        .padding(horizontal = if (combined) 14.dp else 8.dp, vertical = if (combined) 7.dp else 4.dp) else Modifier
+        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = opacity.coerceIn(0f, 1f)), com.afyzfur.afyzhub.ui.theme.AppShapeTokens.Pill)
+        .padding(horizontal = if (combined) 14.dp else 10.dp, vertical = if (combined) 7.dp else 5.dp) else Modifier
     Box(modifier.fillMaxWidth(), contentAlignment = if (message.isFromUser) Alignment.CenterEnd else Alignment.CenterStart) {
     FlowRow(
         // 用户消息靠右，与其气泡对齐；助手消息全宽靠左

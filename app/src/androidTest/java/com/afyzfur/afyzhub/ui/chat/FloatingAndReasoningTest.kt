@@ -3,6 +3,10 @@ package com.afyzfur.afyzhub.ui.chat
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
@@ -18,6 +22,29 @@ import org.junit.Test
 
 class FloatingAndReasoningTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun streamGrowthFollowsEndButDoesNotPullReaderBack() {
+        val pressed = mutableStateOf(false)
+        val list = androidx.compose.foundation.lazy.LazyListState()
+        var height by mutableStateOf(48)
+        compose.setContent {
+            FollowChatBottom(list, pressed, 10)
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.height(160.dp), state = list) {
+                items(10) { index -> Spacer(Modifier.fillMaxWidth().height(if (index == 9) height.dp else 48.dp)) }
+                item { Spacer(Modifier.height(16.dp)) }
+            }
+        }
+        compose.runOnIdle { assertFalse(list.canScrollForward); height = 98 }
+        compose.runOnIdle { assertFalse(list.canScrollForward); pressed.value = true }
+        compose.onNode(hasScrollAction()).performTouchInput { swipeDown() }
+        compose.runOnIdle { pressed.value = false }
+        val position = compose.runOnIdle {
+            assertTrue(list.canScrollForward)
+            height = 240
+            list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
+        }
+        compose.runOnIdle { assertEquals(position, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset) }
+    }
 
     @Test fun receivedThinkingRemainsVisibleAsASeparateCollapsibleSectionAfterNewReplyCompletes() {
         var text by mutableStateOf("<think>正在分析")
@@ -111,6 +138,46 @@ class FloatingAndReasoningTest {
         compose.onNodeWithText("测试会话", substring = true).assertExists()
     }
 
+    @Test fun streamingBurstRevealsInStepsAndCompletionImmediatelyShowsFullAnswer() {
+        val burst = "这是模型持续返回的中文回答，包含 emoji 😀，并且不会丢失任何文字。"
+        var message by mutableStateOf(Message(8, 1, "首段", "assistant", status = "sending", createdAt = 0))
+        compose.setContent { MaterialTheme {
+            MessageBlock(message, MessageDisplayOptions(), ChatAppearance(), "test")
+        } }
+        compose.onNodeWithText("首段").assertIsDisplayed()
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { message = message.copy(content = "首段$burst") }
+        compose.mainClock.advanceTimeBy(48)
+        compose.onNodeWithText("首段这", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("首段$burst").assertDoesNotExist()
+        compose.runOnIdle { message = message.copy(status = "success") }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithText("首段$burst").assertIsDisplayed()
+        compose.mainClock.autoAdvance = true
+    }
+
+    @Test fun assistantPlatesShareColorAndAvatarHasNoDisc() {
+        val backdrop = Color(0xFF506070)
+        compose.setContent { MaterialTheme {
+            Box(Modifier.fillMaxWidth().background(backdrop).testTag("backdrop")) {
+                MessageBlock(Message(2, 1, "<think>x</think><web_search>q</web_search>正文", "assistant",
+                    createdAt = 0, model = "gpt-4o"), MessageDisplayOptions(showTokenUsage = false),
+                    ChatAppearance(showAssistantAvatar = true), "test", bodyOpacity = 0.6f,
+                    thinkingOpacity = 0.6f, searchOpacity = 0.6f, infoOpacity = 0.6f)
+            }
+        } }
+        fun pixels(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).captureToImage().toPixelMap()
+        fun plate(tag: String): Color {
+            val map = pixels(tag)
+            return map[with(compose.density) { 4.dp.roundToPx() }, map.height / 2]
+        }
+        val body = plate("message-body")
+        assertNotEquals(backdrop, body)
+        listOf("message-reasoning", "message-search", "metadata-chip").forEach { assertEquals(it, body, plate(it)) }
+        val root = pixels("backdrop")
+        assertEquals(backdrop, root[with(compose.density) { 1.dp.roundToPx() }, with(compose.density) { 16.dp.roundToPx() }])
+    }
+
     @Test fun pendingAssistantUsesActualModelAndYieldsToReasoningOrAnswer() {
         var message by mutableStateOf(Message(2, 1, "", "assistant", status = "sending", createdAt = 0, model = "gpt-4o"))
         compose.setContent { MaterialTheme {
@@ -157,6 +224,12 @@ class FloatingAndReasoningTest {
         fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
         val top = bounds("drawer-top")
         val bottom = bounds("drawer-bottom")
+        val actions = compose.onAllNodes(hasAnyAncestor(hasTestTag("drawer-bottom")) and hasClickAction())
+        actions.assertCountEquals(2)
+        val model = actions[0].fetchSemanticsNode().boundsInRoot
+        val settings = actions[1].fetchSemanticsNode().boundsInRoot
+        assertEquals(with(compose.density) { 8.dp.toPx() }, settings.top - model.bottom, 1.5f)
+        assertEquals(model.left, settings.left, 1f)
         assertTrue(bounds("conversation-row-0").top >= top.bottom)
         compose.onNodeWithTag("drawer-list").performScrollToNode(hasTestTag("conversation-row-23"))
         compose.onNodeWithTag("conversation-row-23").assertIsDisplayed()

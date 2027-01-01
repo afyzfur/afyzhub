@@ -59,7 +59,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
-import com.afyzfur.afyzhub.ui.components.glassControl
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.Role
 import com.afyzfur.afyzhub.ui.components.glassSource
 import com.afyzfur.afyzhub.ui.components.GlassPlate
 import com.afyzfur.afyzhub.ui.components.LocalGlassEnabled
@@ -253,8 +257,7 @@ fun ChatInputBar(
     }
     val glass = LocalGlassEnabled.current
     val secondaryControlHeight = secondaryInputControlHeight()
-    var controlContact by remember { mutableStateOf(false) }
-    var modelDragged by remember { mutableStateOf(false) }
+    var plateDragged by remember(glass) { mutableStateOf(false) }
     val transmission = when {
         transparent || deepSeeThrough -> seeThrough
         glass -> 0.35f
@@ -285,7 +288,9 @@ fun ChatInputBar(
             shape = containerShape,
             transparency = transmission,
             enhanced = deepSeeThrough, sourceLimit = if (deepSeeThrough) 2f else 1f,
-            dragSuppressed = controlContact, interactionEnabled = !previewOnly,
+            interactionEnabled = !previewOnly,
+            onContactChange = { if (it) plateDragged = false },
+            onDrag = { plateDragged = true },
             modifier = Modifier.fillMaxWidth()
                 .testTag("chat-input-surface")
                 .onGloballyPositioned { coordinates ->
@@ -371,20 +376,9 @@ fun ChatInputBar(
                         .size(secondaryControlHeight)
                         .testTag("model-picker-button")
                         .semantics { contentDescription = "切换模型：${modelName.ifBlank { providerLabel }}" }
-                        .glassControl(
-                            AppShapeTokens.CircleButton,
-                            Color.Transparent,
-                            enabled = !isLoading && !previewOnly,
-                            onContactChange = { controlContact = it; if (it) modelDragged = false },
-                            onDrag = { modelDragged = true },
-                            paintSurface = false
-                        )
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            enabled = !isLoading && !previewOnly,
-                            onClick = { if (!glass || !modelDragged) { feedbackView.selectionTick(); onPickModel() } }
-                        )
+                        .inputAction(AppShapeTokens.CircleButton, !isLoading && !previewOnly) {
+                            if (!plateDragged) { feedbackView.selectionTick(); onPickModel() }
+                        }
                         .alpha(if (isLoading || previewOnly) 0.5f else 1f)
                 ) {
                     ModelIcon(modelName = modelName, size = 20.dp, modifier = Modifier.testTag("model-button-content"), bare = true)
@@ -398,8 +392,7 @@ fun ChatInputBar(
                     effort = thinkingEffort,
                     controlHeight = secondaryControlHeight,
                     textShadow = inputShadow,
-                    onClick = { feedbackView.selectionTick(); onOpenThinkingSettings() },
-                    onContactChange = { controlContact = it }
+                    onClick = { if (!plateDragged) { feedbackView.selectionTick(); onOpenThinkingSettings() } }
                 )
 
                 Spacer(Modifier.width(8.dp))
@@ -416,20 +409,11 @@ fun ChatInputBar(
                 }
                 Box {
                     val canAttach = !isLoading && !importing && !previewOnly && attachments.size < 4
-                    var attachmentDragged by remember { mutableStateOf(false) }
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.size(40.dp).testTag("attach-menu-button")
-                            .glassControl(AppShapeTokens.CircleButton, Color.Transparent, canAttach,
-                                onContactChange = { controlContact = it; if (it) attachmentDragged = false },
-                                onDrag = { attachmentDragged = true }, paintSurface = false)
-                            .clip(AppShapeTokens.CircleButton)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = if (glass) null else androidx.compose.material3.ripple(),
-                                enabled = canAttach, role = androidx.compose.ui.semantics.Role.Button
-                            ) {
-                                if (!glass || !attachmentDragged) {
+                            .inputAction(AppShapeTokens.CircleButton, canAttach) {
+                                if (!plateDragged) {
                                     feedbackView.selectionTick()
                                     attachmentMenu = true
                                 }
@@ -442,7 +426,7 @@ fun ChatInputBar(
                         expanded = attachmentMenu,
                         onDismissRequest = { attachmentMenu = false },
                         shape = MaterialTheme.shapes.large,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         shadowElevation = 3.dp
                     ) {
                         DropdownMenuItem(
@@ -480,9 +464,8 @@ fun ChatInputBar(
                     canSend = canSend && !previewOnly,
                     isLoading = isLoading,
                     feedbackEnabled = !previewOnly,
-                    onSend = onSend,
-                    onStop = onStop,
-                    onContactChange = { controlContact = it }
+                    onSend = { if (!plateDragged) onSend() },
+                    onStop = { if (!plateDragged) onStop() }
                 )
             }
         }
@@ -502,10 +485,8 @@ private fun ThinkingEffortButton(
     effort: ThinkingEffort,
     controlHeight: Dp,
     textShadow: androidx.compose.ui.graphics.Shadow,
-    onClick: () -> Unit,
-    onContactChange: (Boolean) -> Unit = {}
+    onClick: () -> Unit
 ) {
-    var dragged by remember { mutableStateOf(false) }
     val glass = LocalGlassEnabled.current
     val activeContentColor by animateColorAsState(
         lerp(MaterialTheme.colorScheme.onSurface,
@@ -519,13 +500,8 @@ private fun ThinkingEffortButton(
         modifier = Modifier
             .testTag("thinking-effort-button")
             .then(if (glass) Modifier.height(controlHeight) else Modifier.heightIn(min = controlHeight))
-            .glassControl(AppShapeTokens.Pill, Color.Transparent, enabled,
-                { onContactChange(it); if (it) dragged = false }, { dragged = true }, paintSurface = false)
+            .inputAction(AppShapeTokens.Pill, enabled, onClick)
             .alpha(if (enabled) 1f else 0.5f)
-            .clip(AppShapeTokens.Pill)
-            .clickable(interactionSource = remember { MutableInteractionSource() },
-                indication = if (glass) null else androidx.compose.material3.ripple(), enabled = enabled,
-                role = androidx.compose.ui.semantics.Role.Button) { if (!dragged) onClick() }
     ) {
         // Let the shared control height centre the label, including enlarged font metrics.
         Row(
@@ -565,10 +541,8 @@ private fun SendButton(
     isLoading: Boolean,
     feedbackEnabled: Boolean,
     onSend: () -> Unit,
-    onStop: () -> Unit,
-    onContactChange: (Boolean) -> Unit = {}
+    onStop: () -> Unit
 ) {
-    var dragged by remember { mutableStateOf(false) }
     // 暂停用 error 色：它是一个中断性操作，与发送的正向语义相反，
     // 用主色会让两种状态难以区分
     val container = when {
@@ -582,22 +556,10 @@ private fun SendButton(
 
     val glass = LocalGlassEnabled.current
     val buttonSize = if (glass) maxOf(42.dp, secondaryInputControlHeight() + 8.dp) else 44.dp
-    Surface(
-        color = if (glass) Color.Transparent else container,
-        shape = AppShapeTokens.CircleButton,
-        modifier = Modifier.size(buttonSize).testTag("send-button")
-            // Drag feedback stays enabled on the disabled-empty send action; only click remains gated.
-            .inputControlGlass(AppShapeTokens.CircleButton, container, feedbackEnabled,
-                { onContactChange(it); if (it) dragged = false }, { dragged = true })
-    ) {
-        // Click availability is independent of decorative drag; empty input stays unsendable.
-        // Use the exact visual circle for feedback instead of a second, larger ripple layer.
-        Box(Modifier.size(buttonSize).clip(AppShapeTokens.CircleButton)
-            .clickable(interactionSource = remember { MutableInteractionSource() },
-                indication = if (glass) null else androidx.compose.material3.ripple(),
-                enabled = isLoading || canSend, role = androidx.compose.ui.semantics.Role.Button) {
-                if (!dragged) { if (isLoading) onStop() else onSend() }
-            }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(buttonSize).testTag("send-button")
+        .inputAction(AppShapeTokens.CircleButton, feedbackEnabled && (isLoading || canSend),
+            if (isLoading) onStop else onSend)
+        .background(container), contentAlignment = Alignment.Center) {
             if (isLoading) {
                 // 方块而非图标：material-icons-core 里没有 stop 图标，
                 // 而实心方块是停止的通用表意，也不需要额外依赖
@@ -615,24 +577,24 @@ private fun SendButton(
                     modifier = Modifier.testTag("send-button-content").size(if (glass) 19.dp else 20.dp)
                 )
             }
-        }
     }
 }
 
-/** Same material and finger response as the input plate, scaled to a small control.
- * The skin deforms, while icons and labels translate rigidly. No extra Haze sources.
- */
+/** Local feedback only. The parent plate owns all translation and spring motion. */
 @Composable
-private fun Modifier.inputControlGlass(shape: androidx.compose.ui.graphics.Shape,
-    tint: Color, enabled: Boolean, onContactChange: (Boolean) -> Unit, onDrag: () -> Unit = {}): Modifier {
-    if (!LocalGlassEnabled.current) return this
-    // Only send/stop keeps a tonal skin; model and thinking use drag feedback alone.
-    val top = androidx.compose.ui.graphics.lerp(tint, Color.White, 0.12f)
-    val bottom = androidx.compose.ui.graphics.lerp(tint, Color.Black, 0.06f)
-    return glassControl(shape, tint, enabled, onContactChange, onDrag,
-        paintSurface = false, activateOnDrag = true)
-        .then(Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(
-            listOf(top, tint, bottom)), shape))
+private fun Modifier.inputAction(shape: Shape, enabled: Boolean, onClick: () -> Unit): Modifier {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, tween(95), label = "input-press")
+    val feedback = MaterialTheme.colorScheme.onSurface
+    return graphicsLayer { scaleX = scale; scaleY = scale }
+        .clip(shape)
+        .drawWithContent {
+            drawContent()
+            drawRect(feedback, alpha = (1f - scale) * 1.5f)
+        }
+        .clickable(interactionSource = source, indication = null,
+            enabled = enabled, role = Role.Button, onClick = onClick)
 }
 
 /** Shared visible height keeps the model circle and effort capsule on one rhythm.

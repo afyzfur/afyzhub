@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.animation.animateContentSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
+import com.afyzfur.afyzhub.data.repository.nextRevealEnd
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -58,7 +61,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
+import kotlinx.coroutines.flow.collect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -179,7 +182,7 @@ fun MessageBlock(
                     message = message,
                     options = displayOptions,
                     modifier = Modifier.padding(top = 8.dp),
-                    contrastBackground = appearance.hasBackgroundImage,
+                    contrastBackground = !fromUser || appearance.hasBackgroundImage,
                     opacity = infoOpacity
                 )
             }
@@ -204,7 +207,7 @@ private fun WaitingBubble(opacity: Float) {
     val phase by pulse.animateFloat(0f, 1f,
         infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "waiting-dots")
     Surface(shape = AppShapeTokens.AssistantMessage,
-        color = colors.surfaceContainerLowest.copy(alpha = opacity),
+        color = colors.surfaceContainerHigh.copy(alpha = opacity.coerceIn(0f, 1f)),
         modifier = Modifier.testTag("assistant-waiting").semantics { contentDescription = "等待模型回复" }) {
         Canvas(Modifier.size(64.dp, 36.dp)) {
             repeat(3) { i ->
@@ -236,29 +239,14 @@ private fun MessageBody(
     thinkingOpacity: Float = 1f,
     bodyOpacity: Float = 1f
 ) {
-    // 只有助手回复会带思考标签，用户消息不必解析。
-    // remember 以内容为键：流式输出时每个增量都会重组，
-    // 每次重跑正则在长回复上是可观的开销
-    // 顺序化拆分: 一条回复里思考/搜索/正文可能交替出现多段
-    // 单次解析派生全部视图数据: 旧实现 parseContentBlocks 跑了两遍 +
-    // parseSearchSources 一遍, 流式期间每 50ms 重组一次全是重复正则扫描
-    val parsed = remember(message.content, fromUser) {
-        if (fromUser) null else parseContentBlocks(message.content)
+    // Only the outer assistant message contains protocol tags. Answer children are already split.
+    val contentBlocks = remember(message.content, fromUser, renderSegments) {
+        if (fromUser || !renderSegments) emptyList() else parseContentBlocks(message.content)
+            .filterNot { it is ContentBlock.Think && it.text.isBlank() }
     }
-    // Empty/whitespace tags are not visible reasoning, including an opening tag before the first token.
-    val contentBlocks = remember(parsed) {
-        parsed.orEmpty().filterNot { it is ContentBlock.Think && it.text.isBlank() }
-    }
-    val answerText = remember(parsed, message.content, fromUser) {
-        when {
-            fromUser -> message.content
-            parsed == null -> ""
-            else -> parsed.filterIsInstance<ContentBlock.Answer>()
-                .joinToString("\n\n") { it.text }.trim()
-        }
-    }
-    val searchSources = remember(parsed, message.content, fromUser) {
-        if (fromUser) emptyList() else parseSearchSources(message.content)
+    val answerText = message.content
+    val searchSources = remember(contentBlocks, message.content) {
+        if (contentBlocks.any { it is ContentBlock.Search }) parseSearchSources(message.content) else emptyList()
     }
 
     val content: @Composable () -> Unit = {
@@ -278,9 +266,11 @@ private fun MessageBody(
         } else {
             androidx.compose.foundation.layout.Column {
             ChatImageStrip(message.content, large = true)
-            if (com.afyzfur.afyzhub.data.image.ChatImages.text(answerText).isNotBlank()) MarkdownText(
-                // 用剥掉标签后的正文，否则 <think> 会原样显示
-                text = com.afyzfur.afyzhub.data.image.ChatImages.text(answerText),
+            val text = remember(answerText) { com.afyzfur.afyzhub.data.image.ChatImages.text(answerText) }
+            if (text.isNotBlank()) MarkdownText(
+                // Pace only parsed answer text: protocol tags and sources are never sliced.
+                text = if (message.isSending) streamingAnswer(message.id, text) else text,
+                streaming = message.isSending,
                 color = MaterialTheme.colorScheme.onSurface,
                 onLinkClick = onLinkClick,
                 // 链接文本内部的 pointerInput 会消费指针事件,
@@ -343,8 +333,9 @@ private fun MessageBody(
             color = if (fromUser) {
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = bodyOpacity)
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = bodyOpacity)
+                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = bodyOpacity.coerceIn(0f, 1f))
             },
+            modifier = Modifier.testTag("message-body"),
             // 两侧形状一致，来源方向由对齐与底色区分
             shape = if (fromUser) {
                 AppShapeTokens.UserMessage
@@ -353,20 +344,9 @@ private fun MessageBody(
             }
         ) {
             Box(
-                // 高度动画: 流式逐字写入时高度每帧跳变是闪烁的主要来源,
-                // 动画把跳变平滑为过渡(默认 spring 已足够快, 不拖沓)
-                //
-                // clip 必须在 combinedClickable 之前: 涟漪指示器按裁剪后的
-                // 形状绘制。否则它从点击点扩散成一个圆, 盖不住气泡圆角,
-                // 看起来就是"一圈圆形"而不是贴合气泡的反馈。
-                modifier = Modifier
-                    .clip(
-                        if (fromUser) AppShapeTokens.UserMessage
-                        else AppShapeTokens.AssistantMessage
-                    )
-                    .animateContentSize()
+                modifier = Modifier.clip(if (fromUser) AppShapeTokens.UserMessage else AppShapeTokens.AssistantMessage)
                     .then(longPress)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = 18.dp, vertical = 13.dp)
             ) {
                 content()
             }
@@ -375,15 +355,7 @@ private fun MessageBody(
         // 助手侧撑满宽度让代码块与表格完整展开；用户侧不撑满，
         // 否则容器占满整行后文本会从左边缘开始排，与靠右的意图相反
         BubbleStyle.PLAIN -> Box(
-            // 同 BUBBLE: 平滑流式期间的高度变化
-            modifier = if (fromUser) {
-                longPress.animateContentSize()
-            } else {
-                Modifier
-                    .fillMaxWidth()
-                    .animateContentSize()
-                    .then(longPress)
-            }
+            modifier = if (fromUser) longPress else Modifier.fillMaxWidth().then(longPress)
         ) {
             content()
         }
@@ -431,23 +403,12 @@ private fun MessageAvatar(
                 modifier = Modifier.size(32.dp)
             )
         } else {
-            Surface(
-                color = MaterialTheme.colorScheme.tertiaryContainer,
-                shape = CircleShape,
-                modifier = Modifier.size(32.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    val known = remember(modelName) { matchModelIcon(modelName.orEmpty()) != null }
-                    if (sending && !known) {
-                        Icon(Icons.Default.SmartToy, "AI 助手", Modifier.size(20.dp))
-                    } else {
-                        ModelIcon(
-                            modelName = modelName ?: providerLabel,
-                            size = 24.dp,
-                            modifier = Modifier.testTag("assistant-model-$modelName")
-                        )
-                    }
-                }
+            val known = remember(modelName) { matchModelIcon(modelName.orEmpty()) != null }
+            if (sending && !known) {
+                Icon(Icons.Default.SmartToy, "AI 助手", Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onSurface)
+            } else {
+                ModelIcon(modelName = modelName ?: providerLabel, size = 28.dp, bare = true,
+                    modifier = Modifier.testTag("assistant-model-$modelName"))
             }
         }
     }
@@ -570,15 +531,15 @@ internal fun SearchBlock(
     var expanded by remember { mutableStateOf(false) }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = opacity.coerceIn(0f, 1f)),
-        shape = AppShapeTokens.SettingsGroup,
-        modifier = modifier.fillMaxWidth()
+        shape = AppShapeTokens.AssistantMessage,
+        modifier = modifier.fillMaxWidth().testTag("message-search")
     ) {
         Column {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(AppShapeTokens.SettingsGroup)
+                    .clip(AppShapeTokens.AssistantMessage)
                     .clickable { expanded = !expanded }
                     .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
@@ -658,4 +619,25 @@ internal fun SearchBlock(
         }
     }
 
+}
+
+/** Presentation only. Completion, cancellation and non-streaming bypass this buffer. */
+@Composable
+private fun streamingAnswer(id: Long, text: String): String {
+    var shown by remember(id) { mutableStateOf(text.take(nextRevealEnd(text, 0, 5))) }
+    val target by rememberUpdatedState(text)
+    LaunchedEffect(id) {
+        androidx.compose.runtime.snapshotFlow { target }.collect {
+            for (frames in 4 downTo 1) {
+                if (shown == target) break
+                withFrameNanos {
+                    val current = target
+                    val start = if (current.startsWith(shown)) shown.length else 0
+                    shown = current.take(nextRevealEnd(current, start, frames))
+                }
+                if (shown != target) kotlinx.coroutines.delay(16)
+            }
+        }
+    }
+    return if (text.startsWith(shown)) shown else text
 }

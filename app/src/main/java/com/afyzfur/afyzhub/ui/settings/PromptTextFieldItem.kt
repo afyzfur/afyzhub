@@ -71,7 +71,7 @@ fun PromptTextFieldItem(
                 }.keepEditorVisible(),
                 decorationBox = { inner ->
                     val background = if (singleLine) Modifier else Modifier
-                        .background(if (focused) colors.surfaceContainer else colors.surfaceContainerLow, AppShapeTokens.InputField)
+                        .background(if (focused) colors.surfaceContainerHigh else colors.surfaceContainerLow, AppShapeTokens.InputField)
                         .padding(12.dp)
                     Box(Modifier.fillMaxWidth().then(background)) {
                         if (draft.text.isEmpty()) Text(placeholder, style = style, color = colors.onSurfaceVariant)
