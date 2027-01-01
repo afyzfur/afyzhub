@@ -136,9 +136,20 @@ class CondensedGlassTest {
         } }
         fun pixels() = compose.onNodeWithTag("chat-input-surface").captureToImage().toPixelMap()
         fun differences(a: androidx.compose.ui.graphics.PixelMap, b: androidx.compose.ui.graphics.PixelMap): Int {
+            // Outside the rounded lens the raw z1 background is visible by design.
+            // Sample the entire interior with the same inset along the arcs as on straight edges.
+            val outline = com.afyzfur.afyzhub.ui.theme.AppShapeTokens.FloatingInputContainer.createOutline(
+                androidx.compose.ui.geometry.Size(a.width.toFloat(), a.height.toFloat()),
+                androidx.compose.ui.unit.LayoutDirection.Ltr, compose.density
+            ) as androidx.compose.ui.graphics.Outline.Rounded
+            val radius = outline.roundRect.topLeftCornerRadius.x
+            val inner = radius - 8f
             var result = 0
-            for (y in 8 until a.height-8 step 4) for (x in 8 until a.width-8 step 4)
-                if (a[x,y] != b[x,y]) result++
+            for (y in 8 until a.height-8 step 4) for (x in 8 until a.width-8 step 4) {
+                val dx = (radius - minOf(x, a.width - 1 - x)).coerceAtLeast(0f)
+                val dy = (radius - minOf(y, a.height - 1 - y)).coerceAtLeast(0f)
+                if (dx * dx + dy * dy <= inner * inner && a[x,y] != b[x,y]) result++
+            }
             return result
         }
         // Sample inside each former fill, but clear of its glyphs and curved edges.
