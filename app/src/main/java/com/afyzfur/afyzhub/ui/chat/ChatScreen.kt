@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -700,7 +701,15 @@ internal fun FollowChatBottom(list: LazyListState, pressed: State<Boolean>, coun
         }.collect { (touching, scrolling, away) ->
             if (scrolling || !away) following = !away
             if (!touching && !scrolling && following && away && anchor > 0) {
-                list.scrollToItem(anchor)
+                // Keep the current LazyColumn items composed when a line wraps. Jump
+                // only when the anchor itself has moved completely out of view.
+                val layout = list.layoutInfo
+                val end = layout.visibleItemsInfo.lastOrNull { it.key == "bottom-anchor" }
+                if (end == null) list.scrollToItem(anchor)
+                else {
+                    val overflow = end.offset + end.size + layout.afterContentPadding - layout.viewportEndOffset
+                    if (overflow > 0) list.scrollBy(overflow.toFloat())
+                }
             }
         }
     }

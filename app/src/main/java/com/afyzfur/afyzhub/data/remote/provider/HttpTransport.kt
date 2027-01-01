@@ -24,6 +24,11 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * 三家提供商共用的 HTTP 传输层。
@@ -179,9 +184,10 @@ class HttpTransport(
                 // 期间消息状态停在「发送中」。首字节前不能用这个短超时——
                 // 模型思考阶段本身可能几十秒无输出。
                 var receivedAny = false
+                var awaitingUsage = false
 
                 while (true) {
-                    if (receivedAny) {
+                    if (receivedAny && !awaitingUsage) {
                         source.timeout().timeout(IDLE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     }
 
@@ -206,6 +212,16 @@ class HttpTransport(
                         collected.append(payload).append('\n')
                     }
                     emit(payload)
+                    // Dispatch the final delta before stopping. Some relays keep the socket
+                    // alive after protocol completion, or send usage as a separate event.
+                    when (streamBoundary(path, payload, awaitingUsage)) {
+                        StreamBoundary.DONE -> break
+                        StreamBoundary.TRAILER -> if (!awaitingUsage) {
+                            awaitingUsage = true
+                            source.timeout().timeout(600, TimeUnit.MILLISECONDS).deadline(600, TimeUnit.MILLISECONDS)
+                        }
+                        StreamBoundary.MORE -> Unit
+                    }
                 }
             }
             log(startedAt, "POST", url, sseHeaders, body, statusCode, collected.toString(), null, logContext)
@@ -339,4 +355,39 @@ class HttpTransport(
          */
         const val MAX_BODY_CHARS = 4000
     }
+}
+
+
+private enum class StreamBoundary { MORE, TRAILER, DONE }
+
+/** Match protocol fields, never the model's text. A finish reason can precede usage. */
+private fun streamBoundary(path: String, payload: String, awaitingUsage: Boolean): StreamBoundary {
+    if (!awaitingUsage && !payload.contains("finish_reason") && !payload.contains("finishReason") &&
+        !payload.contains("response.completed") && !payload.contains("message_stop") &&
+        !payload.contains("stop_reason")) return StreamBoundary.MORE
+    val root = runCatching { Json.parseToJsonElement(payload) as? JsonObject }.getOrNull()
+        ?: return StreamBoundary.MORE
+    fun JsonObject.field(name: String) = (get(name) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+    fun finished(array: String, reason: String): Boolean {
+        val candidates = root[array] as? JsonArray ?: return false
+        return candidates.isNotEmpty() && candidates.all { item ->
+            val value = (item as? JsonObject)?.field(reason)
+            value != null && value != "FINISH_REASON_UNSPECIFIED" && value != "null"
+        }
+    }
+    val type = root.field("type")
+    val stop = when {
+        path == "v1/responses" -> return if (type == "response.completed") StreamBoundary.DONE else StreamBoundary.MORE
+        path == "v1/messages" -> {
+            if (type == "message_stop") return StreamBoundary.DONE
+            (type == "message_delta" && (root["delta"] as? JsonObject)?.field("stop_reason") != null) ||
+                (type == null && finished("choices", "finish_reason"))
+        }
+        path.endsWith(":streamGenerateContent") -> finished("candidates", "finishReason")
+        path == "v1/chat/completions" -> finished("choices", "finish_reason")
+        else -> false
+    }
+    if (!stop && !awaitingUsage) return StreamBoundary.MORE
+    return if (parseTokenUsage(payload, Json, anthropic = path == "v1/messages") != null) StreamBoundary.DONE
+        else StreamBoundary.TRAILER
 }

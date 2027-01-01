@@ -31,7 +31,7 @@ class FloatingAndReasoningTest {
             FollowChatBottom(list, pressed, 10)
             androidx.compose.foundation.lazy.LazyColumn(Modifier.height(160.dp), state = list) {
                 items(10) { index -> Spacer(Modifier.fillMaxWidth().height(if (index == 9) height.dp else 48.dp)) }
-                item { Spacer(Modifier.height(16.dp)) }
+                item(key = "bottom-anchor") { Spacer(Modifier.height(16.dp)) }
             }
         }
         compose.runOnIdle { assertFalse(list.canScrollForward); height = 98 }
@@ -147,12 +147,22 @@ class FloatingAndReasoningTest {
         compose.onNodeWithText("首段").assertIsDisplayed()
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { message = message.copy(content = "首段$burst") }
+        val initialNode = compose.onNodeWithTag("message-body").fetchSemanticsNode().id
         compose.mainClock.advanceTimeBy(48)
         compose.onNodeWithText("首段这", substring = true).assertIsDisplayed()
         compose.onNodeWithText("首段$burst").assertDoesNotExist()
+        var last = "首段"
+        repeat(4) {
+            val node = compose.onNodeWithText("首段", substring = true, useUnmergedTree = true).fetchSemanticsNode()
+            val current = node.config[androidx.compose.ui.semantics.SemanticsProperties.Text].single().text
+            assertTrue(current.startsWith(last) && "首段$burst".startsWith(current))
+            last = current
+            compose.mainClock.advanceTimeByFrame()
+        }
         compose.runOnIdle { message = message.copy(status = "success") }
         compose.mainClock.advanceTimeByFrame()
         compose.onNodeWithText("首段$burst").assertIsDisplayed()
+        assertEquals(initialNode, compose.onNodeWithTag("message-body").fetchSemanticsNode().id)
         compose.mainClock.autoAdvance = true
     }
 
@@ -229,6 +239,12 @@ class FloatingAndReasoningTest {
         val model = actions[0].fetchSemanticsNode().boundsInRoot
         val settings = actions[1].fetchSemanticsNode().boundsInRoot
         assertEquals(with(compose.density) { 8.dp.toPx() }, settings.top - model.bottom, 1.5f)
+        val search = bounds("drawer-search")
+        val groups = bounds("drawer-groups")
+        assertTrue(groups.left - search.right >= with(compose.density) { 9.dp.toPx() })
+        assertEquals(with(compose.density) { 38.dp.toPx() }, search.width, 1.5f)
+        assertEquals(with(compose.density) { 48.dp.toPx() }, model.height, 1.5f)
+        assertEquals(model.height, settings.height, 1f)
         assertEquals(model.left, settings.left, 1f)
         assertTrue(bounds("conversation-row-0").top >= top.bottom)
         compose.onNodeWithTag("drawer-list").performScrollToNode(hasTestTag("conversation-row-23"))
@@ -253,12 +269,47 @@ class FloatingAndReasoningTest {
         compose.onNodeWithTag("conversation-action-popup").assertIsDisplayed()
     }
 
+    @Test fun fullscreenSharesTextSelectionAttachmentsAndSubmitState() {
+        val file = "![示例](afyzhub-file:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.txt)"
+        var draft by mutableStateOf("甲乙\n丙  \n$file")
+        var loading by mutableStateOf(false)
+        var sent = ""
+        compose.setContent { MaterialTheme {
+            ChatInputBar(draft, { draft = it }, { sent = draft; draft = ""; loading = true }, {},
+                "test", loading, applyWindowInsets = false)
+        } }
+        val bar = compose.onNodeWithTag("chat-editor")
+        val expand = compose.onNodeWithTag("expand-editor")
+        val full = compose.onNodeWithTag("fullscreen-editor")
+        val selection = androidx.compose.ui.semantics.SemanticsProperties.TextSelectionRange
+        bar.performTextInputSelection(androidx.compose.ui.text.TextRange(1, 2))
+        expand.performClick()
+        full.assertIsDisplayed().assertTextEquals("甲乙\n丙  ")
+        assertEquals(androidx.compose.ui.text.TextRange(1, 2), full.fetchSemanticsNode().config[selection])
+        full.performTextInput("中文")
+        compose.onNodeWithTag("collapse-editor").performClick()
+        bar.assertTextEquals("甲中文\n丙  ")
+        assertEquals(androidx.compose.ui.text.TextRange(3), bar.fetchSemanticsNode().config[selection])
+        compose.runOnIdle { assertEquals("甲中文\n丙  \n$file", draft) }
+        expand.performClick()
+        compose.onNodeWithContentDescription("移除附件 示例").performClick()
+        full.performTextClearance()
+        compose.onNodeWithTag("fullscreen-send").assertIsNotEnabled()
+        full.performTextInput("发送\n正文")
+        compose.onNodeWithTag("fullscreen-send").performClick()
+        full.assertDoesNotExist()
+        compose.runOnIdle { assertEquals("发送\n正文", sent); assertEquals("", draft) }
+    }
+
     @Test fun thinkingToggleCrossfadePreservesButtonBoundsAndState() {
         var enabled by mutableStateOf(false)
         compose.setContent { MaterialTheme {
             ChatInputBar("", {}, {}, {}, "test", false, thinkingEnabled = enabled,
                 thinkingEffort = ThinkingEffort.DEFAULT, applyWindowInsets = false)
         } }
+        val expand = compose.onNodeWithTag("expand-editor")
+        val editor = compose.onNodeWithTag("chat-editor")
+        assertTrue(editor.fetchSemanticsNode().boundsInRoot.right <= expand.fetchSemanticsNode().boundsInRoot.left)
         compose.onNodeWithText("OFF").assertExists()
         val before = compose.onNodeWithTag("thinking-effort-button").fetchSemanticsNode().boundsInRoot
         compose.runOnIdle { enabled = true }

@@ -125,5 +125,18 @@ internal fun nextRevealEnd(text: String, shown: Int, frames: Int): Int {
     val remaining = text.length - shown
     if (remaining <= 4 || frames <= 1) return safeRevealBoundary(text, text.length)
     val step = maxOf(3, (remaining + frames - 1) / frames)
-    return safeRevealBoundary(text, shown + step)
+    var end = shown + step
+    // Do not introduce transient Markdown (e.g. *italic* in the middle of
+    // **bold**) or paint half a code fence when the rest is already buffered.
+    val marker = text[end - 1]
+    if (marker in "*`~#") {
+        while (end < text.length && text[end] == marker) end++
+        if (end < text.length && text[end] == ' ') end++
+    }
+    val link = (shown until end).firstOrNull { text.startsWith("](", it) }
+    if (link != null) {
+        val close = text.indexOf(')', link + 2)
+        if (close >= end && text.indexOf('\n', link) !in link..close) end = close + 1
+    }
+    return safeRevealBoundary(text, end)
 }

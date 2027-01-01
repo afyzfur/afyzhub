@@ -21,6 +21,23 @@ class MarkdownTableReuseTest {
         assertEquals("two", table.rows.single()[1].single().text)
     }
 
+    @Test fun bufferedFormattingDoesNotFlashHalfDelimitersOrLinkDestinations() {
+        fun prefix(text: String) = text.take(com.afyzfur.afyzhub.data.repository.nextRevealEnd(text, 0, 20))
+        assertEquals("文字**", prefix("文字**加粗**"))
+        assertEquals("[x](https://example.org)", prefix("[x](https://example.org)正文"))
+        assertEquals("a\n```", prefix("a\n```kt\nval x = 1"))
+    }
+
+    @Test fun streamedHeadersListsAndInlineTailsMatchCompletedMarkdown() {
+        val stream = MarkdownParser.Stream()
+        val text = "# 标题\n- 列表 **加粗**\n> 引用 *文字*\n1. 链接 [示例](https://example.org)\n" +
+            "a|b\n---|---\nc|d\n下一个段落\n```kt\nval x = 42\n```\n结尾"
+        for (n in 1..text.length) {
+            val prefix = text.take(n)
+            assertEquals(prefix, MarkdownParser.parse(prefix), stream.parse(prefix))
+        }
+    }
+
     @Test fun streamReusesOnlyCompleteBlocksAndMatchesFullRender() {
         val stream = MarkdownParser.Stream()
         val source = "中文 [link](https://example.org)\r\n\r\n```kt\nval x = 1\n\n// body\n```\n\n" +

@@ -15,7 +15,7 @@ object MarkdownParser {
 
     fun parse(source: String): List<MarkdownBlock> = parseBlocks(source, null)
 
-    /** Only a completed blank line outside a fence/table seals the preceding blocks. */
+    /** Reuse complete blocks and reparse the open tail, including table lookahead. */
     class Stream {
         private var prefix = ""
         private var stable = emptyList<MarkdownBlock>()
@@ -29,6 +29,7 @@ object MarkdownParser {
             val start = prefix.length
             var sealedLines = 0
             var sealedBlocks = 0
+            // Reuse a confirmed prefix and only reparse the open tail.
             val blocks = stable + parseBlocks(text.substring(start)) { lines, count ->
                 sealedLines = lines
                 sealedBlocks = count
@@ -55,9 +56,15 @@ object MarkdownParser {
             val line = lines[index]
             val trimmed = line.trim()
 
+            // Flush only after a complete line of lookahead: the previous line
+            // might otherwise become a table header, or the new one another row.
+            if (paragraph.isEmpty() && index > 0 && index < lines.lastIndex && onBoundary != null) {
+                onBoundary(index, blocks.size)
+            }
             if (trimmed.startsWith(FENCE)) {
                 flushParagraph(paragraph, blocks)
                 index = readCodeBlock(lines, index, blocks)
+                if (index < lines.size) onBoundary?.invoke(index, blocks.size)
                 continue
             }
             if (isTableHeader(lines, index)) {

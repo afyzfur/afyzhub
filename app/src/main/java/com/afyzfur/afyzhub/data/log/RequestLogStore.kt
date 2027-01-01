@@ -2,6 +2,7 @@ package com.afyzfur.afyzhub.data.log
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +28,8 @@ import java.util.concurrent.atomic.AtomicLong
  * 超出 [MAX_ENTRIES] 时丢弃最旧的记录。
  */
 class RequestLogStore(
-    private val persistDir: File? = null
+    private val persistDir: File? = null,
+    private val persistenceScope: kotlinx.coroutines.CoroutineScope? = null
 ) {
 
     /**
@@ -70,8 +72,12 @@ class RequestLogStore(
                 updated
             }
         }
-        withContext(Dispatchers.IO) {
-            mutex.withLock { persistAll() }
+        // Publish in memory first. A successful SSE request must not await a full
+        // log file rewrite. Persist the latest list under the same lock as clear/remove.
+        if (persistenceScope != null && entry.isSuccess) {
+            persistenceScope.launch { mutex.withLock { persistAll() } }
+        } else {
+            withContext(Dispatchers.IO) { mutex.withLock { persistAll() } }
         }
     }
 

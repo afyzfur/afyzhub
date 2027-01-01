@@ -29,18 +29,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.afyzfur.afyzhub.ui.components.matchModelIcon
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.clickable
@@ -116,10 +106,6 @@ fun MessageBlock(
 ) {
     val fromUser = message.isFromUser
     val style = if (fromUser) appearance.userBubble else appearance.assistantBubble
-    val enter = when (appearance.animation) {
-        com.afyzfur.afyzhub.data.settings.ChatAnimation.FADE -> fadeIn(tween(220))
-        com.afyzfur.afyzhub.data.settings.ChatAnimation.SLIDE -> slideInHorizontally(initialOffsetX = { if (fromUser) it else -it }, animationSpec = tween(260))
-    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         // 用户消息整体靠右，助手靠左
@@ -313,12 +299,17 @@ private fun MessageBody(
             WaitingBubble(bodyOpacity)
             return
         }
+        var answerIndex = 0
         contentBlocks.forEachIndexed { index, block ->
             if (index > 0) Spacer(Modifier.size(8.dp))
             when (block) {
                 is ContentBlock.Think -> ReasoningBlock(reasoning = block.text, thinking = block.ongoing, bubbleStyle = style, opacity = thinkingOpacity, modifier = Modifier.padding(bottom = 6.dp))
                 is ContentBlock.Search -> SearchBlock(query = block.query, sources = searchSources, searchEngine = searchEngine, opacity = searchOpacity, onLinkClick = onLinkClick, modifier = Modifier.padding(bottom = 6.dp))
-                is ContentBlock.Answer -> MessageBody(message = message.copy(content = block.text), style = style, fromUser = false, searchEngine = searchEngine, onLongPress = onLongPress, onLinkClick = onLinkClick, renderSegments = false, bodyOpacity = bodyOpacity)
+                is ContentBlock.Answer -> androidx.compose.runtime.key(message.id, answerIndex++) {
+                    MessageBody(message = message.copy(content = block.text), style = style, fromUser = false,
+                        searchEngine = searchEngine, onLongPress = onLongPress, onLinkClick = onLinkClick,
+                        renderSegments = false, bodyOpacity = bodyOpacity)
+                }
             }
         }
         return
@@ -624,20 +615,23 @@ internal fun SearchBlock(
 /** Presentation only. Completion, cancellation and non-streaming bypass this buffer. */
 @Composable
 private fun streamingAnswer(id: Long, text: String): String {
-    var shown by remember(id) { mutableStateOf(text.take(nextRevealEnd(text, 0, 5))) }
+    val shown = androidx.compose.runtime.saveable.rememberSaveable(id) {
+        androidx.compose.runtime.mutableIntStateOf(nextRevealEnd(text, 0, 5))
+    }
     val target by rememberUpdatedState(text)
     LaunchedEffect(id) {
         androidx.compose.runtime.snapshotFlow { target }.collect {
             for (frames in 4 downTo 1) {
-                if (shown == target) break
+                if (shown.intValue == target.length) break
                 withFrameNanos {
                     val current = target
-                    val start = if (current.startsWith(shown)) shown.length else 0
-                    shown = current.take(nextRevealEnd(current, start, frames))
+                    shown.intValue = nextRevealEnd(current, shown.intValue.coerceAtMost(current.length), frames)
                 }
-                if (shown != target) kotlinx.coroutines.delay(16)
+                if (shown.intValue != target.length) kotlinx.coroutines.delay(16)
             }
         }
     }
-    return if (text.startsWith(shown)) shown else text
+    // Never replay an already visible prefix after LazyColumn recycling or a
+    // protocol correction. Only slice the latest answer, never a stale string.
+    return text.take(com.afyzfur.afyzhub.data.repository.safeRevealBoundary(text, shown.intValue))
 }

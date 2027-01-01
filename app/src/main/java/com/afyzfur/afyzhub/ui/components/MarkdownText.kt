@@ -64,8 +64,10 @@ fun MarkdownText(
     onLongPress: (() -> Unit)? = null,
     streaming: Boolean = false
 ) {
-    val stream = remember(streaming) { if (streaming) MarkdownParser.Stream() else null }
-    val blocks = remember(text, stream) { stream?.parse(text) ?: MarkdownParser.parse(text) }
+    // Retain completed blocks through the sending -> success transition. The parser
+    // returns the same result as a full parse even for incomplete fences and tables.
+    val stream = remember { if (streaming) MarkdownParser.Stream() else null }
+    val blocks = remember(text) { stream?.parse(text) ?: MarkdownParser.parse(text) }
 
     if (blocks.isEmpty()) {
         Text(text = text, color = color, modifier = modifier)
@@ -114,20 +116,21 @@ private fun MarkdownBlockView(
             val annotated = remember(block.spans, linkColor, codeBackground) {
                 block.spans.buildAnnotated(linkColor, codeBackground)
             }
+            // Simple line breaking keeps earlier lines fixed as the last line grows.
+            val paragraphStyle = MaterialTheme.typography.bodyLarge.copy(
+                lineBreak = androidx.compose.ui.text.style.LineBreak.Simple,
+                hyphens = androidx.compose.ui.text.style.Hyphens.None
+            )
             if (onLinkClick != null) {
                 LinkAwareText(
                     text = annotated,
                     color = color,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = paragraphStyle,
                     onLinkClick = onLinkClick,
                     onLongPress = onLongPress
                 )
             } else {
-                Text(
-                    text = annotated,
-                    color = color,
-                    style = MaterialTheme.typography.bodyLarge
-                )
+                Text(text = annotated, color = color, style = paragraphStyle)
             }
         }
 
@@ -375,9 +378,8 @@ private fun LinkAwareText(
     onLongPress: (() -> Unit)? = null
 ) {
     var layout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
-    // 回调经 rememberUpdatedState 转发: 指针检测器的 key 固定为 text,
-    // 回调实例随重组变化也不会重启进行中的手势检测。
-    // 此前 onLongPress 作为 key, 流式输出每帧重组都会取消进行中的长按。
+    // Keep the gesture detector alive while text grows; hit-test annotations from
+    // the same layout that supplied the offset rather than a captured older delta.
     val currentLinkClick by androidx.compose.runtime.rememberUpdatedState(onLinkClick)
     val currentLongPress by androidx.compose.runtime.rememberUpdatedState(onLongPress)
     Text(
@@ -388,14 +390,14 @@ private fun LinkAwareText(
         modifier = modifier
             // 链接点击单独处理，但不消费普通按下/抬起；消息外层负责
             // 统一的点击涟漪和长按，保证 AI 正文与用户消息节奏一致。
-            .pointerInput(text) {
+            .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
                         awaitFirstDown(requireUnconsumed = false)
                         val up = waitForUpOrCancellation() ?: continue
                         val result = layout ?: continue
                         val position = result.getOffsetForPosition(up.position)
-                        val hit = text.getStringAnnotations(position, position)
+                        val hit = result.layoutInput.text.getStringAnnotations(position, position)
                             .firstOrNull { it.tag == URL_TAG }
                         if (hit != null) {
                             currentLinkClick(hit.item)

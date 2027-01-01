@@ -66,8 +66,12 @@ class ChatGestureStateTest {
         val fromInput = ChatGestureState(8f, 32f, 72f, drawerEligible = true, drawerInitiallyOpen = false,
             keyboardCanShow = true, keyboardGestureEligible = false)
         assertEquals(0, fromInput.move(0f, -100f).keyboardAction)
-        // Starting inside the input surface still allows the existing hide action.
-        assertEquals(1, fromInput.move(0f, 72f).keyboardAction)
+        // Direction changes and crossing the plate boundary cannot enable either action.
+        for (dy in listOf(72f, 300f, -400f)) {
+            val step = fromInput.move(0f, dy)
+            assertEquals(0, step.keyboardAction)
+            assertFalse(step.consume)
+        }
 
         // Eligibility is fixed at pointer-down; moving into the message area
         // cannot turn this gesture into a keyboard-show request.

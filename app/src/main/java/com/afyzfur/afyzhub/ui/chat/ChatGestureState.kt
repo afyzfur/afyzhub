@@ -60,10 +60,10 @@ internal class ChatGestureState(
             }
             return Step(consume = true, drawerDelta = drawerDelta, drawerTarget = target)
         }
-        if (axis == 2) {
+        if (axis == 2 && keyboardGestureEligible) {
             keyboardDistance = directionalDistance(keyboardDistance, keyboardDelta)
             val action = when {
-                keyboardDistance <= -keyboardTrigger && keyboardGestureEligible && keyboardCanShow && lastKeyboardAction != -1 -> -1
+                keyboardDistance <= -keyboardTrigger && keyboardCanShow && lastKeyboardAction != -1 -> -1
                 keyboardDistance >= keyboardTrigger && lastKeyboardAction != 1 -> 1
                 else -> 0
             }

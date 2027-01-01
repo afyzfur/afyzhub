@@ -24,6 +24,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import okio.buffer
 import org.junit.Test
 
 /**
@@ -724,6 +725,49 @@ class GenerationClientTest {
 }
 
 class ProtocolUrlCompatibilityTest {
+    /** A read after the last event fails instead of blocking on a server that keeps SSE open. */
+    @Test fun transportStopsAtProtocolBoundaryAndPreservesTrailingUsage() = kotlinx.coroutines.runBlocking {
+        suspend fun read(path: String, vararg events: String): List<String> {
+            val buffer = okio.Buffer()
+            events.forEach { buffer.writeUtf8("data: $it\n\n") }
+            val body = object : okhttp3.ResponseBody() {
+                override fun contentType(): okhttp3.MediaType? = null
+                override fun contentLength() = -1L
+                private val stream = object : okio.ForwardingSource(buffer) {
+                    private val readTimeout = okio.Timeout()
+                    override fun timeout() = readTimeout
+                    override fun read(sink: okio.Buffer, byteCount: Long): Long {
+                        if (buffer.exhausted() && events.last().contains("\"finish_reason\":\"stop\"")) {
+                            check(readTimeout.hasDeadline() && readTimeout.timeoutNanos() in 1..999_999_999L)
+                            throw java.io.InterruptedIOException("simulated idle trailer")
+                        }
+                        check(!buffer.exhausted()) { "Unexpected read after terminal event: $path" }
+                        return super.read(sink, byteCount)
+                    }
+                }.buffer()
+                override fun source() = stream
+            }
+            val client = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+                okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                    .message("OK").code(200).body(body).build()
+            }.build()
+            return HttpTransport(client, com.afyzfur.afyzhub.data.log.RequestLogStore())
+                .postForSse("https://example.org/", path, emptyMap(), "{}").toList()
+        }
+        val text = """{"choices":[{"delta":{"content":"message_stop"},"finish_reason":null}]}"""
+        val stop = """{"choices":[{"delta":{"content":"尾"},"finish_reason":"stop"}]}"""
+        val usage = """{"choices":[],"usage":{"prompt_tokens":8,"completion_tokens":3}}"""
+        assertEquals(listOf(text, stop), read("v1/chat/completions", text, stop))
+        assertEquals(listOf(text, stop, usage), read("v1/chat/completions", text, stop, usage))
+        assertEquals(listOf(text), read("v1/chat/completions", text, "[DONE]"))
+        val completed = """{"type":"response.completed","response":{"status":"completed"}}"""
+        assertEquals(listOf(completed), read("v1/responses", completed))
+        val gemini = """{"candidates":[{"finishReason":"STOP"}],"usageMetadata":{"candidatesTokenCount":4}}"""
+        assertEquals(listOf(gemini), read("v1beta/models/gemini:streamGenerateContent", gemini))
+        val delta = """{"type":"message_delta","usage":{"output_tokens":5}}"""
+        val end = """{"type":"message_stop"}"""
+        assertEquals(listOf(delta, end), read("v1/messages", delta, end))
+    }
     @Test fun protocolPathsOverlapWithoutLosingRelayPrefixesOrQuery() {
         val transport = HttpTransport(okhttp3.OkHttpClient(), com.afyzfur.afyzhub.data.log.RequestLogStore(persistDir = null))
         val resolve = HttpTransport::class.java.getDeclaredMethod("resolveUrl", String::class.java, String::class.java, Map::class.java)

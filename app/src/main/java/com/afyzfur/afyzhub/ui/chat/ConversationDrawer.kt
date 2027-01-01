@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -104,7 +105,7 @@ fun ConversationDrawer(
 
     Column(modifier = modifier.fillMaxSize()) {
 
-        val iconButton = Modifier.size(48.dp).padding(3.dp)
+        val iconButton = Modifier.size(48.dp).padding(5.dp).clip(AppShapeTokens.CircleButton)
             .background(MaterialTheme.colorScheme.surfaceContainerLowest, AppShapeTokens.CircleButton)
         Spacer(Modifier.height(12.dp))
         Column(Modifier.fillMaxWidth().testTag("drawer-top"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -117,14 +118,14 @@ fun ConversationDrawer(
                     Spacer(Modifier.size(12.dp))
                 }
                 Text("AfyzHub", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface)
-                IconButton(modifier = iconButton, onClick = { searching = !searching }) {
-                    Icon(Icons.Default.Search,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                IconButton(modifier = iconButton.testTag("drawer-search"), onClick = { searching = !searching }) {
+                    Icon(Icons.Default.Search, modifier = Modifier.size(20.dp),
                         contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a89c91c27ebe),
                         tint = if (searching) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(modifier = iconButton, onClick = { showGroupSheet = true }) {
-                    Icon(IconFolder,
+                IconButton(modifier = iconButton.testTag("drawer-groups"), onClick = { showGroupSheet = true }) {
+                    Icon(IconFolder, modifier = Modifier.size(20.dp),
                         contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ca99aa479c5d),
                         tint = if (groupFilter != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -209,12 +210,12 @@ fun ConversationDrawer(
         Spacer(Modifier.height(8.dp))
 
         Column(Modifier.fillMaxWidth().testTag("drawer-bottom"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DrawerActionRow(modelLabel, onModelClick) { ModelIcon(modelName = modelLabel) }
+            DrawerActionRow(modelLabel, onModelClick, compact = true) { ModelIcon(modelName = modelLabel, size = 22.dp) }
             DrawerActionRow(
                 text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7debf9cb0372),
-                onClick = onSettingsClick
+                onClick = onSettingsClick, compact = true
             ) {
-                Icon(Icons.Default.Settings, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Default.Settings, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -236,6 +237,7 @@ fun ConversationDrawer(
 private fun DrawerActionRow(
     text: String,
     onClick: () -> Unit,
+    compact: Boolean = false,
     leading: @Composable () -> Unit
 ) {
     Row(
@@ -246,7 +248,8 @@ private fun DrawerActionRow(
             .clip(AppShapeTokens.SettingsGroup)
             .background(MaterialTheme.colorScheme.surfaceContainerLowest)
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 14.dp)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = if (compact) 16.dp else 18.dp, vertical = if (compact) 11.dp else 14.dp)
     ) {
         leading()
         Spacer(Modifier.width(12.dp))

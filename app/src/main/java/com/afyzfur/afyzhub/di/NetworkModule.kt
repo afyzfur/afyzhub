@@ -74,7 +74,7 @@ val networkModule = module {
 
     // 日志存储须为单例：请求在网络层写入，日志页在另一处读取。
     // 传入 filesDir 让失败记录落盘，重启后仍可查看
-    single { RequestLogStore(persistDir = androidContext().filesDir) }
+    single { RequestLogStore(persistDir = androidContext().filesDir, persistenceScope = get<CoroutineScope>()) }
     single<Transport> { HttpTransport(get(), get()) }
 
     single {
