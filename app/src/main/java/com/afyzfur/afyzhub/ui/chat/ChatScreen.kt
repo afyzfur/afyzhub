@@ -683,4 +683,4 @@ internal fun ModelPickerSheet(
     }
 }
 
-private const val DRAWER_WIDTH_FRACTION = 0.76f
+private const val DRAWER_WIDTH_FRACTION = 0.80f

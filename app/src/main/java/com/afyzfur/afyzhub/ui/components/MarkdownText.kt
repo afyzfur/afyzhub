@@ -14,13 +14,25 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.gestures.detectTapGestures
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -93,7 +105,8 @@ fun MarkdownText(
                 )
                 Spacer(Modifier.height(8.dp))
             }
-            MarkdownBlockView(block, color, documentMode, onLinkClick, onLongPress)
+            MarkdownBlockView(block, color, documentMode, onLinkClick, onLongPress,
+                streaming = streaming && index == blocks.lastIndex)
         }
     }
 }
@@ -104,7 +117,8 @@ private fun MarkdownBlockView(
     color: Color,
     documentMode: Boolean = false,
     onLinkClick: ((String) -> Unit)? = null,
-    onLongPress: (() -> Unit)? = null
+    onLongPress: (() -> Unit)? = null,
+    streaming: Boolean = false
 ) {
     // 所有块共用的主题色: 一次取用, 各分支直接传参。
     val linkColor = MaterialTheme.colorScheme.primary
@@ -121,44 +135,14 @@ private fun MarkdownBlockView(
                 lineBreak = androidx.compose.ui.text.style.LineBreak.Simple,
                 hyphens = androidx.compose.ui.text.style.Hyphens.None
             )
-            if (onLinkClick != null) {
-                LinkAwareText(
-                    text = annotated,
-                    color = color,
-                    style = paragraphStyle,
-                    onLinkClick = onLinkClick,
-                    onLongPress = onLongPress
-                )
-            } else {
-                Text(text = annotated, color = color, style = paragraphStyle)
-            }
+            LinkAwareText(text = annotated, color = color, style = paragraphStyle,
+                onLinkClick = onLinkClick, onLongPress = onLongPress, streaming = streaming)
         }
 
-        is MarkdownBlock.Heading -> if (onLinkClick != null) {
-            LinkAwareText(
-                text = block.spans.buildAnnotated(linkColor, codeBackground),
-                color = color,
-                style = if (documentMode) {
-                    when (block.level) {
-                        1 -> MaterialTheme.typography.displaySmall
-                        2 -> MaterialTheme.typography.headlineLarge
-                        3 -> MaterialTheme.typography.titleLarge
-                        else -> MaterialTheme.typography.titleMedium
-                    }
-                } else {
-                    when (block.level) {
-                        1 -> MaterialTheme.typography.headlineMedium
-                        2 -> MaterialTheme.typography.headlineSmall
-                        3 -> MaterialTheme.typography.titleLarge
-                        else -> MaterialTheme.typography.titleMedium
-                    }
-                },
-                onLinkClick = onLinkClick,
-                    onLongPress = onLongPress
-                )
-        } else Text(
+        is MarkdownBlock.Heading -> LinkAwareText(
             text = block.spans.buildAnnotated(linkColor, codeBackground),
             color = color,
+            onLinkClick = onLinkClick, onLongPress = onLongPress, streaming = streaming,
             // 各级差距拉开：原先 titleMedium 与 titleSmall 只差 2sp，
             // 二级与三级标题几乎看不出层级，更新日志里的版本号
             // 与其下的分类标题混成一片。
@@ -180,7 +164,7 @@ private fun MarkdownBlockView(
                     else -> MaterialTheme.typography.titleMedium
                 }
             },
-            fontWeight = FontWeight.Bold
+            fontWeight = if (onLinkClick == null) FontWeight.Bold else null
         )
 
         is MarkdownBlock.CodeBlock -> CodeBlockView(block)
@@ -193,21 +177,9 @@ private fun MarkdownBlockView(
                 color = color,
                 style = MaterialTheme.typography.bodyLarge
             )
-            if (onLinkClick != null) {
-                LinkAwareText(
-                    text = block.spans.buildAnnotated(linkColor, codeBackground),
-                    color = color,
-                    style = MaterialTheme.typography.bodyLarge,
-                    onLinkClick = onLinkClick,
-                    onLongPress = onLongPress
-                )
-            } else {
-                Text(
-                    text = block.spans.buildAnnotated(linkColor, codeBackground),
-                    color = color,
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            }
+            LinkAwareText(text = block.spans.buildAnnotated(linkColor, codeBackground),
+                color = color, style = MaterialTheme.typography.bodyLarge,
+                onLinkClick = onLinkClick, onLongPress = onLongPress, streaming = streaming)
         }
 
         is MarkdownBlock.Table -> MarkdownTableView(
@@ -225,22 +197,10 @@ private fun MarkdownBlockView(
                 modifier = Modifier.width(3.dp).fillMaxHeight()
             ) {}
             Spacer(modifier = Modifier.width(12.dp))
-            if (onLinkClick != null) {
-                LinkAwareText(
-                    text = block.spans.buildAnnotated(linkColor, codeBackground),
-                    color = color.copy(alpha = 0.85f),
-                    style = MaterialTheme.typography.bodyMedium,
-                    onLinkClick = onLinkClick,
-                    onLongPress = onLongPress
-                )
-            } else {
-                Text(
-                    text = block.spans.buildAnnotated(linkColor, codeBackground),
-                    color = color.copy(alpha = 0.85f),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontStyle = FontStyle.Italic
-                )
-            }
+            LinkAwareText(text = block.spans.buildAnnotated(linkColor, codeBackground),
+                color = color.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium,
+                onLinkClick = onLinkClick, onLongPress = onLongPress, streaming = streaming,
+                fontStyle = if (onLinkClick == null) FontStyle.Italic else null)
         }
 
         // 上下留白：分隔线的作用是划分区块，紧贴文字反而像下划线。
@@ -362,32 +322,98 @@ private fun CodeBlockView(block: MarkdownBlock.CodeBlock) {
 }
 
 
-/**
- * 支持链接点击的 Text。
- *
- * 手势用 detectTapGestures 且只声明 onTap：未声明的长按不消费，
- * 外层（如消息长按菜单的 combinedClickable）仍能收到。
- */
+private const val INK_DURATION = 144_000_000L
+private data class InkRun(val start: Int, val end: Int, val born: Long? = null)
+
+/** One clock for the active text block. Only the draw pass observes frame time. */
+@Composable
+private fun Modifier.fadeNewInk(text: String, layout: () -> TextLayoutResult?): Modifier {
+    val seen = rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    var previous by remember { mutableStateOf(text.take(seen.intValue)) }
+    var runs by remember { mutableStateOf(emptyList<InkRun>()) }
+    var now by remember { mutableLongStateOf(0L) }
+    SideEffect {
+        if (previous != text) {
+            // A resolved link or emphasis marker can rewrite the visible text.
+            // Never replay the old paragraph as if it were a newly appended chunk.
+            runs = if (text.startsWith(previous)) runs + InkRun(previous.length, text.length)
+                else emptyList()
+            previous = text
+            seen.intValue = text.length
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            snapshotFlow { runs.isNotEmpty() }.first { it }
+            while (runs.isNotEmpty()) {
+                withFrameNanos { frame ->
+                    now = frame
+                    if (runs.lastOrNull()?.born == null) {
+                        runs = runs.map { if (it.born == null) it.copy(born = frame) else it }
+                    }
+                    val first = runs.firstOrNull()?.born
+                    if (first != null && frame - first >= INK_DURATION) {
+                        runs = runs.dropWhile { frame - (it.born ?: frame) >= INK_DURATION }
+                    }
+                }
+            }
+        }
+    }
+    return drawWithCache {
+        val result = layout()
+        if (result == null || result.layoutInput.text.text != text || runs.isEmpty()) {
+            onDrawWithContent { drawContent() }
+        } else {
+            // Use laid-out glyph ranges, not raw Markdown offsets or arbitrary pixels.
+            val masks = runs.map { it.born to result.getPathForRange(it.start, it.end) }
+            val paint = Paint()
+            val bounds = Rect(Offset.Zero, size)
+            onDrawWithContent {
+                val canvas = drawContext.canvas
+                canvas.saveLayer(bounds, paint)
+                drawContent()
+                for ((born, path) in masks) {
+                    val progress = if (born == null) 0f else ((now - born).toFloat() / INK_DURATION.toFloat()).coerceIn(0f, 1f)
+                    val remaining = 1f - progress
+                    drawPath(path, Color.Black, alpha = 0.6f * remaining * remaining, blendMode = BlendMode.DstOut)
+                }
+                canvas.restore()
+            }
+        }
+    }
+}
+
+/** 链接点击使用当前排版结果，长按交给消息外层。 */
 @Composable
 private fun LinkAwareText(
     text: AnnotatedString,
     color: Color,
     style: androidx.compose.ui.text.TextStyle,
-    onLinkClick: (String) -> Unit,
+    onLinkClick: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
-    onLongPress: (() -> Unit)? = null
+    onLongPress: (() -> Unit)? = null,
+    streaming: Boolean = false,
+    fontWeight: FontWeight? = null,
+    fontStyle: FontStyle? = null
 ) {
-    var layout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+    if (onLinkClick == null && !streaming) {
+        Text(text = text, color = color, style = style, modifier = modifier,
+            fontWeight = fontWeight, fontStyle = fontStyle)
+        return
+    }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     // Keep the gesture detector alive while text grows; hit-test annotations from
     // the same layout that supplied the offset rather than a captured older delta.
     val currentLinkClick by androidx.compose.runtime.rememberUpdatedState(onLinkClick)
-    val currentLongPress by androidx.compose.runtime.rememberUpdatedState(onLongPress)
     Text(
         text = text,
         color = color,
         style = style,
+        fontWeight = fontWeight,
+        fontStyle = fontStyle,
         onTextLayout = { layout = it },
         modifier = modifier
+            .then(if (streaming) Modifier.fadeNewInk(text.text) { layout } else Modifier)
             // 链接点击单独处理，但不消费普通按下/抬起；消息外层负责
             // 统一的点击涟漪和长按，保证 AI 正文与用户消息节奏一致。
             .pointerInput(Unit) {
@@ -400,7 +426,8 @@ private fun LinkAwareText(
                         val hit = result.layoutInput.text.getStringAnnotations(position, position)
                             .firstOrNull { it.tag == URL_TAG }
                         if (hit != null) {
-                            currentLinkClick(hit.item)
+                            val open = currentLinkClick ?: continue
+                            open(hit.item)
                             up.consume()
                         }
                     }

@@ -153,6 +153,45 @@ class FloatingAndReasoningTest {
         compose.onNodeWithText("测试会话", substring = true).assertExists()
     }
 
+    @Test fun newTextFadesWithoutDimmingEarlierGlyphsOrMovingTheLine() {
+        var text by mutableStateOf("旧旧")
+        var streaming by mutableStateOf(true)
+        compose.setContent { MaterialTheme {
+            Box(Modifier.width(260.dp).background(Color.White).testTag("ink")) {
+                com.afyzfur.afyzhub.ui.components.MarkdownText(text, Color.Black, streaming = streaming)
+            }
+        } }
+        val ink = compose.onNodeWithTag("ink")
+        fun darkness(from: Int, to: Int): Float {
+            val pixels = ink.captureToImage().toPixelMap()
+            var result = 0f
+            for (x in from until to) for (y in 0 until pixels.height) result += 1f - pixels[x,y].red
+            return result
+        }
+        compose.mainClock.advanceTimeBy(250)
+        val width = compose.onNodeWithText("旧旧").fetchSemanticsNode().boundsInRoot.width.toInt()
+        val old = darkness(0, width)
+        assertTrue(old > 0f)
+        val height = ink.fetchSemanticsNode().boundsInRoot.height
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { text += "新新" }
+        compose.mainClock.advanceTimeBy(32)
+        val start = darkness(width, width * 2)
+        compose.runOnIdle { text += "字字" }
+        compose.mainClock.advanceTimeBy(64)
+        val middle = darkness(width, width * 2)
+        assertEquals(old, darkness(0, width), 1f)
+        assertEquals(height, ink.fetchSemanticsNode().boundsInRoot.height, 0.1f)
+        compose.runOnIdle { streaming = false }
+        compose.mainClock.advanceTimeByFrame()
+        val end = darkness(width, width * 2)
+        assertTrue("Expected gradual reveal: $start, $middle, $end", start > 0f && start < middle && middle < end)
+        val completed = darkness(0, width * 3)
+        compose.mainClock.advanceTimeBy(250)
+        assertEquals(completed, darkness(0, width * 3), 1f)
+        compose.mainClock.autoAdvance = true
+    }
+
     @Test fun streamingBurstRevealsInStepsAndCompletionImmediatelyShowsFullAnswer() {
         val burst = "这是模型持续返回的中文回答，包含 emoji 😀，并且不会丢失任何文字。"
         var message by mutableStateOf(Message(8, 1, "首段", "assistant", status = "sending", createdAt = 0))
@@ -242,25 +281,53 @@ class FloatingAndReasoningTest {
 
     @Test fun drawerEndsRemainReachableBetweenFixedPanels() {
         val rows = List(24) { ConversationItem(it.toLong(), "标题 $it", 100L - it, "简介", null) }
+        var created = 0
+        var picked = 0
+        var opened = 0
         compose.setContent { MaterialTheme {
-            ConversationDrawer(rows, null, "test", ChatAppearance(), onConversationClick = {},
-                onNewConversation = {}, onDeleteConversation = {}, onSettingsClick = {}, onModelClick = {})
+            ConversationDrawer(rows, null, "qwen-" + "long-model-name-".repeat(8), ChatAppearance(),
+                onConversationClick = {}, onNewConversation = { created++ }, onDeleteConversation = {},
+                onSettingsClick = { opened++ }, onModelClick = { picked++ },
+                modifier = Modifier.width(300.dp).background(Color.Magenta))
         } }
         fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
         val top = bounds("drawer-top")
         val bottom = bounds("drawer-bottom")
         val actions = compose.onAllNodes(hasAnyAncestor(hasTestTag("drawer-bottom")) and hasClickAction())
         actions.assertCountEquals(2)
-        val model = actions[0].fetchSemanticsNode().boundsInRoot
-        val settings = actions[1].fetchSemanticsNode().boundsInRoot
-        assertEquals(with(compose.density) { 8.dp.toPx() }, settings.top - model.bottom, 1.5f)
+        val model = bounds("drawer-model")
+        val settings = bounds("drawer-settings")
+        val buttonSize = with(compose.density) { 48.dp.toPx() }
+        assertEquals(with(compose.density) { 10.dp.toPx() }, settings.left - model.right, 1.5f)
         val search = bounds("drawer-search")
         val groups = bounds("drawer-groups")
-        assertTrue(groups.left - search.right >= with(compose.density) { 14.dp.toPx() })
-        assertEquals(with(compose.density) { 32.dp.toPx() }, search.width, 1.5f)
-        assertEquals(with(compose.density) { 40.dp.toPx() }, model.height, 1.5f)
+        assertTrue(groups.left >= search.right - 1f)
+        for (tag in listOf("drawer-search", "drawer-groups")) {
+            assertEquals(buttonSize, bounds(tag).width, 1.5f)
+            val pixels = compose.onNodeWithTag(tag).captureToImage().toPixelMap()
+            assertEquals(Color.Magenta, pixels[pixels.width / 2, pixels.height / 5])
+        }
+        assertEquals(buttonSize, model.height, 1.5f)
         assertEquals(model.height, settings.height, 1f)
-        assertEquals(model.left, settings.left, 1f)
+        assertEquals(settings.width, settings.height, 1f)
+        assertEquals(model.center.y, settings.center.y, 1f)
+        val create = bounds("drawer-new")
+        val fill = compose.onNodeWithTag("drawer-new").captureToImage().toPixelMap()
+        assertEquals(androidx.compose.material3.lightColorScheme().primaryContainer, fill[fill.width / 8, fill.height / 2])
+        val first = bounds("conversation-row-0")
+        assertEquals(first.left, create.left, 1f)
+        assertEquals(first.right, create.right, 1f)
+        assertEquals(first.left, model.left, 1f)
+        assertEquals(first.right, settings.right, 1f)
+        val label = compose.onNodeWithTag("drawer-new-label", true).fetchSemanticsNode().boundsInRoot
+        val plus = compose.onNodeWithTag("drawer-new-icon", true).fetchSemanticsNode().boundsInRoot
+        assertEquals(create.center.x, (plus.left + label.right) / 2f, 1.5f)
+        assertEquals(with(compose.density) { 8.dp.toPx() }, bounds("conversation-row-1").top - first.bottom, 1.5f)
+        assertTrue(first.height >= with(compose.density) { 64.dp.toPx() })
+        compose.onNodeWithTag("drawer-new").performClick()
+        compose.onNodeWithTag("drawer-model").performClick()
+        compose.onNodeWithTag("drawer-settings").performClick()
+        compose.runOnIdle { assertEquals(listOf(1,1,1), listOf(created,picked,opened)) }
         assertTrue(bounds("conversation-row-0").top >= top.bottom)
         compose.onNodeWithTag("drawer-list").performScrollToNode(hasTestTag("conversation-row-23"))
         compose.onNodeWithTag("conversation-row-23").assertIsDisplayed()

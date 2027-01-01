@@ -28,16 +28,22 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.filled.Search
 import com.afyzfur.afyzhub.ui.components.IconFolder
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,14 +60,7 @@ import com.afyzfur.afyzhub.ui.components.ModelIcon
 import com.afyzfur.afyzhub.ui.components.UserAvatar
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 
-/**
- * 抽屉内容：分组会话列表 + 底部入口。
- *
- * 阶段 4 相比阶段 2 的差别：
- * - 会话按时间分组，组标题用强调色（见 ConversationGrouping.kt）
- * - 列表项加末条消息摘要。参考对象仅显示标题，相邻的相似会话无法区分
- * - 底部增加当前助手行。目前助手体系尚未落地，暂显示当前模型
- */
+/** 分组会话列表，顶部固定新建入口，底部为模型与设置工具栏。 */
 @Composable
 fun ConversationDrawer(
     conversations: List<ConversationItem>,
@@ -105,27 +104,28 @@ fun ConversationDrawer(
 
     Column(modifier = modifier.fillMaxSize()) {
 
-        val iconButton = Modifier.size(48.dp).padding(8.dp).clip(AppShapeTokens.CircleButton)
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest, AppShapeTokens.CircleButton)
-        Spacer(Modifier.height(6.dp))
-        Column(Modifier.fillMaxWidth().testTag("drawer-top"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val colors = MaterialTheme.colorScheme
+        val iconButton = Modifier.size(48.dp)
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxWidth().testTag("drawer-top"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 14.dp, end = 6.dp)
+                modifier = Modifier.padding(start = 16.dp, end = 6.dp)
             ) {
                 if (appearance.showAvatars && appearance.showUserAvatar) {
-                    UserAvatar(appearance = appearance, size = 30.dp)
-                    Spacer(Modifier.size(8.dp))
+                    UserAvatar(appearance = appearance, size = 36.dp)
+                    Spacer(Modifier.size(10.dp))
                 }
-                Text("AfyzHub", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                Text("AfyzHub", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                    fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.onSurface)
                 IconButton(modifier = iconButton.testTag("drawer-search"), onClick = { searching = !searching }) {
-                    Icon(Icons.Default.Search, modifier = Modifier.size(18.dp),
+                    Icon(Icons.Default.Search, modifier = Modifier.size(22.dp),
                         contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a89c91c27ebe),
                         tint = if (searching) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(modifier = iconButton.testTag("drawer-groups"), onClick = { showGroupSheet = true }) {
-                    Icon(IconFolder, modifier = Modifier.size(18.dp),
+                    Icon(IconFolder, modifier = Modifier.size(22.dp),
                         contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ca99aa479c5d),
                         tint = if (groupFilter != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -139,11 +139,20 @@ fun ConversationDrawer(
             groupFilter?.let { name ->
                 GroupFilterChip(group = name, onClear = { groupFilter = null })
             }
-            DrawerActionRow(
-                text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_b3e55858d9d4),
-                onClick = onNewConversation
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    .clip(AppShapeTokens.Pill).background(colors.primaryContainer)
+                    .testTag("drawer-new").clickable(role = Role.Button, onClick = onNewConversation)
+                    .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
             ) {
-                Icon(Icons.Default.Add, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Default.Add, null, Modifier.size(21.dp).testTag("drawer-new-icon"),
+                    tint = colors.onPrimaryContainer)
+                Spacer(Modifier.width(8.dp))
+                Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_b3e55858d9d4),
+                    modifier = Modifier.testTag("drawer-new-label"), style = MaterialTheme.typography.labelLarge,
+                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onPrimaryContainer)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -168,13 +177,9 @@ fun ConversationDrawer(
                 item(key = "header-${group.label}") {
                     Text(
                         text = group.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(
-                            start = 28.dp,
-                            top = 10.dp,
-                            bottom = 4.dp
-                        )
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 33.dp, top = 16.dp, bottom = 6.dp)
                     )
                 }
 
@@ -209,16 +214,26 @@ fun ConversationDrawer(
 
         Spacer(Modifier.height(8.dp))
 
-        Column(Modifier.fillMaxWidth().testTag("drawer-bottom"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DrawerActionRow(modelLabel, onModelClick) { ModelIcon(modelName = modelLabel, size = 19.dp) }
-            DrawerActionRow(
-                text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7debf9cb0372),
-                onClick = onSettingsClick
-            ) {
-                Icon(Icons.Default.Settings, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("drawer-bottom"),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            val control = Modifier.clip(AppShapeTokens.Pill).background(colors.surfaceContainerLowest)
+            Row(Modifier.weight(1f).then(control).testTag("drawer-model").clickable(role = Role.Button, onClick = onModelClick)
+                .heightIn(min = 48.dp).padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                ModelIcon(modelName = modelLabel, size = 22.dp, bare = true)
+                Text(modelLabel, modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                    style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, color = colors.onSurface)
+                Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+            }
+            IconButton(modifier = Modifier.size(48.dp).then(control).testTag("drawer-settings"),
+                onClick = onSettingsClick) {
+                Icon(Icons.Default.Settings,
+                    contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7debf9cb0372),
+                    modifier = Modifier.size(22.dp), tint = colors.onSurface)
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(14.dp))
     }
 
     if (showGroupSheet) {
@@ -232,34 +247,24 @@ fun ConversationDrawer(
         )
     }
 }
-/** 抽屉内的操作行 */
+
+/** Fade only the clipped end of scrollable text, never the selected row or its ripple. */
 @Composable
-private fun DrawerActionRow(
-    text: String,
-    onClick: () -> Unit,
-    leading: @Composable () -> Unit
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp)
-            .clip(AppShapeTokens.SettingsGroup)
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-            .clickable(onClick = onClick)
-            .heightIn(min = 40.dp)
-            .padding(horizontal = 14.dp, vertical = 9.dp)
-    ) {
-        leading()
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+private fun Modifier.readableLine(expanded: Boolean): Modifier {
+    if (expanded) return this
+    val scroll = rememberScrollState()
+    return graphicsLayer {
+        compositingStrategy = if (scroll.canScrollForward) CompositingStrategy.Offscreen else CompositingStrategy.Auto
     }
+        .drawWithCache {
+            val edge = minOf(size.width / 3, 16.dp.toPx())
+            val fade = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black),
+                startX = size.width - edge, endX = size.width)
+            onDrawWithContent {
+                drawContent()
+                if (scroll.canScrollForward && edge > 0f) drawRect(fade, blendMode = BlendMode.DstOut)
+            }
+        }.horizontalScroll(scroll)
 }
 
 /**
@@ -293,7 +298,7 @@ private fun ConversationRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 3.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
             .clip(AppShapeTokens.SettingsGroup)
             .background(
                 if (selected) MaterialTheme.colorScheme.secondaryContainer
@@ -305,7 +310,7 @@ private fun ConversationRow(
                 onLongClick = { showSheet = true }
             )
             .heightIn(min = 48.dp)
-            .padding(horizontal = 15.dp, vertical = 9.dp)
+            .padding(horizontal = 17.dp, vertical = 13.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (conversation.pinned) {
@@ -318,13 +323,13 @@ private fun ConversationRow(
             }
             Text(
                 text = com.afyzfur.afyzhub.domain.usecase.limitConversationText(conversation.title, 15),
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
+                fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                 color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                 maxLines = if (selected) Int.MAX_VALUE else 1,
                 softWrap = selected,
                 overflow = TextOverflow.Clip,
-                modifier = Modifier.weight(1f).testTag("conversation-title-${conversation.id}")
-                    .then(if (selected) Modifier else Modifier.horizontalScroll(rememberScrollState()))
+                modifier = Modifier.weight(1f).testTag("conversation-title-${conversation.id}").readableLine(selected)
             )
         }
         val previewSource = conversation.note?.takeIf { it.isNotBlank() }
@@ -332,16 +337,15 @@ private fun ConversationRow(
             ?: conversation.lastMessage
         previewSource?.let { raw ->
             val summary = remember(raw) { com.afyzfur.afyzhub.domain.usecase.limitConversationText(previewOf(raw), 30) }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 text = summary,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall, fontSize = 13.sp,
                 color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = if (selected) Int.MAX_VALUE else 1,
                 softWrap = selected,
                 overflow = TextOverflow.Clip,
-                modifier = Modifier.fillMaxWidth().testTag("conversation-summary-${conversation.id}")
-                    .then(if (selected) Modifier else Modifier.horizontalScroll(rememberScrollState()))
+                modifier = Modifier.fillMaxWidth().testTag("conversation-summary-${conversation.id}").readableLine(selected)
             )
         }
         if (summarizing) Text("正在重新总结…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
