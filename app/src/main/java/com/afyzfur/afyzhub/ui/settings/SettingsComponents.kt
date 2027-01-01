@@ -55,7 +55,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextRange
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -214,18 +215,17 @@ fun SettingsTextFieldItem(
         // 没有任何一次需要反向覆盖本地。真正需要重建的只有换了编辑对象
         // （切换配置组、换一条会话），而那由 identityKey 标识。
         var field by remember(identityKey) {
-            mutableStateOf(TextFieldValue(value, TextRange(value.length)))
+            mutableStateOf(TextFieldValue(value))
         }
         var editing by remember(identityKey) { mutableStateOf(false) }
         LaunchedEffect(identityKey, value, editing) {
             if (!editing && field.text != value) {
-                field = TextFieldValue(value, TextRange(value.length))
+                field = TextFieldValue(value)
             }
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerLow, AppShapeTokens.InputField)
+            modifier = Modifier.fillMaxWidth().editorSurface(editing)
                 .heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -443,7 +443,7 @@ internal fun <T> SettingsDropdownControl(
                     maxLines = if (fullWidth) Int.MAX_VALUE else 1
                 )
                 Spacer(Modifier.width(6.dp))
-                Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp))
+                Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp).rotate(if (expanded) 180f else 0f), tint = MaterialTheme.colorScheme.primary)
             }
         }
         if (expanded) {
@@ -641,4 +641,23 @@ fun SettingsPageHeader(
             color = MaterialTheme.colorScheme.onSurface
         )
     }
+}
+
+
+@Composable
+internal fun Modifier.editorSurface(focused: Boolean): Modifier {
+    val colors = MaterialTheme.colorScheme
+    val shape = AppShapeTokens.InputField
+    return clip(shape).background(if (focused) colors.surfaceContainerHigh else colors.surfaceContainer)
+        .border(1.dp, if (focused) colors.primary.copy(alpha = 0.74f) else colors.outline.copy(alpha = 0.38f), shape)
+}
+
+@Composable
+internal fun editorColors() = MaterialTheme.colorScheme.let { colors ->
+    androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = colors.surfaceContainerHigh,
+        unfocusedContainerColor = colors.surfaceContainer,
+        focusedBorderColor = colors.primary.copy(alpha = 0.74f),
+        unfocusedBorderColor = colors.outline.copy(alpha = 0.45f)
+    )
 }

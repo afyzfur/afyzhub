@@ -30,12 +30,12 @@ fun PromptTextFieldItem(
 ) {
     key(profileId, groupId, field) {
         var attached by remember { mutableStateOf(true) }
-        var draft by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+        var draft by remember { mutableStateOf(TextFieldValue(value)) }
         var focused by remember { mutableStateOf(false) }
         var dirty by remember { mutableStateOf(false) }
         LaunchedEffect(value, focused) {
             if (draft.text == value) dirty = false
-            else if (!dirty && !focused) draft = TextFieldValue(value, TextRange(value.length))
+            else if (!dirty && !focused) draft = TextFieldValue(value)
         }
         DisposableEffect(Unit) {
             onDispose {
@@ -70,9 +70,7 @@ fun PromptTextFieldItem(
                     focused = it.isFocused
                 }.keepEditorVisible(),
                 decorationBox = { inner ->
-                    val background = if (singleLine) Modifier else Modifier
-                        .background(if (focused) colors.surfaceContainerHigh else colors.surfaceContainerLow, AppShapeTokens.InputField)
-                        .padding(12.dp)
+                    val background = Modifier.editorSurface(focused).padding(12.dp)
                     Box(Modifier.fillMaxWidth().then(background)) {
                         if (draft.text.isEmpty()) Text(placeholder, style = style, color = colors.onSurfaceVariant)
                         inner()

@@ -83,7 +83,7 @@ internal class UiSettingsStore(private val dataStore: DataStore<Preferences>, sc
             messageDisplay = MessageDisplayOptions(
                 showTimestamp = prefs[showTimestampKey] ?: true,
                 showActions = prefs[showActionsKey] ?: true,
-                showModelName = prefs[showModelNameKey] ?: false,
+                showModelName = prefs[showModelNameKey] ?: true,
                 showTokenUsage = prefs[showTokenUsageKey] ?: true,
                 showSpeed = prefs[showSpeedKey] ?: false,
                 showLatency = prefs[showLatencyKey] ?: false,

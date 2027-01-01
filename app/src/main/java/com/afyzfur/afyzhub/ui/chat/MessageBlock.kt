@@ -23,6 +23,10 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.ui.geometry.Offset
@@ -104,27 +108,34 @@ fun MessageBlock(
     thinkingOpacity: Float = appearance.thinkingOpacity,
     bodyOpacity: Float = appearance.bodyOpacity,
     infoOpacity: Float = appearance.infoOpacity,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    footer: (@Composable () -> Unit)? = null
 ) {
     val fromUser = message.isFromUser
     val style = if (fromUser) appearance.userBubble else appearance.assistantBubble
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        // 用户消息整体靠右，助手靠左
-        horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.Start
-    ) {
-        // 助手头像在消息左侧
-        if (appearance.showAvatars && appearance.showAssistantAvatar && !fromUser) {
-            MessageAvatar(
-                appearance = appearance,
-                fromUser = false,
-                providerLabel = providerLabel,
-                modelName = message.model,
-                sending = message.isSending
-            )
-            Spacer(Modifier.size(8.dp))
+    Column(modifier.fillMaxWidth()) {
+        if (!fromUser) {
+            val avatar = appearance.showAssistantAvatar
+            val model = message.model?.takeIf { displayOptions.showModelName && it.isNotBlank() }
+            if (avatar || model != null || displayOptions.showTimestamp) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("reply-header"), verticalAlignment = Alignment.CenterVertically) {
+                    if (avatar) {
+                        MessageAvatar(appearance, false, providerLabel, message.model, message.isSending)
+                        Spacer(Modifier.size(9.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        if (model != null) Text(model, Modifier.reserveHorizontalTouch().horizontalScroll(rememberScrollState()),
+                            fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+                        if (displayOptions.showTimestamp) Text(remember(message.createdAt) {
+                            java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(message.createdAt))
+                        }, fontSize = 12.sp, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
         }
 
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.Start) {
         Column(
             horizontalAlignment = if (fromUser) Alignment.End else Alignment.Start,
             // 一律用 weight 让正文占据剩余空间，而不是让它按内容取宽。
@@ -136,7 +147,7 @@ fun MessageBlock(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .then(
-                    if (!fromUser && (style == BubbleStyle.PLAIN || message.content.contains("afyzhub-image:"))) {
+                    if (!fromUser) {
                         Modifier.fillMaxWidth()
                     } else {
                         Modifier.widthIn(max = 320.dp)
@@ -168,7 +179,8 @@ fun MessageBlock(
             if (!message.isFailed && !message.isSending) {
                 MessageMetaRow(
                     message = message,
-                    options = displayOptions,
+                    options = if (fromUser) displayOptions else displayOptions.copy(showTimestamp = false, showModelName = false),
+                    separateCache = footer != null,
                     modifier = Modifier.padding(top = 8.dp),
                     contrastBackground = !fromUser || appearance.hasBackgroundImage,
                     opacity = infoOpacity
@@ -186,6 +198,8 @@ fun MessageBlock(
                 modelName = message.model
             )
         }
+        }
+        if (!message.isSending) footer?.invoke()
     }
 }
 @Composable
@@ -262,30 +276,6 @@ private fun MessageBody(
         }
     }
 
-    // 长按挂在正文容器上而非整行：整行包含头像与空白区域，
-    // 在那些位置长按弹菜单会显得没有指向性。
-    //
-    // 正文内部的 LinkAwareText 已自带长按处理(它的 pointerInput 先于
-    // 本层收到事件, 且实测可用), 因此这里只保留 combinedClickable——
-    // 涟漪反馈由它提供。此前额外叠加的 pointerInput 长按兜底会把按下
-    // 事件先行消费, 正是"点击特效消失"的元凶, 已移除。
-    // 显式传 indication 确保涟漪始终可见(不受主题/Surface 影响)
-    // 手势与 backup_good 中用户确认可用的版本一致: 不显式指定
-    // interactionSource / indication, 全部交回 material3 默认值。
-    // 之前显式传 indication(bounded) 反而把涟漪画成了不贴合气泡的圈。
-    val longPress = Modifier.combinedClickable(
-        // 显式 bounded 涟漪: 与上方 clip 配合, 让反馈严格限制在气泡圆角内。
-        // 不依赖主题默认值——默认在部分版本会退化成无边界圆形。
-        indication = androidx.compose.material3.ripple(bounded = true),
-        interactionSource = remember {
-            androidx.compose.foundation.interaction.MutableInteractionSource()
-        },
-        // 单击不做事，但必须提供——combinedClickable 要求有 onClick。
-        // 传空 lambda 的副作用是正文会有涟漪反馈，
-        // 这反而提示了"这里可以按"
-        onClick = {},
-        onLongClick = onLongPress
-    )
 
     // 思考/搜索块按出现顺序独立成栏, 与正式回答是并列关系。
     // 两次思考+一次搜索 = 三个条, 段落先后与模型实际行为一致
@@ -332,19 +322,12 @@ private fun MessageBody(
                 AppShapeTokens.AssistantMessage
             }
         ) {
-            Box(
-                modifier = Modifier.clip(if (fromUser) AppShapeTokens.UserMessage else AppShapeTokens.AssistantMessage)
-                    .then(longPress)
-                    .padding(horizontal = 18.dp, vertical = 13.dp)
-            ) {
+            SelectionContainer(modifier = Modifier.padding(horizontal = 18.dp, vertical = 13.dp)) {
                 content(text)
             }
         }
-
-        // 助手侧撑满宽度让代码块与表格完整展开；用户侧不撑满，
-        // 否则容器占满整行后文本会从左边缘开始排，与靠右的意图相反
-        BubbleStyle.PLAIN -> Box(
-            modifier = if (fromUser) longPress else Modifier.fillMaxWidth().then(longPress)
+        BubbleStyle.PLAIN -> SelectionContainer(
+            modifier = if (fromUser) Modifier else Modifier.fillMaxWidth()
         ) {
             content(text)
         }
@@ -379,7 +362,7 @@ private fun MessageAvatar(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             // 同 UserAvatar：requiredSize 防止被正文挤压变形
-            .requiredSize(32.dp)
+            .requiredSize(36.dp)
             .clip(CircleShape)
     ) {
         if (useCustom) {
@@ -389,14 +372,14 @@ private fun MessageAvatar(
                 contentDescription = null,
                 // 与设置页缩略图用同一个值，两处看到的效果才一致
                 blur = appearance.avatarBlur,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(36.dp)
             )
         } else {
             val known = remember(modelName) { matchModelIcon(modelName.orEmpty()) != null }
             if (sending && !known) {
-                Icon(Icons.Default.SmartToy, "AI 助手", Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onSurface)
+                Icon(Icons.Default.SmartToy, "AI 助手", Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurface)
             } else {
-                ModelIcon(modelName = modelName ?: providerLabel, size = 28.dp, bare = true,
+                ModelIcon(modelName = modelName ?: providerLabel, size = 36.dp, bare = true,
                     modifier = Modifier.testTag("assistant-model-$modelName"))
             }
         }
@@ -418,21 +401,17 @@ private fun FailedMessage(
 ) {
     Surface(
         color = MaterialTheme.colorScheme.errorContainer,
-        shape = AppShapeTokens.AssistantMessage,
-        // clip 在 combinedClickable 之前，涟漪才会跟随气泡圆角
-        modifier = Modifier
-            .clip(AppShapeTokens.AssistantMessage)
-            .combinedClickable(
-                onClick = {},
-                onLongClick = onLongPress
-            )
+        shape = AppShapeTokens.AssistantMessage
     ) {
-        Text(
-            text = message.content,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onErrorContainer,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-        )
+        val attachments = remember(message.content) { ChatImages.attachments(message.content) }
+        Column(horizontalAlignment = Alignment.End) {
+            if (attachments.isNotEmpty()) MessageAttachments(attachments, true, onLongPress)
+            val text = ChatImages.text(message.content)
+            if (text.isNotBlank()) SelectionContainer {
+                Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+            }
+        }
     }
 
     Row(verticalAlignment = Alignment.CenterVertically) {

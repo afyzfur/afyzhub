@@ -136,6 +136,68 @@ class ChatRepositoryImplTest {
         com.afyzfur.afyzhub.data.remote.provider.WebSearchService(NoopTransport)
     )
 
+    @Test fun conversationModelUsesBoundCredentialsAndLeavesDefaultAloneUntilSend() = runTest {
+        val raw = object : androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> {
+            override val data = kotlinx.coroutines.flow.MutableStateFlow(androidx.datastore.preferences.core.emptyPreferences())
+            override suspend fun updateData(transform: suspend (androidx.datastore.preferences.core.Preferences) -> androidx.datastore.preferences.core.Preferences) =
+                transform(data.value).also { data.value = it }
+        }
+        val store = com.afyzfur.afyzhub.data.settings.SettingsRepository(raw, backgroundScope)
+        val a = com.afyzfur.afyzhub.domain.model.ApiProfile("a", "A", apiKey = "test-a", model = "same", cachedModels = listOf("same", "other"), streamEnabled = false)
+        val b = a.copy(id = "b", apiKey = "test-b")
+        store.saveProfiles(com.afyzfur.afyzhub.domain.model.ApiProfileStore(listOf(a,b), "a"))
+        val client = RecordingClient()
+        fun reopen() = ChatRepositoryImpl(conversationDao, messageDao, ChatClientRegistry(mapOf(a.provider to client)), store,
+            com.afyzfur.afyzhub.data.remote.provider.WebSearchService(NoopTransport))
+        val repo = reopen()
+        val first = repo.createConversation("A")
+        repo.selectModel(null, "b", "same")
+        val second = repo.createConversation("B")
+        assertEquals("a", reopen().conversationSettings(first).first()?.parameterBindingKey)
+        assertEquals("b", store.current().parameterBindingKey)
+        repo.sendMessage(first, "hello").getOrThrow()
+        assertEquals("test-a", client.usedSettings?.apiKey)
+        assertEquals("a", store.current().parameterBindingKey)
+        assertEquals("test-b", repo.conversationSettings(second).first()?.apiKey)
+        store.saveProfiles(com.afyzfur.afyzhub.domain.model.ApiProfileStore(listOf(a), "a"))
+        assertEquals(null, repo.conversationSettings(second).first())
+        assertTrue(repo.sendMessage(second, "blocked").isFailure)
+    }
+
+    @Test fun nestedRepliesReopenTheirOwnHistoryAndNeverLeakToRequests() = runTest {
+        val client = RecordingClient("第一版")
+        val repo = repository(client)
+        val id = newConversation()
+        val one = repo.sendMessage(id, "问题").getOrThrow()
+        val nested = repo.sendMessage(id, "仅甲").getOrThrow()
+        val alt = repo.regenerate(nested.id).getOrThrow()
+        val other = RecordingClient("第二版")
+        val reopened = repository(other)
+        val two = reopened.regenerate(one.id).getOrThrow()
+        assertEquals(listOf("问题"), other.completeTurns!!.map { it.content })
+        reopened.sendMessage(id, "仅乙").getOrThrow()
+        assertEquals(listOf("问题", "第二版", "仅乙"), other.completeTurns!!.map { it.content })
+        repo.selectVersion(one.id)
+        suspend fun path() = repo.getMessagesByConversationId(id).first()
+        assertEquals(alt.id, path().last().id)
+        assertEquals(listOf(one.id, two.id), path()[1].versions)
+        assertEquals(listOf(nested.id, alt.id), path().last().versions)
+        val removed = repo.rollbackTo(path()[2].id)
+        assertEquals(one.id, path().last().id)
+        repo.restoreMessages(removed)
+        assertEquals(alt.id, path().last().id)
+        repo.selectVersion(two.id)
+        assertEquals("仅乙", path()[2].content)
+        val failed = repository(RecordingClient(error = IOException("failed")))
+        assertTrue(failed.regenerate(two.id).isFailure)
+        assertEquals("仅乙", path()[2].content)
+        assertFalse(path().first().isFailed)
+        val before = path()
+        reopened.translate(two.id)
+        assertEquals(listOf("第二版"), other.completeTurns!!.filter { it.role == "user" }.map { it.content })
+        assertEquals(before, path())
+    }
+
     @Test fun firstDeltaIsObservableBeforeCompletionWithAndWithoutSearch() = runTest {
         for (search in listOf(false, true)) {
             val id = newConversation()

@@ -83,6 +83,10 @@ class ChatViewModel(
     private var messagesJob: Job? = null
 
     fun loadMessages(conversationId: Long) {
+        if (currentConversationId != conversationId) {
+            dismissUndo()
+            _messages.value = emptyList()
+        }
         currentConversationId = conversationId
         messagesJob?.cancel()
 
@@ -110,6 +114,7 @@ class ChatViewModel(
     fun clearMessages() {
         messagesJob?.cancel()
         messagesJob = null
+        if (currentConversationId != -1L) dismissUndo()
         currentConversationId = -1L
         _messages.value = emptyList()
         _error.value = null
@@ -132,6 +137,7 @@ class ChatViewModel(
         val text = content.trim()
         if (text.isEmpty() || _isLoading.value || sendJob?.isCompleted == false) return
 
+        dismissUndo()
         // 立即置位，防止连续点击发送在协程启动前穿透上面的判断
         _isLoading.value = true
         _sendPhase.value = SendPhase.CONNECTING
@@ -205,12 +211,13 @@ class ChatViewModel(
         if (!needTitle || com.afyzfur.afyzhub.data.image.ChatImages.ids(replyContent).isNotEmpty()) return // Image replies must never launch additional paid model requests.
         metadataJobs[conversationId]?.cancel()
         metadataJobs[conversationId] = viewModelScope.launch {
+            val bound = repository.conversationSettings(conversationId).first() ?: return@launch
             val original = repository.getConversationItems().first().firstOrNull { it.id == conversationId } ?: return@launch
             // 标题与总结各自独立请求，并行发出：串行会让总结
             // 白等一次网络往返，两件事本无依赖
             val titleJob = if (needTitle) {
                 launch {
-                    val title = generateTitleUseCase.title(userText)
+                    val title = generateTitleUseCase.title(userText, bound)
                     val latest = repository.getConversationItems().first().firstOrNull { it.id == conversationId }
                     if (latest?.title == original.title) repository.renameConversation(conversationId, title)
                 }
@@ -218,7 +225,7 @@ class ChatViewModel(
 
             // 先取已有总结，新总结在其基础上合并——否则多轮
             // 对话的总结只反映最后一轮
-            generateTitleUseCase.summary(userText, replyContent)?.let { summary ->
+            generateTitleUseCase.summary(userText, replyContent, bound = bound)?.let { summary ->
                 val latest = repository.getConversationItems().first().firstOrNull { it.id == conversationId }
                 if (latest != null && latest.summary == original.summary && latest.note == original.note) {
                     repository.updateSummary(conversationId, summary)
@@ -250,7 +257,8 @@ class ChatViewModel(
                     _metadataError.value = "此对话还没有可总结的用户消息"
                     return@launch
                 }
-                val generated = generateTitleUseCase.conversation(text)
+                val bound = repository.conversationSettings(conversationId).first()
+                val generated = bound?.let { generateTitleUseCase.conversation(text, it) }
                 if (generated == null) {
                     _metadataError.value = "未能生成标题和简介，请检查模型、网络与额度后重试；原内容未更改"
                     return@launch
@@ -316,8 +324,21 @@ class ChatViewModel(
         }
     }
 
+    fun selectVersion(id: Long) {
+        if (!canSubmitMessage()) return
+        dismissUndo()
+        viewModelScope.launch { repository.selectVersion(id) }
+    }
+
+    suspend fun translate(id: Long): String = repository.translate(id)
+
     fun deleteMessage(messageId: Long) {
-        viewModelScope.launch { repository.deleteMessage(messageId) }
+        if (!canSubmitMessage()) return
+        viewModelScope.launch {
+            val removed = repository.deleteMessage(messageId)
+            if (removed.isEmpty()) _error.value = "该提问有多个回复版本，请先删除不需要的版本"
+            else offerUndo(removed)
+        }
     }
 
     /**
@@ -353,6 +374,7 @@ class ChatViewModel(
 
     /** 撤回上一次删除，把消息原样插回。 */
     fun undoRemoval() {
+        if (!canSubmitMessage()) return
         val pending = _undoable.value ?: return
         undoTimerJob?.cancel()
         _undoable.value = null
@@ -383,6 +405,7 @@ class ChatViewModel(
     ) {
         val text = content.trim()
         if (text.isEmpty() || _isLoading.value || sendJob?.isCompleted == false) return
+        if (_messages.value.none { it.id == messageId && it.isFromUser }) return
         _isLoading.value = true
         _sendPhase.value = SendPhase.CONNECTING
         sendJob = viewModelScope.launch {
@@ -420,7 +443,8 @@ class ChatViewModel(
 
     /** 重新生成某条助手回复。与发送共用忙碌状态与暂停能力。 */
     fun regenerate(messageId: Long) {
-        if (_isLoading.value) return
+        if (!canSubmitMessage()) return
+        dismissUndo()
         _isLoading.value = true
         _sendPhase.value = SendPhase.CONNECTING
 

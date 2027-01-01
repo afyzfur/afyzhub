@@ -31,13 +31,13 @@ class GenerateTitleUseCase(
      *
      * 失败时回退到 [fallbackTitle]。
      */
-    suspend fun title(firstMessage: String): String {
+    suspend fun title(firstMessage: String, bound: com.afyzfur.afyzhub.data.settings.AppSettings? = null): String {
         val local = fallbackTitle(firstMessage)
         val trimmed = firstMessage.trim()
         if (trimmed.isEmpty()) return local
 
         return runCatching {
-            val settings = settingsProvider.current()
+            val settings = bound ?: settingsProvider.current()
             if (settings.apiKey.isBlank() || settings.imageGeneration.resolved(settings.provider, settings.model, settings.baseUrl) != null) return local
 
             val result = clientRegistry.clientFor(settings.provider).complete(
@@ -60,12 +60,13 @@ class GenerateTitleUseCase(
     suspend fun summary(
         userMessage: String,
         assistantReply: String,
-        previousSummary: String? = null
+        previousSummary: String? = null,
+        bound: com.afyzfur.afyzhub.data.settings.AppSettings? = null
     ): String? {
         if (userMessage.isBlank() || assistantReply.isBlank()) return null
 
         return runCatching {
-            val settings = settingsProvider.current()
+            val settings = bound ?: settingsProvider.current()
             if (settings.apiKey.isBlank() || settings.imageGeneration.resolved(settings.provider, settings.model, settings.baseUrl) != null) return null
 
             // 助手回复可能含思考过程，只取正式回答部分去总结
@@ -102,11 +103,11 @@ class GenerateTitleUseCase(
     }
 
     /** Explicit refresh uses the complete bounded transcript and a single structured request. */
-    suspend fun conversation(transcript: String): Pair<String, String>? {
+    suspend fun conversation(transcript: String, bound: com.afyzfur.afyzhub.data.settings.AppSettings? = null): Pair<String, String>? {
         if (transcript.isBlank()) return null
         return try {
             withTimeout(90_000) {
-                val settings = settingsProvider.current()
+                val settings = bound ?: settingsProvider.current()
                 if (settings.apiKey.isBlank() || settings.imageGeneration.resolved(settings.provider, settings.model, settings.baseUrl) != null) return@withTimeout null
                 val result = clientRegistry.clientFor(settings.provider).complete(
                     listOf(

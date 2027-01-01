@@ -263,11 +263,37 @@ class SettingsRepository(
      */
     private val imageOptionsKey = stringPreferencesKey("model_image_generation_options_v1")
     val settingsFlow: Flow<AppSettings> = dataStore.data.map { prefs ->
-        val active = readProfiles(prefs).active
-        val generationParameters = readParameterGroups(prefs).parametersFor(parameterBindingKey(prefs))
-        val imageKey = imageOptionsBinding(parameterBindingKey(prefs), active?.effectiveModel ?: readModel(prefs, AiProvider.fromId(prefs[providerKey])))
+        resolveSettings(prefs, readProfiles(prefs).active)
+    }.flowOn(Dispatchers.Default)
+
+    override fun forModel(profileId: String?, model: String?): Flow<AppSettings?> = dataStore.data.map { prefs ->
+        val store = readProfiles(prefs)
+        if (model == null) return@map resolveSettings(prefs, store.active)
+        if (store.profiles.isEmpty() && profileId == parameterBindingKey(prefs)) {
+            return@map resolveSettings(prefs, null).takeIf { it.model == model }
+        }
+        val match = store.profiles.singleOrNull { p ->
+            (profileId == null || p.id == profileId) && (p.effectiveModel == model || model in p.cachedModels)
+        } ?: return@map null
+        resolveSettings(prefs, match.copy(model = model))
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    override suspend fun used(settings: AppSettings) {
+        updateProfiles { store ->
+            val id = settings.parameterBindingKey
+            if (store.profiles.none { it.id == id }) return@updateProfiles store
+            store.copy(activeId = id, profiles = store.profiles.map { p ->
+                if (p.id == id) p.copy(model = settings.model) else p
+            })
+        }
+    }
+
+    private fun resolveSettings(prefs: Preferences, active: com.afyzfur.afyzhub.domain.model.ApiProfile?): AppSettings {
+        val key = active?.id ?: parameterBindingKey(prefs)
+        val generationParameters = readParameterGroups(prefs).parametersFor(key)
+        val imageKey = imageOptionsBinding(key, active?.effectiveModel ?: readModel(prefs, AiProvider.fromId(prefs[providerKey])))
         val imageOptions = readImageOptions(prefs)[imageKey] ?: com.afyzfur.afyzhub.data.image.ImageGenerationOptions()
-        if (active != null) {
+        return if (active != null) {
             AppSettings(
                 provider = active.provider,
                 profileLabel = active.displayName,
@@ -276,7 +302,7 @@ class SettingsRepository(
                 baseUrl = normalizeBaseUrl(active.effectiveBaseUrl, active.provider),
                 generationParameters = generationParameters,
                 imageGeneration = imageOptions,
-                parameterBindingKey = parameterBindingKey(prefs),
+                parameterBindingKey = key,
                 streamEnabled = active.streamEnabled ?: true,
                 thinkingEnabled = generationParameters.thinkingEnabled,
                 thinkingEffort = generationParameters.thinkingEffort,
@@ -315,7 +341,7 @@ class SettingsRepository(
                 systemPrompt = prefs[systemPromptKey].orEmpty()
             )
         }
-    }.flowOn(Dispatchers.Default)
+    }
 
     /** 常驻缓存，供拦截器与传输层同步取值。 */
     val settings: StateFlow<AppSettings> = settingsFlow.stateIn(

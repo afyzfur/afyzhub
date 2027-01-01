@@ -28,12 +28,12 @@ class FakeMessageDao : MessageDao {
     }
 
     override suspend fun getMessagesAfter(afterId: Long, limit: Int): List<MessageEntity> =
-        state.value.filter { it.id > afterId && it.status == com.afyzfur.afyzhub.util.Constants.STATUS_SUCCESS }
+        state.value.filter { it.id > afterId && it.onPath && it.status == com.afyzfur.afyzhub.util.Constants.STATUS_SUCCESS }
             .sortedBy { it.id }.take(limit)
     override suspend fun getFirstPendingId(): Long? =
         state.value.filter { it.status == com.afyzfur.afyzhub.util.Constants.STATUS_SENDING }.minOfOrNull { it.id }
     override fun getMessagesByConversationId(conversationId: Long): Flow<List<MessageEntity>> =
-        state.map { list -> list.filter { it.conversationId == conversationId } }
+        state.map { list -> list.filter { it.conversationId == conversationId }.sortedWith(compareBy({ it.createdAt }, { it.id })) }
 
     override suspend fun getMessagesOnce(conversationId: Long): List<MessageEntity> =
         state.value.filter { it.conversationId == conversationId }.sortedBy { it.id }
@@ -191,6 +191,12 @@ class FakeConversationDao(
             }
         }
 
+    override suspend fun bindModel(id: Long, profile: String, model: String) {
+        state.value = state.value.map { if (it.id == id) it.copy(profileId = profile, chatModel = model) else it }
+    }
+    override suspend fun touch(id: Long, time: Long) {
+        state.value = state.value.map { if (it.id == id) it.copy(updatedAt = time) else it }
+    }
     override suspend fun getConversationById(id: Long): ConversationEntity? =
         state.value.firstOrNull { it.id == id }
 

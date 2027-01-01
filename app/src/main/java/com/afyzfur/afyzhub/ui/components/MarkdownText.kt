@@ -225,7 +225,20 @@ private fun MarkdownTableView(
 ) {
     val columns = maxOf(block.headers.size, block.rows.maxOfOrNull { it.size } ?: 0)
     if (columns == 0) return
-    val rows = listOf(block.headers) + block.rows
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = MaterialTheme.typography.bodySmall
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val rows = remember(block, linkColor, codeBackground) {
+        (listOf(block.headers) + block.rows).map { row ->
+            List(columns) { row.getOrNull(it).orEmpty().buildAnnotated(linkColor, codeBackground) }
+        }
+    }
+    val widths = remember(rows, style, measurer, density) {
+        List(columns) { index ->
+            val px = rows.maxOf { measurer.measure(it[index], style, softWrap = false).size.width }
+            with(density) { (((px.toDp().value + 37) / 16).toInt() * 16).dp.coerceIn(80.dp, 224.dp) }
+        }
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -240,16 +253,15 @@ private fun MarkdownTableView(
                 rows.forEachIndexed { rowIndex, row ->
                     Row(Modifier.height(IntrinsicSize.Min)) {
                         repeat(columns) { columnIndex ->
-                            val spans = row.getOrNull(columnIndex).orEmpty()
                             Surface(
                                 color = if (rowIndex == 0) {
                                     MaterialTheme.colorScheme.secondaryContainer
                                 } else {
                                     Color.Transparent
                                 },
-                                modifier = Modifier.widthIn(min = 96.dp, max = 240.dp)
+                                modifier = Modifier.width(widths[columnIndex]).fillMaxHeight().testTag("cell-$rowIndex-$columnIndex")
                             ) {
-                                val annotated = spans.buildAnnotated(linkColor, codeBackground)
+                                val annotated = row[columnIndex]
                                 if (onLinkClick != null) {
                                     LinkAwareText(
                                         text = annotated,
@@ -274,7 +286,8 @@ private fun MarkdownTableView(
                         }
                     }
                     if (rowIndex < rows.lastIndex) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        HorizontalDivider(Modifier.width(widths.fold(0.dp) { sum, width -> sum + width } + (columns - 1).dp),
+                            color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }

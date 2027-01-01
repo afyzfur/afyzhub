@@ -61,16 +61,7 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
         preview = null
         error = null
     }
-    Column(horizontalAlignment = Alignment.End) {
-        FilledTonalButton(onClick = {
-            original = viewModel.promptSnapshot(profile.id, preset)
-            focus.clearFocus(force = true)
-            error = null
-        }, enabled = !running, shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-            Icon(Icons.Default.AutoAwesome, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.prompt_preset_ai))
-        }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         undo?.let { pair ->
             TextButton(enabled = !running, onClick = {
                 focus.clearFocus(force = true)
@@ -84,6 +75,15 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
                     finally { running = false }
                 }
             }) { Text(stringResource(R.string.prompt_preset_undo)) }
+        }
+        FilledTonalButton(onClick = {
+            original = viewModel.promptSnapshot(profile.id, preset)
+            focus.clearFocus(force = true)
+            error = null
+        }, enabled = !running, shape = MaterialTheme.shapes.small, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+            Icon(Icons.Default.AutoAwesome, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.prompt_preset_ai))
         }
     }
     val source = original
@@ -140,7 +140,7 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 Column(Modifier.weight(1f, fill = false)
-                    .heightIn(min = if (generating) 120.dp else 0.dp)
+                    .heightIn(min = if (generating || candidate != null) 200.dp else 0.dp, max = 200.dp)
                     .verticalScroll(contentScroll),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (generating) {
@@ -157,7 +157,7 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
                             label = { Text(if (fromIdea) "你的想法" else "补充要求（可选）") },
                             placeholder = { Text(if (fromIdea) "例如：耐心的英语口语陪练" else "例如：多举例，少用术语") },
                             minLines = if (fromIdea) 2 else 1, maxLines = 4, shape = MaterialTheme.shapes.small,
-                            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
+                            colors = editorColors(),
                             modifier = Modifier.fillMaxWidth())
                         Text("仅发送预设文本与要求，不含聊天记录，使用 API 额度。",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -244,6 +244,6 @@ private fun ProgressSection(title: String, text: String, active: Boolean) {
 @Composable
 private fun PreviewField(label: String, value: String, enabled: Boolean, onChange: (String) -> Unit) {
     OutlinedTextField(value, onChange, label = { Text(label) }, shape = MaterialTheme.shapes.small,
-        colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
+        colors = editorColors(),
         minLines = 2, maxLines = 8, modifier = Modifier.fillMaxWidth(), enabled = enabled)
 }

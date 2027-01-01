@@ -314,7 +314,7 @@ private fun ConversationRow(
                 onLongClick = { showSheet = true }
             )
             .heightIn(min = 48.dp)
-            .padding(horizontal = 17.dp, vertical = 10.dp)
+            .padding(horizontal = 17.dp, vertical = 11.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (conversation.pinned) {

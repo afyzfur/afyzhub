@@ -34,5 +34,7 @@ data class ConversationEntity(
     /** 用户自己写的简介，与模型生成的 summary 分开存 */
     val note: String? = null,
     /** 分组名。空串表示未分组，与 ApiProfile 的分组用同一套约定 */
-    val group: String = ""
+    val group: String = "",
+    val profileId: String? = null,
+    val chatModel: String? = null
 )

@@ -16,19 +16,28 @@ class AppDatabaseMigrationTest {
     )
     private val migrations = arrayOf(
         AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3,
-        AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6
+        AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6,
+        AppDatabase.MIGRATION_6_7
     )
     @Test fun everyHistoricalVersionPreservesMessages() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        for (start in 1..5) {
-            val name = "migration-$start-to-6"
+        for (start in 1..6) {
+            val name = "migration-$start-to-7"
             context.deleteDatabase(name)
             helper.createDatabase(name, start).apply {
                 execSQL("INSERT INTO conversations(id,title,createdAt,updatedAt) VALUES(1,'保留会话',10,20)")
                 execSQL("INSERT INTO messages(id,conversationId,content,role,createdAt) VALUES(1,1,'历史正文 😀','user',30)")
+                execSQL("INSERT INTO messages(id,conversationId,content,role,createdAt) VALUES(2,1,'答复','assistant',30)")
+                if (start >= 3) execSQL("UPDATE messages SET model='historical' WHERE id=2")
                 close()
             }
-            helper.runMigrationsAndValidate(name, 6, true, *migrations).apply {
+            helper.runMigrationsAndValidate(name, 7, true, *migrations).apply {
+                if (start >= 3) query("SELECT chatModel FROM conversations WHERE id=1").use {
+                    assertTrue(it.moveToFirst()); assertEquals("historical", it.getString(0))
+                }
+                query("SELECT parentId, selectedChild, onPath FROM messages WHERE id=2").use {
+                    assertTrue(it.moveToFirst()); assertEquals(1L, it.getLong(0)); assertTrue(it.isNull(1)); assertEquals(1, it.getInt(2))
+                }
                 query("SELECT content,status,cachedTokens FROM messages WHERE id=1").use { cursor ->
                     assertTrue(cursor.moveToFirst())
                     assertEquals("历史正文 😀", cursor.getString(0))
@@ -58,7 +67,7 @@ class AppDatabaseMigrationTest {
     }
     @Test fun everyIndividualMigrationValidates() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        for (start in 1..5) {
+        for (start in 1..6) {
             val name="migration-step-$start"
             context.deleteDatabase(name)
             helper.createDatabase(name,start).close()

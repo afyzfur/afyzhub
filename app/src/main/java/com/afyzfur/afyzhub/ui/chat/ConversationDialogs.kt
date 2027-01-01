@@ -49,7 +49,7 @@ fun TextInputDialog(
 ) {
     // 光标放末尾：进来就是要接着改，停在开头得先自己移过去
     var field by remember {
-        mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
+        mutableStateOf(TextFieldValue(initial))
     }
     val trimmed = field.text.trim()
     val length = com.afyzfur.afyzhub.domain.usecase.conversationTextLength(trimmed)
@@ -65,9 +65,7 @@ fun TextInputDialog(
                 onValueChange = { field = it },
                 placeholder = { Text(placeholder) },
                 shape = MaterialTheme.shapes.small,
-                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                ),
+                colors = com.afyzfur.afyzhub.ui.settings.editorColors(),
                 isError = overLimit,
                 supportingText = { maxCharacters?.let { maximum -> Text("$length / $maximum 字" + if (overLimit) "，请精简后保存" else "") } },
                 singleLine = singleLine,
@@ -145,9 +143,7 @@ fun GroupPickerDialog(
                 OutlinedTextField(
                     value = newGroup,
                     shape = MaterialTheme.shapes.small,
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                    ),
+                    colors = com.afyzfur.afyzhub.ui.settings.editorColors(),
                     onValueChange = { newGroup = it },
                     label = { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_fa4ff6b10e32)) },
                     placeholder = { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_dfdc59b706f1)) },

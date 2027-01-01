@@ -11,7 +11,7 @@ import com.afyzfur.afyzhub.data.local.entity.MessageEntity
 
 @Database(
     entities = [ConversationEntity::class, MessageEntity::class],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -76,6 +76,26 @@ abstract class AppDatabase : RoomDatabase() {
                 )
             }
         }
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE conversations ADD COLUMN profileId TEXT")
+                db.execSQL("ALTER TABLE conversations ADD COLUMN chatModel TEXT")
+                db.execSQL("ALTER TABLE messages ADD COLUMN parentId INTEGER")
+                db.execSQL("ALTER TABLE messages ADD COLUMN selectedChild INTEGER")
+                db.execSQL("ALTER TABLE messages ADD COLUMN onPath INTEGER NOT NULL DEFAULT 1")
+                // Materialize the old order once; avoid window functions on older Android SQLite.
+                db.execSQL("CREATE TEMP TABLE ordered AS SELECT conversationId, id FROM messages ORDER BY conversationId, createdAt, id")
+                db.execSQL("CREATE INDEX temp.ordered_id ON ordered(id)")
+                db.execSQL("""UPDATE messages SET
+                    parentId = (SELECT p.id FROM ordered o JOIN ordered p ON p.rowid=o.rowid-1 AND p.conversationId=o.conversationId WHERE o.id=messages.id),
+                    selectedChild = (SELECT n.id FROM ordered o JOIN ordered n ON n.rowid=o.rowid+1 AND n.conversationId=o.conversationId WHERE o.id=messages.id)""")
+                db.execSQL("DROP TABLE temp.ordered")
+                db.execSQL("""UPDATE conversations SET chatModel=(SELECT model FROM messages
+                    WHERE conversationId=conversations.id AND role='assistant' AND status='success' AND trim(model)<>''
+                    ORDER BY createdAt DESC,id DESC LIMIT 1)""")
+            }
+        }
+
         /** v5 -> v6：消息表新增缓存命中 token 数，可空，历史消息保持 null。 */
         val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {

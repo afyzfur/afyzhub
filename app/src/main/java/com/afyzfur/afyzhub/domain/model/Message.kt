@@ -16,7 +16,11 @@ data class Message(
     val promptTokens: Int? = null,
     val completionTokens: Int? = null,
     val latencyMs: Long? = null,
-    val cachedTokens: Int? = null
+    val cachedTokens: Int? = null,
+    val parentId: Long? = null,
+    val selectedChild: Long? = null,
+    val onPath: Boolean = true,
+    val versions: List<Long> = emptyList()
 ) {
     val isFromUser: Boolean get() = role == Constants.ROLE_USER
     val isFailed: Boolean get() = status == Constants.STATUS_FAILED

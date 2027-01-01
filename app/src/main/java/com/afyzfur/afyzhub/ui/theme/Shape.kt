@@ -30,7 +30,7 @@ object AppShapeTokens {
     val ActionPanel = AppShapes.large
     val BottomSheet = RoundedCornerShape(topStart = sheetRadius, topEnd = sheetRadius)
     val Drawer = RoundedCornerShape(topEnd = MenuRadius, bottomEnd = MenuRadius)
-    val DrawerRow = AppShapes.small
+    val DrawerRow = AppShapes.medium
     val Thumbnail = AppShapes.small
     val CodeBlock = AppShapes.small
     val None = RoundedCornerShape(0.dp)

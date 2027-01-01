@@ -75,7 +75,7 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,custo
                     isError = errors["custom"] != null,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).keepEditorVisible().testTag("advanced-custom-json"),
                     shape = MaterialTheme.shapes.small,
-                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant)
+                    colors = editorColors()
                 )
                 errors["custom"]?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp)) }
                 Spacer(Modifier.height(16.dp))
@@ -113,7 +113,7 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,custo
                             modifier = Modifier.fillMaxWidth().keepEditorVisible().testTag("advanced-value-${spec.apiName}"),
                             isError = errors[spec.apiName] != null || (text.isNotBlank() && number == null),
                             shape = MaterialTheme.shapes.small,
-                            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant),
+                            colors = editorColors(),
                             trailingIcon = if (!isTokens) null else {
                                 {
                                     var expanded by remember { mutableStateOf(false) }

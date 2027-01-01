@@ -114,9 +114,7 @@ fun ChatScreen(
     val conversations by hostViewModel.conversations.collectAsState()
     val currentConversationId by hostViewModel.currentConversationId.collectAsState()
     val groups by hostViewModel.groups.collectAsState()
-    // 显示配置组的自定义名称而非提供商名。多组同一提供商时全都
-    // 写「OpenAI」分不出是哪一组，而组名是用户自己起的
-    val profileName by hostViewModel.activeProfileName.collectAsState()
+    val selectionError by hostViewModel.selectionError.collectAsState()
     val messages by viewModel.messages.collectAsState()
     val metadataBusy by viewModel.metadataBusy.collectAsState()
     val metadataError by viewModel.metadataError.collectAsState()
@@ -183,7 +181,10 @@ fun ChatScreen(
     LaunchedEffect(currentConversationId, messages.lastOrNull { it.isFromUser }?.id) {
         if (messages.isNotEmpty() && listState.canScrollBackward) listState.scrollToItem(0)
     }
-    val settings by hostViewModel.settings.collectAsState()
+    val resolved by key(currentConversationId) {
+        remember { hostViewModel.settingsFor(currentConversationId) }.collectAsState(initial = null)
+    }
+    val settings = resolved ?: com.afyzfur.afyzhub.data.settings.AppSettings(model = "请选择模型")
 
     val memorySnapshot by hostViewModel.memorySnapshot.collectAsState()
     // Input and streamed tokens must not rescan history or allocate a memory list.
@@ -330,13 +331,14 @@ fun ChatScreen(
             }
     ) {
 
+        val missingModel = resolved == null && currentConversationId != null
         ChatContent(
             title = currentItem?.title,
             // Match the drawer's edited description, but never substitute the last message.
             summary = currentItem?.note?.takeIf { it.isNotBlank() } ?: currentItem?.summary,
             conversationId = currentConversationId,
             onTopBarBounds = reportTopBarBounds,
-            providerLabel = profileName,
+            providerLabel = settings.profileLabel,
             imageGenerationMode = settings.imageGeneration.resolved(settings.provider, settings.model, settings.baseUrl) != null,
             modelName = settings.model,
             searchEngine = settings.searchEngine,
@@ -344,7 +346,7 @@ fun ChatScreen(
             thinkingEffort = settings.thinkingEffort,
             onOpenThinkingSettings = {
                 focusManager.clearFocus()
-                pendingInputPanel = "thinking"
+                pendingInputPanel = if (resolved == null) "model" else "thinking"
             },
             appearance = uiPreferences.chatAppearance,
             quickPrompts = uiPreferences.quickPrompts,
@@ -358,7 +360,7 @@ fun ChatScreen(
             messages = messages,
             isLoading = isLoading,
             sendPhase = sendPhase,
-            error = error,
+            error = selectionError ?: error ?: if (missingModel) "原 API 或模型不可用，请点击模型图标重新选择" else null,
             listState = listState,
             focusRequestToken = focusRequestToken,
             inputText = inputText,
@@ -366,7 +368,8 @@ fun ChatScreen(
             onOpenDrawer = { animateDrawer(true) },
             onSend = {
                 val text = inputText
-                if (text.isNotBlank() && viewModel.canSubmitMessage()) {
+                if (resolved == null) showModelPicker = true
+                else if (text.isNotBlank() && viewModel.canSubmitMessage()) {
                     inputText = ""
                     val editing = editingMessageId
                     editingMessageId = null
@@ -392,7 +395,10 @@ fun ChatScreen(
             onDismissUndo = { viewModel.dismissUndo() },
             onLongPress = { message -> actionTarget = message },
             onRetry = { messageId -> viewModel.retryMessage(messageId) },
-            onClearError = { viewModel.clearError() }
+            onClearError = { hostViewModel.clearSelectionError(); viewModel.clearError() },
+            onRegenerate = viewModel::regenerate,
+            onVersion = { editingMessageId = null; viewModel.selectVersion(it) },
+            translate = viewModel::translate
         )
         // 只有抽屉打开时才建立遮罩交互层；关闭时不能覆盖聊天页面，
         // 否则会拦截菜单、输入框和消息点击。
@@ -457,11 +463,14 @@ fun ChatScreen(
                     modelLabel = settings.model,
                     drawerVisible = drawerVisible,
                     appearance = uiPreferences.chatAppearance,
-onConversationClick = { id ->
+                    // Keep this session's editor state and draft independent of other conversations.
+                    onConversationClick = { id ->
+                         if (id != currentConversationId) editingMessageId = null
                          hostViewModel.openConversation(id)
                          animateDrawer(false)
                      },
-onNewConversation = {
+                    onNewConversation = {
+                         editingMessageId = null
                          hostViewModel.startNewConversation()
                          animateDrawer(false)
                      },
@@ -481,7 +490,7 @@ onSettingsClick = { animateDrawer(false) { onNavigateToSettings() } },
             fromUser = target.isFromUser,
             onDismiss = dismiss,
             onCopy = {
-                clipboard.setText(AnnotatedString(target.content))
+                clipboard.setText(AnnotatedString(target.plainAnswer()))
                 dismiss()
             },
             onDelete = {
@@ -523,8 +532,8 @@ onSettingsClick = { animateDrawer(false) { onNavigateToSettings() } },
             thinkingEnabled = settings.thinkingEnabled,
             current = settings.thinkingEffort,
             thinkingGuidanceEnabled = settings.thinkingGuidanceEnabled,
-            onThinkingEnabledChange = hostViewModel::setThinkingEnabled,
-            onEffortChange = hostViewModel::setThinkingEffort,
+            onThinkingEnabledChange = { hostViewModel.setThinkingEnabled(it, settings.parameterBindingKey) },
+            onEffortChange = { hostViewModel.setThinkingEffort(it, settings.parameterBindingKey) },
             onGuidanceEnabledChange = hostViewModel::setThinkingGuidanceEnabled,
             onDismiss = { showEffortSheet = false }
         )
@@ -538,8 +547,10 @@ onSettingsClick = { animateDrawer(false) { onNavigateToSettings() } },
     if (showModelPicker) {
         val store by apiProfilesViewModel.store.collectAsState()
         ModelPickerSheet(
-            store = store,
-            onSelect = apiProfilesViewModel::selectModelAndProfile,
+            store = store.copy(activeId = settings.parameterBindingKey, profiles = store.profiles.map { p ->
+                if (p.id == settings.parameterBindingKey) p.copy(model = settings.model) else p
+            }),
+            onSelect = hostViewModel::selectModel,
             onDismiss = { showModelPicker = false },
             onManageProfiles = onNavigateToProvider,
             onImageSettings = { showImageSettings = true }
@@ -587,9 +598,8 @@ internal fun ModelPickerSheet(
     onManageProfiles: () -> Unit,
     onImageSettings: () -> Unit = {}
 ) {
-    val activeId = store.active?.id
+    val activeId = store.activeId
     val labelShadow = chatTextShadow(LocalPanelAppearance.current.modelPanelSeeThrough)
-    val glass = com.afyzfur.afyzhub.ui.components.LocalGlassEnabled.current
     var imageSettings by remember { mutableStateOf(false) }
     var manage by remember { mutableStateOf(false) }
     FloatingPanel(onDismiss = {
@@ -619,7 +629,7 @@ internal fun ModelPickerSheet(
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
         ) {
             store.profiles.forEach { profile ->
-                if (profile.effectiveSelectedModels.isNotEmpty()) {
+                    if (profile.effectiveSelectedModels.isNotEmpty() || profile.model.isNotBlank()) {
                     item(key = "header-${profile.id}") {
                         Text(
                             text = profile.displayName,
@@ -630,32 +640,25 @@ internal fun ModelPickerSheet(
                         )
                     }
                     items(
-                        items = profile.effectiveSelectedModels,
+                        items = (profile.effectiveSelectedModels + listOfNotNull(profile.model.takeIf { it.isNotBlank() })).distinct(),
                         key = { "${profile.id}-$it" }
                     ) { model ->
                         val chosen = pending
                         val isSelected = if (chosen == null) profile.id == activeId && model == profile.effectiveModel
                             else profile.id == chosen.first && model == chosen.second
                         val rowShape = AppShapeTokens.InputField
-                        var optionDragged by remember { mutableStateOf(false) }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 1.dp)
-                                .glassControl(rowShape,
-                                    if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    onContactChange = { if (it) optionDragged = false }, onDrag = { optionDragged = true }, quiet = true, selected = isSelected)
+                                .padding(vertical = 2.dp)
                                 .clip(rowShape)
+                                .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                                 .semantics { selected = isSelected }
-                                .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                                    indication = if (glass) null else ripple()) {
-                                    if ((!glass || !optionDragged) && pending == null && !manage && !imageSettings) {
-                                        pending = profile.id to model
-                                        view.selectionTick()
-                                        if (isSelected) saved = true
-                                        else onSelect(profile.id, model) { saved = true }
-                                    }
+                                .clickable(enabled = pending == null && !manage && !imageSettings) {
+                                    pending = profile.id to model
+                                    view.selectionTick()
+                                    onSelect(profile.id, model) { saved = true }
                                 }
                                 .padding(horizontal = 12.dp, vertical = 12.dp)
                         ) {

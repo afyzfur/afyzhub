@@ -147,7 +147,7 @@ internal fun AnimatedThinkingEffortSelector(
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().testTag("effort-glass-track").then(if (glass) Modifier.glassControl(AppShapeTokens.Pill, inactive, enabled, dragLimit = 4.dp, horizontalDrag = false, paintSurface = false) else Modifier)) {
             Canvas(
-                Modifier.fillMaxWidth().height(60.dp).testTag("effort-track")
+                Modifier.fillMaxWidth().height(64.dp).testTag("effort-track")
                     .semantics {
                         contentDescription = "Thinking effort"
                         progressBarRangeInfo = ProgressBarRangeInfo(displayed.floatValue, 0f..4f, 3)
@@ -169,8 +169,7 @@ internal fun AnimatedThinkingEffortSelector(
                                 }
                                 down.consume()
                                 var latest = valueAt(down.position.x)
-                                var detent = latest.roundToInt()
-                                state.aim(detent.toFloat())
+                                var detent = state.selected.ordinal
                                 var dragged = false
                                 var released = false
                                 while (true) {
@@ -178,15 +177,18 @@ internal fun AnimatedThinkingEffortSelector(
                                     val change = event.changes.firstOrNull { it.id == down.id }
                                     if (change == null || change.isConsumed) break
                                     latest = valueAt(change.position.x)
-                                    change.consume()
                                     if (!change.pressed) {
+                                        change.consume()
                                         released = true
                                         break
                                     }
-                                    if (!dragged && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                                        dragged = true
+                                    val delta = change.position - down.position
+                                    if (!dragged) {
+                                        if (abs(delta.y) > viewConfiguration.touchSlop && abs(delta.y) > abs(delta.x)) break
+                                        dragged = abs(delta.x) > viewConfiguration.touchSlop * 0.6f
                                     }
                                     if (dragged) {
+                                        change.consume()
                                         // A small dead band prevents rapid repeated ticks
                                         // when a fingertip rests on the half-step boundary.
                                         if (abs(latest - detent) > 0.56f) {

@@ -39,13 +39,21 @@ class ChatHostViewModel(
     private val _conversations = MutableStateFlow<List<ConversationItem>>(emptyList())
     val conversations: StateFlow<List<ConversationItem>> = _conversations.asStateFlow()
 
-    /**
-     * 当前生效的提供商与模型配置，供输入栏与抽屉使用。
-     *
-     * 直接复用 SettingsRepository 已有的 StateFlow，不另建缓存——
-     * 设置页改动后聊天页需要立即反映。
-     */
-    val settings: StateFlow<AppSettings> = settingsRepository.settings
+    fun settingsFor(id: Long?) = repository.conversationSettings(id)
+
+    private val _selectionError = MutableStateFlow<String?>(null)
+    val selectionError = _selectionError.asStateFlow()
+    fun clearSelectionError() { _selectionError.value = null }
+
+    fun selectModel(profile: String, model: String, done: () -> Unit) {
+        val id = currentConversationId.value
+        viewModelScope.launch {
+            try { repository.selectModel(id, profile, model) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { _selectionError.value = "模型不可用，请重新选择 API 和模型" }
+            finally { done() }
+        }
+    }
 
     /** 界面偏好，当前用于首屏提示词与消息元信息显示 */
     val uiPreferences: StateFlow<UiPreferences> = settingsRepository.uiPreferences
@@ -53,32 +61,16 @@ class ChatHostViewModel(
     /** Current locally stored memory for lightweight greeting personalization on the empty screen. */
     val memorySnapshot: StateFlow<MemorySnapshot> = memoryRepository.state
 
-    /**
-     * 当前激活配置组的显示名。
-     *
-     * 界面上要显示的是用户给这组起的名字，不是提供商的固定名称。
-     * 建了多组同一提供商时（例如两个不同中转），全都显示「OpenAI」
-     * 就分不出用的是哪一组。
-     *
-     * 组名为空时 displayName 会退回提供商名，所以这里不必再兜底。
-     */
-    val activeProfileName: StateFlow<String> = settingsRepository.apiProfilesFlow
-        .map { it.active?.displayName.orEmpty() }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = ""
-        )
 
     suspend fun saveImageGeneration(profile: String, model: String, options: com.afyzfur.afyzhub.data.image.ImageGenerationOptions) {
         settingsRepository.setImageGeneration(profile, model, options)
     }
-    fun setThinkingEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.setThinkingEnabled(enabled) }
+    fun setThinkingEnabled(enabled: Boolean, profile: String) {
+        viewModelScope.launch { settingsRepository.setThinkingEnabledForApi(enabled, profile) }
     }
 
-    fun setThinkingEffort(effort: ThinkingEffort) {
-        viewModelScope.launch { settingsRepository.setThinkingEffort(effort) }
+    fun setThinkingEffort(effort: ThinkingEffort, profile: String) {
+        viewModelScope.launch { settingsRepository.setThinkingEffortForApi(effort, profile) }
     }
 
     fun setThinkingGuidanceEnabled(enabled: Boolean) {

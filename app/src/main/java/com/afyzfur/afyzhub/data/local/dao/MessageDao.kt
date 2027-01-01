@@ -128,13 +128,115 @@ interface MessageDao {
         id: Long
     ): List<MessageEntity>
 
+    @androidx.room.Transaction
+    suspend fun appendNode(node: MessageEntity): Long {
+        val rows = getMessagesOnce(node.conversationId)
+        val parent = node.parentId ?: rows.lastOrNull { it.onPath }?.id
+        val id = insertMessage(node.copy(parentId = parent))
+        if (parent != null) {
+            val previous = rows.first { it.id == parent }
+            check(previous.onPath)
+            // During generation leave the old choice on the parent for failure/restart recovery.
+            if (previous.selectedChild == null) insertMessage(previous.copy(selectedChild = id))
+            else selectPath(rows + node.copy(id = id, parentId = parent), parent, id,
+                commit = node.status != Constants.STATUS_SENDING)
+        }
+        return id
+    }
+
+    @androidx.room.Transaction
+    suspend fun selectVersion(id: Long) {
+        val node = getMessageById(id) ?: return
+        val parent = node.parentId ?: return
+        val rows = getMessagesOnce(node.conversationId)
+        check(rows.any { it.id == parent && it.onPath })
+        selectPath(rows, parent, id)
+    }
+
+    @androidx.room.Transaction
+    suspend fun removeBranch(id: Long, single: Boolean): List<MessageEntity> {
+        val node = getMessageById(id) ?: return emptyList()
+        if (!node.onPath) return emptyList()
+        val rows = getMessagesOnce(node.conversationId)
+        val children = rows.groupBy { it.parentId }
+        val siblings = children[node.parentId].orEmpty().filterNot { it.id == id }
+        val parent = rows.find { it.id == node.parentId }
+        val next = siblings.find { it.id == parent?.selectedChild } ?: siblings.lastOrNull()
+        val removed = mutableListOf(node)
+        if (single && next == null && children[id].orEmpty().size > 1) {
+            // A shared question must never erase all its answer versions via single-delete.
+            return emptyList()
+        }
+        if (single && next == null) {
+            val child = children[id]?.singleOrNull()
+            if (child != null) insertMessage(child.copy(parentId = node.parentId))
+            if (parent != null) insertMessage(parent.copy(selectedChild = child?.id))
+        } else {
+            var i = 0
+            while (i < removed.size) removed.addAll(children[removed[i++].id].orEmpty())
+            if (parent != null) {
+                if (next != null) selectPath(rows, parent.id, next.id)
+                else insertMessage(parent.copy(selectedChild = null))
+            }
+        }
+        removed.forEach { deleteMessageById(it.id) }
+        return removed
+    }
+
+    @androidx.room.Transaction
+    suspend fun restoreBranch(nodes: List<MessageEntity>) {
+        val root = nodes.first()
+        val rows = getMessagesOnce(root.conversationId)
+        val parent = rows.find { it.id == root.parentId }
+        if (root.parentId != null && parent?.onPath != true) return
+        val replaced = rows.firstOrNull { it.parentId == root.parentId && it.onPath }
+        if (replaced != null && replaced.id == root.selectedChild) {
+            insertMessage(replaced.copy(parentId = root.id))
+        } else if (replaced != null && root.role == Constants.ROLE_USER) {
+            // Undo of edit-and-resend replaces only its newly created tail.
+            removeBranch(replaced.id, false)
+        }
+        nodes.forEach { insertMessage(it) }
+        if (parent != null) selectVersion(root.id)
+    }
+
+    @androidx.room.Transaction
+    suspend fun settlePath(conversationId: Long) {
+        getMessagesOnce(conversationId).filter { it.status == Constants.STATUS_SENDING }.forEach {
+            if (it.content.isBlank()) removeBranch(it.id, false) else {
+                if (it.parentId != null && it.onPath) selectVersion(it.id)
+                updateStatus(it.id, Constants.STATUS_SUCCESS, null)
+            }
+        }
+    }
+
     @Query("DELETE FROM messages WHERE conversationId = :conversationId")
     suspend fun deleteMessagesByConversationId(conversationId: Long)
 
     /** 记忆总结按 id 增量读取：id 自增，不受消息时间戳跨设备或校时的影响。 */
-    @Query("SELECT * FROM messages WHERE id > :afterId AND status = '${Constants.STATUS_SUCCESS}' ORDER BY id ASC LIMIT :limit")
+    @Query("SELECT * FROM messages WHERE id > :afterId AND onPath = 1 AND status = '${Constants.STATUS_SUCCESS}' ORDER BY id ASC LIMIT :limit")
     suspend fun getMessagesAfter(afterId: Long, limit: Int): List<MessageEntity>
 
     @Query("SELECT MIN(id) FROM messages WHERE status = '${Constants.STATUS_SENDING}'")
     suspend fun getFirstPendingId(): Long?
+}
+
+
+// Called inside a DAO transaction. Keep choices below inactive forks so revisiting a
+// version restores its entire continuation, including any nested forks.
+private suspend fun MessageDao.selectPath(rows: List<MessageEntity>, parent: Long, child: Long, commit: Boolean = true) {
+    val byId = rows.associateBy { it.id }
+    check(byId.getValue(child).parentId == parent)
+    val path = mutableSetOf<Long>()
+    var cursor: Long? = parent
+    while (cursor != null && path.add(cursor)) cursor = byId[cursor]?.parentId
+    cursor = child
+    while (cursor != null && path.add(cursor)) cursor = byId[cursor]?.selectedChild
+    for (row in rows) {
+        val selected = if (commit && row.id == parent) child else row.selectedChild
+        val active = row.id in path
+        if (row.onPath != active || row.selectedChild != selected) {
+            insertMessage(row.copy(onPath = active, selectedChild = selected))
+        }
+    }
 }

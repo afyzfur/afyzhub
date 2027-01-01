@@ -21,7 +21,7 @@ interface ConversationDao {
         SELECT c.id, c.title, c.createdAt, c.updatedAt, c.summary,
                c.pinned, c.starred, c.note, c.`group`,
                (SELECT m.content FROM messages m
-                WHERE m.conversationId = c.id
+                WHERE m.conversationId = c.id AND m.onPath = 1
                 ORDER BY m.id DESC LIMIT 1) AS lastMessage
         FROM conversations c
         ORDER BY c.pinned DESC, c.updatedAt DESC
@@ -68,6 +68,17 @@ interface ConversationDao {
      */
     @Query("UPDATE conversations SET summary = :summary WHERE id = :id")
     suspend fun updateSummary(id: Long, summary: String)
+
+    @androidx.room.Transaction
+    suspend fun bindIfMissing(id: Long, profile: String, model: String) {
+        if (getConversationById(id)?.profileId == null) bindModel(id, profile, model)
+    }
+
+    @Query("UPDATE conversations SET profileId=:profile, chatModel=:model WHERE id=:id")
+    suspend fun bindModel(id: Long, profile: String, model: String)
+
+    @Query("UPDATE conversations SET updatedAt=:time WHERE id=:id")
+    suspend fun touch(id: Long, time: Long)
 
     @Query("SELECT * FROM conversations WHERE id = :id")
     suspend fun getConversationById(id: Long): ConversationEntity?

@@ -7,4 +7,7 @@ package com.afyzfur.afyzhub.data.settings
  */
 interface SettingsProvider {
     suspend fun current(): AppSettings
+    fun forModel(profileId: String?, model: String?): kotlinx.coroutines.flow.Flow<AppSettings?> =
+        kotlinx.coroutines.flow.flow { emit(current()) }
+    suspend fun used(settings: AppSettings) = Unit
 }

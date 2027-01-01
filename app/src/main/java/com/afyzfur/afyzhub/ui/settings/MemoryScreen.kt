@@ -364,7 +364,7 @@ private fun MemoryEditor(target: MemoryEditTarget, onDismiss: () -> Unit, onSave
                     value = text,
                     onValueChange = { text = it.take(MAX_ITEM_CHARS) },
                     placeholder = { Text(stringResource(R.string.memory_add_hint)) },
-                    minLines = 2,
+                    minLines = 2, shape = MaterialTheme.shapes.small, colors = editorColors(),
                     modifier = Modifier.fillMaxWidth().testTag("memory-editor").keepEditorVisible()
                 )
                 if (target.id != null) {

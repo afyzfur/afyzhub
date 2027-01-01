@@ -39,9 +39,10 @@ fun MessageMetaRow(
     options: MessageDisplayOptions,
     modifier: Modifier = Modifier,
     contrastBackground: Boolean = false,
-    opacity: Float = 1f
+    opacity: Float = 1f,
+    separateCache: Boolean = false
 ) {
-    val parts = remember(message, options) { buildMetaParts(message, options) }
+    val parts = remember(message, options, separateCache) { buildMetaParts(message, options, separateCache) }
     if (parts.isEmpty()) return
 
     val combined = options.metadataStyle == MetadataStyle.COMBINED
@@ -81,7 +82,8 @@ fun MessageMetaRow(
  */
 internal fun buildMetaParts(
     message: Message,
-    options: MessageDisplayOptions
+    options: MessageDisplayOptions,
+    separateCache: Boolean = false
 ): List<String> {
     val parts = mutableListOf<String>()
 
@@ -106,7 +108,7 @@ internal fun buildMetaParts(
         }
     }
 
-    if (options.showTokenUsage && !message.isFromUser) {
+    if (!separateCache && options.showTokenUsage && !message.isFromUser) {
         parts += cacheUsageText(message.cachedTokens, message.promptTokens)
     }
     if (options.showSpeed) {

@@ -1,5 +1,6 @@
 package com.afyzfur.afyzhub.data.repository
 
+import com.afyzfur.afyzhub.data.settings.AppSettings
 import com.afyzfur.afyzhub.domain.model.Conversation
 import com.afyzfur.afyzhub.domain.model.ConversationItem
 import com.afyzfur.afyzhub.domain.model.Message
@@ -15,6 +16,10 @@ interface ChatRepository {
 
     fun getMessagesByConversationId(conversationId: Long): Flow<List<Message>>
 
+    fun conversationSettings(id: Long?): Flow<AppSettings?>
+    suspend fun selectModel(id: Long?, profile: String, model: String)
+    suspend fun selectVersion(id: Long)
+    suspend fun translate(id: Long): String
     suspend fun createConversation(title: String): Long
 
     /**
@@ -48,8 +53,8 @@ interface ChatRepository {
      */
     suspend fun settleInterrupted(conversationId: Long)
 
-    /** 删除单条消息。 */
-    suspend fun deleteMessage(messageId: Long)
+    /** 删除消息，返回可撤销快照。 */
+    suspend fun deleteMessage(messageId: Long): List<Message>
 
     /**
      * 删除这条消息及其之后的全部消息。
@@ -73,7 +78,7 @@ interface ChatRepository {
     /**
      * 重新生成某条助手回复。
      *
-     * 实现上是删掉这条回复，再以它前面那条用户消息重新请求。
+     * 在同一提问下保留并切换回复分支。
      * 不复用 [retryMessage]：那个针对的是发送失败的用户消息，
      * 而这里的用户消息本身是成功的，只是要换一个回答。
      */

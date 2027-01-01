@@ -140,8 +140,18 @@ internal fun ChatContent(
     onTopBarBounds: (Rect?) -> Unit = {},
     summary: String? = null,
     conversationId: Long? = null,
-    imageGenerationMode: Boolean = false
+    imageGenerationMode: Boolean = false,
+    onRegenerate: (Long) -> Unit = {},
+    onVersion: (Long) -> Unit = {},
+    translate: suspend (Long) -> String = { error("无法翻译") }
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val speech = remember(conversationId) { ReplySpeech(context) }
+    DisposableEffect(speech) { onDispose { speech.stop() } }
+    LaunchedEffect(messages, speech) {
+        val id = speech.speaking
+        if (id != null && messages.none { it.id == id }) speech.stop()
+    }
     DisposableEffect(onTopBarBounds) { onDispose { onTopBarBounds(null) } }
     var readingTitle by remember(conversationId) { mutableStateOf(false) }
     if (readingTitle) {
@@ -283,6 +293,10 @@ internal fun ChatContent(
                                 modifier = if (message.id != tailId) Modifier else Modifier.onGloballyPositioned { row ->
                                     val limit = inputSurfaceBounds?.top ?: return@onGloballyPositioned
                                     reading.placed(row.positionInRoot().y, row.size.height, limit, message.isSending)
+                                },
+                                footer = {
+                                    ReplyActions(message, displayOptions.showTokenUsage, isLoading, speech,
+                                        onRegenerate, onVersion, translate, onLongPress)
                                 },
                                 message = message,
                                 displayOptions = displayOptions,

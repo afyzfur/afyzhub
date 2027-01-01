@@ -58,6 +58,7 @@ fun ConversationSearchField(
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
         shape = AppShapeTokens.InputField,
         modifier = Modifier
             .fillMaxWidth()

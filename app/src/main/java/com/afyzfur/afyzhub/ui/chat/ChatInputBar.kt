@@ -7,13 +7,9 @@ import android.content.ActivityNotFoundException
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.ui.text.TextRange
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Image
@@ -257,15 +253,11 @@ fun ChatInputBar(
     val canSend = value.isNotBlank() && !isLoading && !importing && unsupported == null
     var expanded by remember(conversationKey) { mutableStateOf(false) }
     val text = remember(value) { ChatImages.editableText(value) }
-    var draft by remember(conversationKey) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
-    // External replacements (send, rollback, editing a previous message) reset selection.
-    // An echo of our own edit or an attachment change must not reset IME composition.
-    val field = if (draft.text == text) draft else TextFieldValue(text, TextRange(text.length))
+    var draft by remember(conversationKey) { mutableStateOf(TextFieldValue(text)) }
+    val field = if (draft.text == text) draft else TextFieldValue(text)
     androidx.compose.runtime.SideEffect { if (draft.text != text) draft = field }
-    fun edit(next: TextFieldValue, fullscreen: Boolean) {
-        // BasicTextField collapses its selection on focus loss. Ignore the retiring
-        // editor's callbacks once ownership has passed to the other window.
-        if (fullscreen != expanded || isLoading) return
+    fun edit(next: TextFieldValue) {
+        if (isLoading) return
         val changed = next.text != draft.text
         draft = next
         if (changed) latestChange(ChatImages.draft(next.text, latestAttachments))
@@ -312,56 +304,9 @@ fun ChatInputBar(
         AppShapeTokens.InputContainer
     }
     if (expanded && !previewOnly) {
-        val collapse = {
-            draft = field.copy(composition = null)
-            expanded = false
-        }
-        // The normal submit path clears the draft only after canSubmitMessage accepts it.
-        var submitting by remember { mutableStateOf(false) }
-        LaunchedEffect(submitting, isLoading, value) {
-            if (isLoading || (submitting && value.isEmpty())) expanded = false
-            submitting = false
-        }
-        Dialog(onDismissRequest = collapse, properties = DialogProperties(
-            usePlatformDefaultWidth = false, decorFitsSystemWindows = false
-        )) {
-            val editorFocus = remember { FocusRequester() }
-            LaunchedEffect(Unit) {
-                withFrameNanos { }
-                editorFocus.requestFocus()
-            }
-            Column(Modifier.fillMaxSize().background(colors.surfaceContainer)
-                .systemBarsPadding().imePadding().padding(horizontal = 12.dp)) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.IconButton(onClick = collapse, modifier = Modifier.testTag("collapse-editor")) {
-                        Icon(Icons.Default.FullscreenExit, "收起编辑器", Modifier.size(22.dp), tint = ink)
-                    }
-                    Text("编辑消息", Modifier.weight(1f).padding(horizontal = 8.dp),
-                        style = MaterialTheme.typography.titleMedium, color = ink)
-                    androidx.compose.material3.FilledIconButton(onClick = {
-                        if (!submitting) { submitting = true; onSend() }
-                    }, enabled = canSend && !submitting,
-                        modifier = Modifier.testTag("fullscreen-send")) {
-                        Icon(Icons.AutoMirrored.Filled.Send, "发送消息")
-                    }
-                }
-                BasicTextField(value = field, onValueChange = { edit(it, fullscreen = true) }, enabled = !isLoading,
-                    modifier = Modifier.weight(1f).fillMaxWidth().testTag("fullscreen-editor")
-                        .background(colors.surfaceContainerLowest, AppShapeTokens.InputField)
-                        .padding(16.dp).focusRequester(editorFocus),
-                    textStyle = editorStyle.copy(fontSize = 18.sp, lineHeight = 28.sp, shadow = androidx.compose.ui.graphics.Shadow.None),
-                    cursorBrush = cursor,
-                    decorationBox = { inner ->
-                        if (field.text.isEmpty()) Text(hint, color = colors.onSurfaceVariant)
-                        inner()
-                    })
-                val warning = attachmentError ?: unsupported
-                if (warning != null) Text(warning, color = colors.error)
-                ChatImageStrip(value, if (isLoading || importing) null else removeAttachment)
-                Spacer(Modifier.height(8.dp))
-            }
-        }
+        androidx.activity.compose.BackHandler(enabled = !WindowInsets.isImeVisible) { expanded = false }
     }
+    LaunchedEffect(isLoading) { if (isLoading) expanded = false }
     // The outer box only sets the floating margins.
     Box(
         modifier = modifier.fillMaxWidth().then(
@@ -400,6 +345,8 @@ fun ChatInputBar(
         Column(
             modifier = Modifier
                 .then(if (glass) Modifier.clip(containerShape) else Modifier)
+                .then(if (previewOnly) Modifier else Modifier.animateContentSize(tween(180)))
+                .then(if (expanded) Modifier.fillMaxHeight(0.70f) else Modifier)
                 .padding(top = 4.dp)
                 // 只测量输入栏本体，不把悬浮式外部留白计入列表让位。
                 .onSizeChanged { size ->
@@ -408,7 +355,7 @@ fun ChatInputBar(
                 .then(if (floating || !applyWindowInsets) Modifier else Modifier.navigationBarsPadding())
         ) {
 
-            ChatImageStrip(value, if (isLoading || importing || previewOnly || expanded) null else removeAttachment)
+            ChatImageStrip(value, if (isLoading || importing || previewOnly) null else removeAttachment)
             if (importing || attachmentError != null || unsupported != null) Text(
                 text = if (importing) "正在处理附件…" else unsupported ?: attachmentError.orEmpty(),
                 color = if (importing) ink else MaterialTheme.colorScheme.error,
@@ -417,15 +364,15 @@ fun ChatInputBar(
             )
             // 上层：文本输入。用 BasicTextField 而非 TextField，
             // 后者自带的 label / indicator / 内边距无法与容器化布局对齐
-            Row(Modifier.fillMaxWidth().padding(end = 8.dp)) {
+            Row(Modifier.fillMaxWidth().then(if (expanded) Modifier.weight(1f) else Modifier).padding(end = 8.dp)) {
                 BasicTextField(
                     value = field,
-                    onValueChange = { edit(it, fullscreen = false) },
-                    enabled = !isLoading && !previewOnly && !expanded,
+                    onValueChange = ::edit,
+                    enabled = !isLoading && !previewOnly,
                     textStyle = editorStyle,
                     cursorBrush = cursor,
-                    maxLines = 6,
-                    modifier = Modifier.weight(1f).testTag("chat-editor")
+                    maxLines = if (expanded) Int.MAX_VALUE else 6,
+                    modifier = Modifier.weight(1f).then(if (expanded) Modifier.fillMaxHeight() else Modifier).testTag("chat-editor")
                         .focusRequester(focusRequester)
                         .onFocusChanged { hasFocus = it.isFocused }
                         .heightIn(min = 44.dp)
@@ -437,14 +384,12 @@ fun ChatInputBar(
                         inner()
                     }
                 )
-                Box(Modifier.size(44.dp).testTag("expand-editor")
+                Box(Modifier.size(44.dp).testTag(if (expanded) "collapse-editor" else "expand-editor")
                     .inputAction(AppShapeTokens.CircleButton, !previewOnly && !isLoading) {
-                        if (!plateDragged) {
-                            draft = field.copy(composition = null)
-                            expanded = true
-                        }
+                        if (!plateDragged) expanded = !expanded
                     }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Fullscreen, "全屏输入", Modifier.size(22.dp), tint = ink)
+                    Icon(if (expanded) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                        if (expanded) "收起输入栏" else "展开输入栏", Modifier.size(22.dp), tint = ink)
                 }
             }
 

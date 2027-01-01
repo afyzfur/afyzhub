@@ -137,6 +137,30 @@ class FloatingAndReasoningTest {
         } finally { files.forEach { it.delete() } }
     }
 
+    @Test fun replyVersionControlsTranslateOnlyTheSelectedAnswer() {
+        val msg = Message(2, 1, "<think>hidden</think>正文", "assistant", createdAt = 0, model = "test", versions = listOf(2L, 3L), parentId = 1)
+        var picked = 0L
+        var calls = 0
+        compose.setContent { MaterialTheme {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val speech = remember { ReplySpeech(ctx) }
+            Column(Modifier.width(300.dp)) {
+                ReplyActions(msg, true, false, speech, {}, { picked = it }, { calls++; "translation" }, {})
+            }
+        } }
+        assertEquals("正文", msg.plainAnswer())
+        assertEquals("缓存 0 · 命中 0%", cacheLabel(0, 99))
+        assertEquals("缓存 — · 命中 —", cacheLabel(null, 99))
+        compose.onNodeWithText("1/2").assertIsDisplayed()
+        compose.onNodeWithContentDescription("上一版").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("翻译").performClick()
+        compose.onNodeWithText("translation").assertIsDisplayed()
+        compose.onNodeWithText("收起").performClick()
+        compose.onNodeWithContentDescription("翻译").performClick()
+        compose.onNodeWithContentDescription("下一版").performClick()
+        compose.runOnIdle { assertEquals(3L, picked); assertEquals(1, calls) }
+    }
+
     @Test fun horizontalContentOwnsDragEvenAtItsEdge() {
         val owner = HorizontalTouch()
         var opens = 0
@@ -163,6 +187,12 @@ class FloatingAndReasoningTest {
                 }
             }
         } }
+        val colBounds = (0..1).map { r -> (0..1).map { c ->
+            compose.onNodeWithTag("cell-$r-$c", true).fetchSemanticsNode().boundsInRoot
+        } }
+        assertEquals(colBounds[0][0].right, colBounds[1][0].right, 1f)
+        assertEquals(colBounds[0][1].left, colBounds[1][1].left, 1f)
+        assertEquals(colBounds[1][0].height, colBounds[1][1].height, 1f)
         for (tag in listOf("markdown-table", "markdown-code")) {
             val node = compose.onNodeWithTag(tag, true)
             fun offset() = node.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange].value()
@@ -350,7 +380,7 @@ class FloatingAndReasoningTest {
         compose.setContent { MaterialTheme {
             Box(Modifier.fillMaxWidth().background(backdrop).testTag("backdrop")) {
                 MessageBlock(Message(2, 1, "<think>x</think><web_search>q</web_search>正文", "assistant",
-                    createdAt = 0, model = "gpt-4o"), MessageDisplayOptions(showTokenUsage = false),
+                    createdAt = 0, model = "gpt-4o", latencyMs = 123), MessageDisplayOptions(showTokenUsage = false, showLatency = true),
                     ChatAppearance(showAssistantAvatar = true), "test", bodyOpacity = 0.6f,
                     thinkingOpacity = 0.6f, searchOpacity = 0.6f, infoOpacity = 0.6f)
             }
@@ -452,12 +482,12 @@ class FloatingAndReasoningTest {
         assertEquals(with(compose.density) { 8.dp.toPx() }, bounds("conversation-row-1").top - first.bottom, 1.5f)
         val title = compose.onNodeWithTag("conversation-title-0", true).fetchSemanticsNode().boundsInRoot
         val summary = compose.onNodeWithTag("conversation-summary-0", true).fetchSemanticsNode().boundsInRoot
-        val inset = with(compose.density) { 10.dp.toPx() }
+        val inset = with(compose.density) { 11.dp.toPx() }
         assertEquals(inset, title.top - first.top, 1f)
         assertEquals(inset, first.bottom - summary.bottom, 1f)
         assertTrue(first.height >= buttonSize - 1f)
         val card = compose.onNodeWithTag("conversation-row-0").captureToImage().toPixelMap()
-        val corner = with(compose.density) { 6.dp.roundToPx() }
+        val corner = with(compose.density) { 8.dp.roundToPx() }
         assertEquals(Color.Magenta, card[0, 0])
         assertEquals(card[card.width / 2, corner], card[corner, corner])
 
@@ -521,11 +551,14 @@ class FloatingAndReasoningTest {
         } }
         val bar = compose.onNodeWithTag("chat-editor")
         val expand = compose.onNodeWithTag("expand-editor")
-        val full = compose.onNodeWithTag("fullscreen-editor")
+        val full = bar
+        val normalHeight = bar.fetchSemanticsNode().boundsInRoot.height
         val selection = androidx.compose.ui.semantics.SemanticsProperties.TextSelectionRange
         bar.performTextInputSelection(androidx.compose.ui.text.TextRange(1, 2))
         expand.performClick()
         full.assertIsDisplayed().assertTextEquals("甲乙\n丙  ")
+        assertTrue(full.fetchSemanticsNode().boundsInRoot.height > normalHeight)
+        compose.onNodeWithTag("send-button").assertIsDisplayed()
         assertEquals(androidx.compose.ui.text.TextRange(1, 2), full.fetchSemanticsNode().config[selection])
         full.performTextInput("中文")
         compose.onNodeWithTag("collapse-editor").performClick()
@@ -537,10 +570,10 @@ class FloatingAndReasoningTest {
         compose.runOnIdle { assertEquals("甲中文\n丙  ", draft) }
         full.performTextClearance()
         compose.runOnIdle { assertEquals("", draft) }
-        compose.onNodeWithTag("fullscreen-send").assertIsNotEnabled()
+        compose.onNodeWithTag("send-button").assertIsNotEnabled()
         full.performTextInput("发送\n正文")
-        compose.onNodeWithTag("fullscreen-send").performClick()
-        full.assertDoesNotExist()
+        compose.onNodeWithTag("send-button").performClick()
+        compose.onNodeWithTag("collapse-editor").assertDoesNotExist()
         compose.runOnIdle { assertEquals("发送\n正文", sent); assertEquals("", draft) }
     }
 
