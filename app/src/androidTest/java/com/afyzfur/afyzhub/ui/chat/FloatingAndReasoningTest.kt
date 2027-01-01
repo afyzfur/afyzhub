@@ -156,20 +156,98 @@ class FloatingAndReasoningTest {
         }
     }
 
+    @Test fun actualModelSurvivesSwitchAndStatsMoveTogetherBelowActions() {
+        var model by mutableStateOf("会话模型")
+        var msg by mutableStateOf(Message(2, 1, "回复", "assistant", createdAt = 0, model = "gpt-4o", parentId = 1,
+            promptTokens = 12000, completionTokens = 1000, cachedTokens = 9000, latencyMs = 20000, versions = listOf(2L, 3L)))
+        compose.setContent { MaterialTheme {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val speech = remember { ReplySpeech(ctx) }
+            val options = MessageDisplayOptions(showModelName = false)
+            Box(Modifier.width(280.dp)) {
+                MessageBlock(msg, options, ChatAppearance(showAssistantAvatar = true), "配置名", conversationModel = model) {
+                    ReplyActions(msg, options, false, speech, {}, {}, { "" }, {})
+                }
+            }
+        } }
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag("reply-avatar").assertWidthIsEqualTo(30.dp)
+        val icon = compose.onNodeWithTag("assistant-model-gpt-4o", useUnmergedTree = true)
+        icon.assertWidthIsEqualTo(26.dp).assertHeightIsEqualTo(26.dp)
+        assertEquals(bounds("reply-header").center.y, bounds("reply-avatar").center.y, 1f)
+        assertTrue(bounds("reply-model").left > bounds("reply-avatar").right)
+        assertEquals(bounds("reply-model").left, bounds("reply-time").left, 1f)
+        assertTrue(bounds("reply-model").bottom <= bounds("reply-time").top)
+        compose.onNodeWithText("gpt-4o").assertIsDisplayed()
+        compose.runOnIdle { model = "新选择" }
+        compose.onNodeWithText("gpt-4o").assertIsDisplayed()
+        compose.onNodeWithTag("metadata-chip").assertDoesNotExist()
+        val buttons = bounds("reply-buttons")
+        val versions = bounds("reply-versions")
+        val stats = bounds("reply-stats")
+        assertTrue(buttons.right <= versions.left || buttons.bottom <= versions.top)
+        assertTrue(stats.top >= maxOf(buttons.bottom, versions.bottom))
+        assertEquals(bounds("reply-actions").right, stats.right, 1f)
+        listOf("↑12.0k", "↓1.0k", "50.0 tok/s", "20.0s", "缓存 9.0k", "命中 75%").forEach {
+            compose.onNodeWithText(it).assertIsDisplayed()
+        }
+        compose.runOnIdle { msg = msg.copy(id = 3, model = "另一分支", cachedTokens = 0, latencyMs = null) }
+        compose.onNodeWithText("另一分支").assertIsDisplayed()
+        compose.onNodeWithText("命中 0%").assertIsDisplayed()
+        compose.onNodeWithText("tok/s", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("20.0s").assertDoesNotExist()
+        compose.runOnIdle { msg = msg.copy(model = " ") }
+        compose.onNodeWithText("新选择").assertIsDisplayed()
+        compose.onNodeWithText("配置名").assertDoesNotExist()
+    }
+
+    @Test fun fullStatsFitBesideActionsWhenSpaceAllows() {
+        val msg = Message(2, 1, "正文", "assistant", createdAt = 0, promptTokens = 512, completionTokens = 25,
+            latencyMs = 1000, cachedTokens = 128)
+        compose.setContent { MaterialTheme {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val speech = remember { ReplySpeech(ctx) }
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(density.density / 2, 1f)) {
+                Column(Modifier.width(540.dp)) {
+                    ReplyActions(msg, MessageDisplayOptions(), false, speech, {}, {}, { "" }, {})
+                }
+            }
+        } }
+        fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        val buttons = bounds("reply-buttons")
+        val stats = bounds("reply-stats")
+        assertTrue(stats.left > buttons.right)
+        assertEquals(buttons.center.y, stats.center.y, 1f)
+        assertEquals(bounds("reply-actions").right, stats.right, 1f)
+        val speed = compose.onNodeWithText("25.0 tok/s").fetchSemanticsNode().boundsInRoot
+        val rate = compose.onNodeWithText("命中 25%").fetchSemanticsNode().boundsInRoot
+        assertTrue(rate.top >= speed.bottom)
+    }
+
     @Test fun replyVersionControlsTranslateOnlyTheSelectedAnswer() {
         val msg = Message(2, 1, "<think>hidden</think>正文", "assistant", createdAt = 0, model = "test", versions = listOf(2L, 3L), parentId = 1)
         var picked = 0L
         var calls = 0
+        var regenerated = 0L
+        var more = 0L
         compose.setContent { MaterialTheme {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val speech = remember { ReplySpeech(ctx) }
             Column(Modifier.width(300.dp)) {
-                ReplyActions(msg, true, false, speech, {}, { picked = it }, { calls++; "translation" }, {})
+                ReplyActions(msg, MessageDisplayOptions(), false, speech, { regenerated = it }, { picked = it },
+                    { calls++; "translation" }, { more = it.id })
             }
         } }
+        compose.onNodeWithContentDescription("复制正文").performClick()
+        compose.onNodeWithContentDescription("朗读").assertIsEnabled().assertHasClickAction()
+        compose.onNodeWithContentDescription("重新生成").performClick()
+        compose.onNodeWithContentDescription("更多操作").performClick()
+        compose.runOnIdle { assertEquals(2L, regenerated); assertEquals(2L, more) }
         assertEquals("正文", msg.plainAnswer())
-        assertEquals("缓存 0 · 命中 0%", cacheLabel(0, 99))
-        assertEquals("缓存 — · 命中 —", cacheLabel(null, 99))
+        assertEquals(listOf("缓存 0", "命中 0%"), cacheReadings(0, 99))
+        assertEquals(listOf("缓存 —", "命中 —"), cacheReadings(null, 99))
+        assertEquals(listOf("缓存 120", "命中 —"), cacheReadings(120, 99))
         compose.onNodeWithText("1/2").assertIsDisplayed()
         compose.onNodeWithContentDescription("上一版").assertIsNotEnabled()
         compose.onNodeWithContentDescription("翻译").performClick()

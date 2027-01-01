@@ -99,6 +99,7 @@ class PromptGroupSwitchTest {
             back()
             back()
             awaitText("管理预设")
+            compose.onNodeWithTag("preset-selector").assertHeightIsEqualTo(48.dp)
             compose.runOnIdle { longNames.value = true }
             val name = compose.onNodeWithTag("preset-name", useUnmergedTree = true)
             val axis = androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange

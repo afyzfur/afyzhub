@@ -1,6 +1,7 @@
 package com.afyzfur.afyzhub.ui.settings
 
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
@@ -18,6 +19,32 @@ import org.junit.Test
 
 class SettingsDropdownRippleTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun apiFieldsAndSelectorHaveMatchingBoundsWithPasswordToggle() {
+        compose.setContent { MaterialTheme {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.width(300.dp)) {
+                SettingsTextFieldItem("地址", "https://example.test", {}, subtitle = "地址说明")
+                SettingsTextFieldItem("API Key", "abc", {}, passwordVisibleToggle = true)
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(horizontal = 16.dp)) {
+                    SettingsDropdownControl(listOf("test"), "test", { it }, {}, true)
+                }
+            }
+        } }
+        val url = compose.onNodeWithTag("settings-editor-地址").assertHeightIsEqualTo(48.dp).fetchSemanticsNode().boundsInRoot
+        fun sameBounds(tag: String) {
+            val rect = compose.onNodeWithTag(tag).assertHeightIsEqualTo(48.dp).fetchSemanticsNode().boundsInRoot
+            assertEquals(url.left, rect.left, 1f)
+            assertEquals(url.right, rect.right, 1f)
+        }
+        sameBounds("settings-dropdown")
+        sameBounds("settings-editor-API Key")
+        val toggle = compose.onNodeWithTag("password-toggle")
+        toggle.assertHeightIsEqualTo(48.dp).performClick()
+        compose.onNode(hasSetTextAction() and hasText("abc")).assertExists()
+        sameBounds("settings-editor-API Key")
+        toggle.performClick()
+        compose.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Password)).assertExists()
+    }
 
     @Test fun menuFirstAndLastOptionsRemainClickableAfterClipping() {
         val selected = mutableListOf<String>()

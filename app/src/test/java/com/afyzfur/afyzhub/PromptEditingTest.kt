@@ -261,6 +261,23 @@ class PromptEditingTest {
         assertEquals("新设定", repo.current().systemPrompt)
     }
 
+    @Test fun legacyHiddenModelAndSpeedDoNotHideNewReplyHeaderAndStats() = runTest {
+        val raw = Store()
+        raw.data.value = preferencesOf(
+            booleanPreferencesKey(Constants.KEY_SHOW_MODEL_NAME) to false,
+            booleanPreferencesKey(Constants.KEY_SHOW_SPEED) to false,
+            booleanPreferencesKey(Constants.KEY_SHOW_LATENCY) to false,
+            booleanPreferencesKey(Constants.KEY_SHOW_TIMESTAMP) to false
+        )
+        val repo = SettingsRepository(raw, backgroundScope)
+        val options = repo.uiPreferencesFlow.first().messageDisplay
+        assertTrue(options.showModelName && options.showTokenUsage && options.showSpeed && options.showLatency)
+        assertFalse(options.showTimestamp)
+        repo.setMessageDisplay(options.copy(showLatency = false, showSpeed = false))
+        val saved = SettingsRepository(raw, backgroundScope).uiPreferencesFlow.first().messageDisplay
+        assertFalse(saved.showSpeed || saved.showLatency)
+    }
+
     @Test fun metadataStylePersistsAndLegacyOrUnknownDefaultsRemainSeparate() = runTest {
         val raw = Store(); val repo = SettingsRepository(raw, backgroundScope)
         assertEquals(MetadataStyle.SEPARATE, repo.uiPreferencesFlow.first().messageDisplay.metadataStyle)

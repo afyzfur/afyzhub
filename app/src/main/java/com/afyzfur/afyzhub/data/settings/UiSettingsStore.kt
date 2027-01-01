@@ -38,10 +38,10 @@ internal class UiSettingsStore(private val dataStore: DataStore<Preferences>, sc
     private val metadataStyleKey = stringPreferencesKey("metadata_style")
     private val showTimestampKey = booleanPreferencesKey(Constants.KEY_SHOW_TIMESTAMP)
     private val showTokenUsageKey = booleanPreferencesKey(Constants.KEY_SHOW_TOKEN_USAGE)
-    private val showSpeedKey = booleanPreferencesKey(Constants.KEY_SHOW_SPEED)
-    private val showLatencyKey = booleanPreferencesKey(Constants.KEY_SHOW_LATENCY)
+    // 旧版保存任意显示项都会写入速度、耗时的默认 false。新统计栏单独记住用户的选择。
+    private val showSpeedKey = booleanPreferencesKey("reply_stats_speed")
+    private val showLatencyKey = booleanPreferencesKey("reply_stats_latency")
     private val showActionsKey = booleanPreferencesKey(Constants.KEY_SHOW_ACTIONS)
-    private val showModelNameKey = booleanPreferencesKey(Constants.KEY_SHOW_MODEL_NAME)
     private val quickPromptsKey = stringPreferencesKey(Constants.KEY_QUICK_PROMPTS)
     private val shufflePromptsKey = booleanPreferencesKey(Constants.KEY_SHUFFLE_PROMPTS)
     private val paletteKey = stringPreferencesKey(Constants.KEY_PALETTE)
@@ -83,10 +83,9 @@ internal class UiSettingsStore(private val dataStore: DataStore<Preferences>, sc
             messageDisplay = MessageDisplayOptions(
                 showTimestamp = prefs[showTimestampKey] ?: true,
                 showActions = prefs[showActionsKey] ?: true,
-                showModelName = prefs[showModelNameKey] ?: true,
                 showTokenUsage = prefs[showTokenUsageKey] ?: true,
-                showSpeed = prefs[showSpeedKey] ?: false,
-                showLatency = prefs[showLatencyKey] ?: false,
+                showSpeed = prefs[showSpeedKey] ?: true,
+                showLatency = prefs[showLatencyKey] ?: true,
                 metadataStyle = MetadataStyle.fromId(prefs[metadataStyleKey])
             ),
             // 未设置过时给内置默认值；用户清空后存入空串，此时应保持为空
@@ -164,7 +163,6 @@ internal class UiSettingsStore(private val dataStore: DataStore<Preferences>, sc
             prefs[metadataStyleKey] = options.metadataStyle.id
             prefs[showTimestampKey] = options.showTimestamp
             prefs[showActionsKey] = options.showActions
-            prefs[showModelNameKey] = options.showModelName
             prefs[showTokenUsageKey] = options.showTokenUsage
             prefs[showSpeedKey] = options.showSpeed
             prefs[showLatencyKey] = options.showLatency

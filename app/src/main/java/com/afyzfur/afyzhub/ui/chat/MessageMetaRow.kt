@@ -39,10 +39,9 @@ fun MessageMetaRow(
     options: MessageDisplayOptions,
     modifier: Modifier = Modifier,
     contrastBackground: Boolean = false,
-    opacity: Float = 1f,
-    separateCache: Boolean = false
+    opacity: Float = 1f
 ) {
-    val parts = remember(message, options, separateCache) { buildMetaParts(message, options, separateCache) }
+    val parts = remember(message, options) { buildMetaParts(message, options) }
     if (parts.isEmpty()) return
 
     val combined = options.metadataStyle == MetadataStyle.COMBINED
@@ -82,8 +81,7 @@ fun MessageMetaRow(
  */
 internal fun buildMetaParts(
     message: Message,
-    options: MessageDisplayOptions,
-    separateCache: Boolean = false
+    options: MessageDisplayOptions
 ): List<String> {
     val parts = mutableListOf<String>()
 
@@ -108,7 +106,7 @@ internal fun buildMetaParts(
         }
     }
 
-    if (!separateCache && options.showTokenUsage && !message.isFromUser) {
+    if (options.showTokenUsage && !message.isFromUser) {
         parts += cacheUsageText(message.cachedTokens, message.promptTokens)
     }
     if (options.showSpeed) {
@@ -118,7 +116,7 @@ internal fun buildMetaParts(
     }
 
     if (options.showLatency) {
-        message.latencyMs?.let { parts += formatLatency(it) }
+        message.latencyMs?.let { parts += formatReplyLatency(it) }
     }
 
     return parts
@@ -137,8 +135,8 @@ private fun formatTimestamp(millis: Long): String {
 }
 
 /** 秒以下保留一位小数，超过一分钟改用分秒 */
-private fun formatLatency(millis: Long): String = when {
+internal fun formatReplyLatency(millis: Long): String = when {
     millis < 1000 -> "${millis}ms"
-    millis < 60_000 -> "${"%.1f".format(millis / 1000.0)}s"
+    millis < 60_000 -> String.format(Locale.ROOT, "%.1fs", millis / 1000.0)
     else -> "${millis / 60_000}m${(millis % 60_000) / 1000}s"
 }

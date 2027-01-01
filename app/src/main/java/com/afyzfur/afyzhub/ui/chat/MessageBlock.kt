@@ -24,7 +24,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Canvas
@@ -109,6 +108,7 @@ fun MessageBlock(
     bodyOpacity: Float = appearance.bodyOpacity,
     infoOpacity: Float = appearance.infoOpacity,
     modifier: Modifier = Modifier,
+    conversationModel: String? = null,
     footer: (@Composable () -> Unit)? = null
 ) {
     val fromUser = message.isFromUser
@@ -116,20 +116,26 @@ fun MessageBlock(
     Column(modifier.fillMaxWidth()) {
         if (!fromUser) {
             val avatar = appearance.showAssistantAvatar
-            val model = message.model?.takeIf { displayOptions.showModelName && it.isNotBlank() }
+            // 只在没有历史记录时才使用会话模型，切换 API 不会给旧回复改名。
+            val model = message.model?.trim()?.takeIf { it.isNotEmpty() }
+                ?: conversationModel?.trim()?.takeIf { it.isNotEmpty() }
             if (avatar || model != null || displayOptions.showTimestamp) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("reply-header"), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).testTag("reply-header"), verticalAlignment = Alignment.CenterVertically) {
                     if (avatar) {
-                        MessageAvatar(appearance, false, providerLabel, message.model, message.isSending)
-                        Spacer(Modifier.size(9.dp))
+                        MessageAvatar(appearance, false, providerLabel, model, message.isSending)
+                        Spacer(Modifier.size(7.dp))
                     }
                     Column(Modifier.weight(1f)) {
-                        if (model != null) Text(model, Modifier.reserveHorizontalTouch().horizontalScroll(rememberScrollState()),
-                            fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+                        if (model != null) {
+                            val scroll = remember(message.id, model) { androidx.compose.foundation.ScrollState(0) }
+                            Text(model, Modifier.testTag("reply-model").reserveHorizontalTouch().horizontalScroll(scroll),
+                                fontSize = 15.sp, lineHeight = 19.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+                        }
                         if (displayOptions.showTimestamp) Text(remember(message.createdAt) {
                             java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(message.createdAt))
-                        }, fontSize = 12.sp, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }, modifier = Modifier.testTag("reply-time"), fontSize = 12.sp, lineHeight = 16.sp,
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -176,12 +182,11 @@ fun MessageBlock(
                 )
             }
 
-            // 失败消息已有错误提示与重试按钮，再加元信息只会更乱
-            if (!message.isFailed && !message.isSending) {
+            // 聊天页的 AI 统计只由操作栏绘制，用户消息及无操作栏的独立预览保留原布局。
+            if ((fromUser || footer == null) && !message.isFailed && !message.isSending) {
                 MessageMetaRow(
                     message = message,
                     options = if (fromUser) displayOptions else displayOptions.copy(showTimestamp = false, showModelName = false),
-                    separateCache = footer != null,
                     modifier = Modifier.padding(top = 8.dp),
                     contrastBackground = !fromUser || appearance.hasBackgroundImage,
                     opacity = infoOpacity
@@ -363,7 +368,8 @@ private fun MessageAvatar(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             // 同 UserAvatar：requiredSize 防止被正文挤压变形
-            .requiredSize(36.dp)
+            .requiredSize(30.dp)
+            .testTag("reply-avatar")
             .clip(CircleShape)
     ) {
         if (useCustom) {
@@ -373,14 +379,14 @@ private fun MessageAvatar(
                 contentDescription = null,
                 // 与设置页缩略图用同一个值，两处看到的效果才一致
                 blur = appearance.avatarBlur,
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(30.dp)
             )
         } else {
             val known = remember(modelName) { matchModelIcon(modelName.orEmpty()) != null }
             if (sending && !known) {
-                Icon(Icons.Default.SmartToy, "AI 助手", Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurface)
+                Icon(Icons.Default.SmartToy, "AI 助手", Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onSurface)
             } else {
-                ModelIcon(modelName = modelName ?: providerLabel, size = 32.dp, bare = true,
+                ModelIcon(modelName = modelName ?: providerLabel, size = 26.dp, bare = true,
                     modifier = Modifier.testTag("assistant-model-$modelName"))
             }
         }

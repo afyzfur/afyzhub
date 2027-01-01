@@ -99,7 +99,7 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
     val saving = running && candidate != null
     Dialog(onDismissRequest = { if (!saving) close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.imePadding().padding(16.dp).widthIn(max = 520.dp).fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primaryContainer) {
@@ -153,12 +153,9 @@ fun PromptOptimizationSettings(profile: ApiProfile, preset: PromptGroup, viewMod
                             ProgressSection(title, text, key == progress.keys.last())
                         }
                     } else if (candidate == null) {
-                        OutlinedTextField(value = direction, onValueChange = { direction = it },
-                            label = { Text(if (fromIdea) "你的想法" else "补充要求（可选）") },
-                            placeholder = { Text(if (fromIdea) "例如：耐心的英语口语陪练" else "例如：多举例，少用术语") },
-                            minLines = if (fromIdea) 2 else 1, maxLines = 4, shape = MaterialTheme.shapes.small,
-                            colors = editorColors(),
-                            modifier = Modifier.fillMaxWidth())
+                        SettingsMultilineEditor(if (fromIdea) "你的想法" else "补充要求（可选）", direction, { direction = it },
+                            minLines = if (fromIdea) 2 else 1, maxLines = 4,
+                            placeholder = if (fromIdea) "例如：耐心的英语口语陪练" else "例如：多举例，少用术语")
                         Text("仅发送预设文本与要求，不含聊天记录，使用 API 额度。",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
@@ -243,7 +240,5 @@ private fun ProgressSection(title: String, text: String, active: Boolean) {
 
 @Composable
 private fun PreviewField(label: String, value: String, enabled: Boolean, onChange: (String) -> Unit) {
-    OutlinedTextField(value, onChange, label = { Text(label) }, shape = MaterialTheme.shapes.small,
-        colors = editorColors(),
-        minLines = 2, maxLines = 8, modifier = Modifier.fillMaxWidth(), enabled = enabled)
+    SettingsMultilineEditor(label, value, onChange, minLines = 2, maxLines = 8, enabled = enabled)
 }

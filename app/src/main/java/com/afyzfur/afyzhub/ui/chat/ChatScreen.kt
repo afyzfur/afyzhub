@@ -340,7 +340,7 @@ fun ChatScreen(
             onTopBarBounds = reportTopBarBounds,
             providerLabel = settings.profileLabel,
             imageGenerationMode = settings.imageGeneration.resolved(settings.provider, settings.model, settings.baseUrl) != null,
-            modelName = settings.model,
+            modelName = resolved?.model.orEmpty(),
             searchEngine = settings.searchEngine,
             thinkingEnabled = settings.thinkingEnabled,
             thinkingEffort = settings.thinkingEffort,

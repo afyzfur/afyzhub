@@ -1,8 +1,6 @@
 package com.afyzfur.afyzhub.ui.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -10,7 +8,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.afyzfur.afyzhub.ui.components.keepEditorVisible
@@ -44,8 +41,8 @@ fun PromptTextFieldItem(
             }
         }
         val colors = MaterialTheme.colorScheme
-        val style = if (singleLine) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge
-        Column(Modifier.padding(horizontal = 16.dp, vertical = if (singleLine) 16.dp else 10.dp)) {
+        val style = MaterialTheme.typography.bodyLarge
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(title, style = MaterialTheme.typography.labelLarge,
                 color = if (focused) colors.primary else colors.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
@@ -70,9 +67,11 @@ fun PromptTextFieldItem(
                     focused = it.isFocused
                 }.keepEditorVisible(),
                 decorationBox = { inner ->
-                    val background = Modifier.editorSurface(focused).padding(12.dp)
-                    Box(Modifier.fillMaxWidth().then(background)) {
-                        if (draft.text.isEmpty()) Text(placeholder, style = style, color = colors.onSurfaceVariant)
+                    Box(Modifier.fillMaxWidth().editorSurface(focused)
+                        .padding(horizontal = 12.dp, vertical = if (singleLine) 6.dp else 12.dp),
+                        contentAlignment = if (singleLine) androidx.compose.ui.Alignment.CenterStart else androidx.compose.ui.Alignment.TopStart) {
+                        if (draft.text.isEmpty()) Text(placeholder, style = style, color = colors.onSurfaceVariant,
+                            maxLines = if (singleLine) 1 else Int.MAX_VALUE, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         inner()
                     }
                 }

@@ -186,6 +186,7 @@ fun SettingsTextFieldItem(
     maxLines: Int = Int.MAX_VALUE
 ) {
     var passwordVisible by remember(identityKey) { mutableStateOf(false) }
+    var editing by remember(identityKey) { mutableStateOf(false) }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -195,13 +196,13 @@ fun SettingsTextFieldItem(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (editing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )
             trailing?.invoke()
         }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         // 用 TextFieldValue 而非 String：String 重载在外部值回填时会把
         // 选区重置到 0。这里的值要经过 DataStore 异步往返才回来，于是每敲
         // 一个字光标就跳回开头，下一个字符插到最前面。
@@ -217,7 +218,6 @@ fun SettingsTextFieldItem(
         var field by remember(identityKey) {
             mutableStateOf(TextFieldValue(value))
         }
-        var editing by remember(identityKey) { mutableStateOf(false) }
         LaunchedEffect(identityKey, value, editing) {
             if (!editing && field.text != value) {
                 field = TextFieldValue(value)
@@ -225,8 +225,8 @@ fun SettingsTextFieldItem(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().editorSurface(editing)
-                .heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().testTag("settings-editor-$title").editorSurface(editing)
+                .padding(start = 12.dp, end = if (passwordVisibleToggle) 0.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
         BasicTextField(
@@ -246,21 +246,23 @@ fun SettingsTextFieldItem(
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             modifier = Modifier.weight(1f).onFocusChanged { editing = it.isFocused }.keepEditorVisible(),
             decorationBox = { inner ->
-                if (field.text.isEmpty() && placeholder.isNotEmpty()) {
-                    Text(
-                        text = placeholder,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = if (singleLine) 6.dp else 12.dp),
+                    contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
+                    if (field.text.isEmpty() && placeholder.isNotEmpty()) {
+                        Text(placeholder, style = MaterialTheme.typography.bodyLarge,
+                            maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    inner()
                 }
-                inner()
             }
         )
         if (passwordVisibleToggle) {
             Icon(
                 imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                 contentDescription = if (passwordVisible) com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_f3d9423a572e) else com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_caddc83f0131),
-                modifier = Modifier.size(48.dp).clip(AppShapeTokens.CircleButton)
+                modifier = Modifier.testTag("password-toggle").size(48.dp).clip(AppShapeTokens.CircleButton)
                     .clickable { passwordVisible = !passwordVisible }
                     .padding(14.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -269,7 +271,7 @@ fun SettingsTextFieldItem(
         }
 
         subtitle?.let {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = it,
                 style = MaterialTheme.typography.bodySmall,
@@ -426,24 +428,26 @@ internal fun <T> SettingsDropdownControl(
     var expanded by remember { mutableStateOf(false) }
     Box {
         Surface(
-            modifier = if (fullWidth) Modifier.fillMaxWidth() else Modifier,
+            modifier = (if (fullWidth) Modifier.fillMaxWidth() else Modifier)
+                .testTag("settings-dropdown").editorSurface(expanded),
             onClick = { expanded = true },
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = androidx.compose.ui.graphics.Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            shape = AppShapeTokens.DropdownButton
+            shape = AppShapeTokens.InputField
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
                     text = label(selected),
-                    modifier = if (fullWidth) Modifier.weight(1f) else Modifier,
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = if (fullWidth) Int.MAX_VALUE else 1
+                    modifier = Modifier.weight(1f, fill = fullWidth),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = if (fullWidth) Int.MAX_VALUE else 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.width(6.dp))
-                Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp).rotate(if (expanded) 180f else 0f), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp).rotate(if (expanded) 180f else 0f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (expanded) {
@@ -645,19 +649,49 @@ fun SettingsPageHeader(
 
 
 @Composable
-internal fun Modifier.editorSurface(focused: Boolean): Modifier {
+internal fun Modifier.editorSurface(focused: Boolean, invalid: Boolean = false): Modifier {
     val colors = MaterialTheme.colorScheme
     val shape = AppShapeTokens.InputField
-    return clip(shape).background(if (focused) colors.surfaceContainerHigh else colors.surfaceContainer)
-        .border(1.dp, if (focused) colors.primary.copy(alpha = 0.74f) else colors.outline.copy(alpha = 0.38f), shape)
+    val background = if (focused) androidx.compose.ui.graphics.lerp(colors.surfaceContainerHigh, colors.primary, 0.05f)
+        else colors.surfaceContainerHigh
+    val stroke = when {
+        invalid -> colors.error
+        focused -> colors.primary.copy(alpha = 0.72f)
+        else -> colors.outline.copy(alpha = 0.20f)
+    }
+    return heightIn(min = 48.dp).clip(shape).background(background).border(1.dp, stroke, shape)
+}
+
+@Composable
+internal fun SettingsMultilineEditor(
+    label: String, value: String, onChange: (String) -> Unit, minLines: Int, maxLines: Int,
+    modifier: Modifier = Modifier, placeholder: String = "", enabled: Boolean = true, invalid: Boolean = false
+) {
+    var focused by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val style = MaterialTheme.typography.bodyLarge
+    Column {
+        Text(label, style = MaterialTheme.typography.labelLarge,
+            color = when { invalid -> colors.error; focused -> colors.primary; else -> colors.onSurfaceVariant })
+        Spacer(Modifier.height(6.dp))
+        BasicTextField(value, onChange, enabled = enabled, minLines = minLines, maxLines = maxLines,
+            modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.keepEditorVisible(),
+            textStyle = style.copy(color = colors.onSurface), cursorBrush = SolidColor(colors.primary),
+            decorationBox = { inner ->
+                Box(Modifier.fillMaxWidth().editorSurface(focused, invalid).padding(12.dp)) {
+                    if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, style = style, color = colors.onSurfaceVariant)
+                    inner()
+                }
+            })
+    }
 }
 
 @Composable
 internal fun editorColors() = MaterialTheme.colorScheme.let { colors ->
     androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = colors.surfaceContainerHigh,
-        unfocusedContainerColor = colors.surfaceContainer,
-        focusedBorderColor = colors.primary.copy(alpha = 0.74f),
-        unfocusedBorderColor = colors.outline.copy(alpha = 0.45f)
+        focusedContainerColor = androidx.compose.ui.graphics.lerp(colors.surfaceContainerHigh, colors.primary, 0.05f),
+        unfocusedContainerColor = colors.surfaceContainerHigh,
+        focusedBorderColor = colors.primary.copy(alpha = 0.72f),
+        unfocusedBorderColor = colors.outline.copy(alpha = 0.20f)
     )
 }

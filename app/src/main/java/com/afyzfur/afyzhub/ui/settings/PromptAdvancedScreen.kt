@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
@@ -83,7 +84,7 @@ internal fun PromptSettingsSection(
     }
     var expanded by remember(profile.id) { mutableStateOf(false) }
     SettingsGroup {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(stringResource(R.string.ui_19398128e0f8), style = MaterialTheme.typography.titleMedium,
@@ -97,12 +98,13 @@ internal fun PromptSettingsSection(
                     p.editPrompt(selectedId) { it.copy(enabled = enabled) }
                 } })
         }
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 12.dp),
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) {
-                Surface(onClick = { expanded = true }, enabled = !switching, shape = AppShapeTokens.DropdownButton,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
+                Surface(onClick = { expanded = true }, enabled = !switching, shape = AppShapeTokens.InputField,
+                    modifier = Modifier.testTag("preset-selector").editorSurface(expanded),
+                    color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.Forum, stringResource(R.string.ui_2401b106e4ec), Modifier.size(18.dp),
                             tint = MaterialTheme.colorScheme.primary)
@@ -111,7 +113,8 @@ internal fun PromptSettingsSection(
                         val nameScroll = remember(profile.id, selectedId, label) { ScrollState(0) }
                         Text(label, Modifier.weight(1f).testTag("preset-name").horizontalScroll(nameScroll),
                             maxLines = 1, softWrap = false, style = MaterialTheme.typography.titleSmall)
-                        Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp))
+                        Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp).rotate(if (expanded) 180f else 0f),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
@@ -130,7 +133,8 @@ internal fun PromptSettingsSection(
                     }
                 }
             }
-            TextButton(onClick = onManage) {
+            TextButton(onClick = onManage, modifier = Modifier.heightIn(min = 48.dp),
+                shape = AppShapeTokens.InputField, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
                 Icon(Icons.Default.EditNote, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(stringResource(R.string.prompt_preset_manage))

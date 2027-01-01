@@ -295,9 +295,10 @@ internal fun ChatContent(
                                     reading.placed(row.positionInRoot().y, row.size.height, limit, message.isSending)
                                 },
                                 footer = {
-                                    ReplyActions(message, displayOptions.showTokenUsage, isLoading, speech,
-                                        onRegenerate, onVersion, translate, onLongPress)
+                                    ReplyActions(message, displayOptions, isLoading, speech,
+                                        onRegenerate, onVersion, translate, onLongPress, infoOpacity, appearance.hasBackgroundImage)
                                 },
+                                conversationModel = modelName,
                                 message = message,
                                 displayOptions = displayOptions,
                                 appearance = appearance,

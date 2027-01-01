@@ -150,17 +150,7 @@ enum class ColorMode(val id: String, val label: String) {
     }
 }
 
-/**
- * 消息元信息的显示开关。
- *
- * 分项而非单个总开关：参考对象把 token 用量、缓存命中、吐字速度、耗时、
- * 完整时间戳和操作行全部常驻，一条消息带三行元信息，默认状态偏拥挤。
- * 这里把暴露程度交给用户决定——默认只开时间戳与操作行，
- * 需要调试的用户可以全部打开。
- *
- * [showTokenUsage] / [showSpeed] / [showLatency] 依赖阶段 6 的 Room 字段，
- * 历史消息缺少数据时对应项不显示。
- */
+/** 信息底板样式。AI 统计按行分组，不再为每个数值单独加底板。 */
 enum class MetadataStyle(val id: String) {
     SEPARATE("separate"), COMBINED("combined");
     companion object {
@@ -171,11 +161,10 @@ enum class MetadataStyle(val id: String) {
 data class MessageDisplayOptions(
     val showTimestamp: Boolean = true,
     val showActions: Boolean = true,
-    val showModelName: Boolean = false,
-    // 默认开: 用户需要常驻看到 token 用量与缓存命中
+    val showModelName: Boolean = true,
     val showTokenUsage: Boolean = true,
-    val showSpeed: Boolean = false,
-    val showLatency: Boolean = false,
+    val showSpeed: Boolean = true,
+    val showLatency: Boolean = true,
     val metadataStyle: MetadataStyle = MetadataStyle.SEPARATE
 ) {
     /** 是否有任何依赖 usage 数据的项被打开，用于跳过整行渲染 */

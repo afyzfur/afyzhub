@@ -36,7 +36,7 @@ import com.afyzfur.afyzhub.data.settings.ChatAppearance
 import com.afyzfur.afyzhub.data.settings.MessageDisplayOptions
 import com.afyzfur.afyzhub.domain.model.Message
 import com.afyzfur.afyzhub.ui.chat.MessageBlock
-import com.afyzfur.afyzhub.ui.chat.MessageMetaRow
+import com.afyzfur.afyzhub.ui.chat.ReplyStats
 import com.afyzfur.afyzhub.ui.chat.ReasoningBlock
 import com.afyzfur.afyzhub.ui.chat.SearchBlock
 import com.afyzfur.afyzhub.ui.components.ChatBackgroundLayer
@@ -166,9 +166,9 @@ internal fun OpacityChatPreview(appearance: ChatAppearance, modifier: Modifier =
                 MessageBlock(sample, bareDisplay, sampleAppearance, providerLabel = "AfyzHub")
             }
             Spacer(Modifier.height(8.dp))
-            Box(Modifier.testTag("opacity-preview-info").semantics { previewSurfaceOpacity = appearance.infoOpacity }) {
-                MessageMetaRow(sample, MessageDisplayOptions(showTimestamp = true, showTokenUsage = true),
-                    contrastBackground = true, opacity = appearance.infoOpacity)
+            Box(Modifier.fillMaxWidth().testTag("opacity-preview-info").semantics { previewSurfaceOpacity = appearance.infoOpacity },
+                contentAlignment = androidx.compose.ui.Alignment.CenterEnd) {
+                ReplyStats(sample, MessageDisplayOptions(), appearance.infoOpacity, wallpaper = true)
             }
         }
     }

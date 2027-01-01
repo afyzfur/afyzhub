@@ -13,6 +13,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import com.afyzfur.afyzhub.data.settings.*
 import com.afyzfur.afyzhub.domain.model.ApiProfile
@@ -70,13 +73,11 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,custo
         if (category == 3) {
             SettingsGroup {
                 SettingsSwitchItem(Icons.Default.Tune, "启用自定义参数", "以 JSON 对象添加协议支持的扩展字段", p.customEnabled, vm::setCustomEnabled)
-                OutlinedTextField(
-                    customJson, vm::setCustomJson, label = { Text("JSON 对象") }, minLines = 4,
-                    isError = errors["custom"] != null,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).keepEditorVisible().testTag("advanced-custom-json"),
-                    shape = MaterialTheme.shapes.small,
-                    colors = editorColors()
-                )
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    SettingsMultilineEditor("JSON 对象", customJson, vm::setCustomJson, minLines = 4,
+                        maxLines = Int.MAX_VALUE, invalid = errors["custom"] != null,
+                        modifier = Modifier.testTag("advanced-custom-json"))
+                }
                 errors["custom"]?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp)) }
                 Spacer(Modifier.height(16.dp))
             }
@@ -107,34 +108,43 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,custo
                         }
                         Text(spec.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(12.dp))
-                        OutlinedTextField(
-                            text, { text = it }, singleLine = true, label = { Text(if (isTokens) "输出上限" else "参数值") },
-                            keyboardOptions = KeyboardOptions(keyboardType = if (spec.integer && !isTokens) KeyboardType.Number else KeyboardType.Decimal),
-                            modifier = Modifier.fillMaxWidth().keepEditorVisible().testTag("advanced-value-${spec.apiName}"),
-                            isError = errors[spec.apiName] != null || (text.isNotBlank() && number == null),
-                            shape = MaterialTheme.shapes.small,
-                            colors = editorColors(),
-                            trailingIcon = if (!isTokens) null else {
-                                {
-                                    var expanded by remember { mutableStateOf(false) }
-                                    Box {
-                                        TextButton(onClick = { expanded = true }) {
-                                            Text(unit.name)
-                                            Icon(Icons.Default.KeyboardArrowDown, "计数单位", Modifier.size(18.dp))
-                                        }
-                                        DropdownMenu(expanded, { expanded = false }) {
-                                            TokenUnit.entries.forEach { next ->
-                                                DropdownMenuItem(text = { Text(next.name) }, onClick = {
-                                                    number?.let { text = next.display(it) }
-                                                    vm.setUnit(next)
-                                                    expanded = false
-                                                })
-                                            }
+                        var focused by remember(profile.id, spec.apiName) { mutableStateOf(false) }
+                        val invalid = errors[spec.apiName] != null || (text.isNotBlank() && number == null)
+                        val colors = MaterialTheme.colorScheme
+                        Text(if (isTokens) "输出上限" else "参数值", style = MaterialTheme.typography.labelLarge,
+                            color = when { invalid -> colors.error; focused -> colors.primary; else -> colors.onSurfaceVariant })
+                        Spacer(Modifier.height(6.dp))
+                        Row(Modifier.fillMaxWidth().editorSurface(focused, invalid).padding(start = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            BasicTextField(text, { text = it }, singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+                                cursorBrush = SolidColor(colors.primary),
+                                keyboardOptions = KeyboardOptions(keyboardType = if (spec.integer && !isTokens) KeyboardType.Number else KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused }.keepEditorVisible()
+                                    .testTag("advanced-value-${spec.apiName}"),
+                                decorationBox = { inner ->
+                                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(end = 12.dp, top = 6.dp, bottom = 6.dp),
+                                        contentAlignment = Alignment.CenterStart) { inner() }
+                                })
+                            if (isTokens) {
+                                var expanded by remember { mutableStateOf(false) }
+                                Box {
+                                    TextButton(onClick = { expanded = true }) {
+                                        Text(unit.name)
+                                        Icon(Icons.Default.KeyboardArrowDown, "计数单位", Modifier.size(18.dp))
+                                    }
+                                    DropdownMenu(expanded, { expanded = false }) {
+                                        TokenUnit.entries.forEach { next ->
+                                            DropdownMenuItem(text = { Text(next.name) }, onClick = {
+                                                number?.let { text = next.display(it) }
+                                                vm.setUnit(next)
+                                                expanded = false
+                                            })
                                         }
                                     }
                                 }
                             }
-                        )
+                        }
                         val error = errors[spec.apiName] ?: if (isTokens) errors["unit"] else null
                         if (error != null) Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                         Spacer(Modifier.height(8.dp))
