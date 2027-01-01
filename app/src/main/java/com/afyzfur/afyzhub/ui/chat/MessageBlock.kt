@@ -2,6 +2,7 @@ package com.afyzfur.afyzhub.ui.chat
 
 import androidx.compose.foundation.layout.Arrangement
 import coil.compose.SubcomposeAsyncImage
+import com.afyzfur.afyzhub.data.image.ChatImages
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -102,12 +103,13 @@ fun MessageBlock(
     searchOpacity: Float = appearance.searchOpacity,
     thinkingOpacity: Float = appearance.thinkingOpacity,
     bodyOpacity: Float = appearance.bodyOpacity,
-    infoOpacity: Float = appearance.infoOpacity
+    infoOpacity: Float = appearance.infoOpacity,
+    modifier: Modifier = Modifier
 ) {
     val fromUser = message.isFromUser
     val style = if (fromUser) appearance.userBubble else appearance.assistantBubble
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         // 用户消息整体靠右，助手靠左
         horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.Start
     ) {
@@ -134,7 +136,7 @@ fun MessageBlock(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .then(
-                    if (style == BubbleStyle.PLAIN && !fromUser) {
+                    if (!fromUser && (style == BubbleStyle.PLAIN || message.content.contains("afyzhub-image:"))) {
                         Modifier.fillMaxWidth()
                     } else {
                         Modifier.widthIn(max = 320.dp)
@@ -235,12 +237,10 @@ private fun MessageBody(
         if (contentBlocks.any { it is ContentBlock.Search }) parseSearchSources(message.content) else emptyList()
     }
 
-    val content: @Composable () -> Unit = {
+    val content: @Composable (String) -> Unit = { text ->
         if (fromUser) {
-            androidx.compose.foundation.layout.Column {
-            ChatImageStrip(message.content)
-            if (com.afyzfur.afyzhub.data.image.ChatImages.text(message.content).isNotBlank()) Text(
-                text = com.afyzfur.afyzhub.data.image.ChatImages.text(message.content),
+            Text(
+                text = text,
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (style == BubbleStyle.BUBBLE) {
                     MaterialTheme.colorScheme.onPrimaryContainer
@@ -248,12 +248,8 @@ private fun MessageBody(
                     MaterialTheme.colorScheme.onSurface
                 }
             )
-            }
         } else {
-            androidx.compose.foundation.layout.Column {
-            ChatImageStrip(message.content, large = true)
-            val text = remember(answerText) { com.afyzfur.afyzhub.data.image.ChatImages.text(answerText) }
-            if (text.isNotBlank()) MarkdownText(
+            MarkdownText(
                 // Pace only parsed answer text: protocol tags and sources are never sliced.
                 text = if (message.isSending) streamingAnswer(message.id, text) else text,
                 streaming = message.isSending,
@@ -263,7 +259,6 @@ private fun MessageBody(
                 // 外层 combinedClickable 收不到长按, 故在这里一并传递
                 onLongPress = onLongPress
             )
-            }
         }
     }
 
@@ -314,10 +309,13 @@ private fun MessageBody(
         }
         return
     }
-    // 等待状态只在最外层渲染一次，不在分段正文中重复显示。
-    if (message.isSending && answerText.isBlank() && !fromUser) {
-        return
+    val text = remember(answerText) { ChatImages.text(answerText) }
+    val attachments = remember(answerText) { ChatImages.attachments(answerText) }
+    if (attachments.isNotEmpty()) {
+        MessageAttachments(attachments, fromUser, onLongPress)
+        if (text.isNotBlank()) Spacer(Modifier.size(8.dp))
     }
+    if (text.isBlank()) return
 
     when (style) {
         BubbleStyle.BUBBLE -> Surface(
@@ -339,7 +337,7 @@ private fun MessageBody(
                     .then(longPress)
                     .padding(horizontal = 18.dp, vertical = 13.dp)
             ) {
-                content()
+                content(text)
             }
         }
 
@@ -348,7 +346,7 @@ private fun MessageBody(
         BubbleStyle.PLAIN -> Box(
             modifier = if (fromUser) longPress else Modifier.fillMaxWidth().then(longPress)
         ) {
-            content()
+            content(text)
         }
         }
     }
@@ -588,7 +586,7 @@ internal fun SearchBlock(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(AppShapeTokens.SettingsGroup)
+                                .clip(AppShapeTokens.AssistantMessage)
                                 .clickable { onLinkClick?.invoke(url) }
                                 .padding(horizontal = 16.dp, vertical = 10.dp)
                         ) {

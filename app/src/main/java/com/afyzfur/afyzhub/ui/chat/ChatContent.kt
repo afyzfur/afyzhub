@@ -197,6 +197,8 @@ internal fun ChatContent(
             val density = LocalDensity.current
             var inputSurfaceBounds by remember { mutableStateOf<Rect?>(null) }
             var messageViewportOrigin by remember { mutableStateOf(Offset.Zero) }
+            val tailId = messages.lastOrNull()?.takeUnless { it.isFromUser }?.id
+            val reading = remember(listState, conversationId, tailId) { ReadingAnchor(listState) }
             val overlayInput = appearance.inputBarFloating || appearance.inputBarDeepSeeThrough || appearance.condensedGlass
             val clipAtInputSurface = appearance.inputBarFloating && !appearance.inputBarDeepSeeThrough
 
@@ -234,12 +236,11 @@ internal fun ChatContent(
                             .weight(1f)
                             .fillMaxWidth()
                             .testTag("chat-message-viewport")
+                            .onGloballyPositioned { messageViewportOrigin = it.positionInRoot() }
                             .glassSource(1f)
                             .then(
                                 if (clipAtInputSurface) {
-                                    Modifier
-                                        .onGloballyPositioned { messageViewportOrigin = it.positionInRoot() }
-                                        .drawWithCache {
+                                    Modifier.drawWithCache {
                                             // The list fills the screen. Subtract only the rounded input surface
                                             // so messages can still show in the corners and the bottom gap.
                                             val cutout = inputSurfaceBounds?.takeUnless { it.isEmpty }?.let { bounds ->
@@ -279,6 +280,10 @@ internal fun ChatContent(
                         item(key = "bottom-anchor") { Spacer(Modifier.height(16.dp)) }
                         items(messages.asReversed(), key = { it.id }, contentType = { it.isFromUser }) { message ->
                             MessageBlock(
+                                modifier = if (message.id != tailId) Modifier else Modifier.onGloballyPositioned { row ->
+                                    val limit = inputSurfaceBounds?.top ?: return@onGloballyPositioned
+                                    reading.placed(row.positionInRoot().y, row.size.height, limit, message.isSending)
+                                },
                                 message = message,
                                 displayOptions = displayOptions,
                                 appearance = appearance,
@@ -364,9 +369,7 @@ internal fun ChatContent(
                         thinkingEffort = thinkingEffort,
                         onOpenThinkingSettings = onOpenThinkingSettings,
                         onSurfacePositioned = { coordinates ->
-                            if (appearance.inputBarFloating) {
-                                inputSurfaceBounds = Rect(coordinates.positionInRoot(), coordinates.size.toSize())
-                            }
+                            inputSurfaceBounds = Rect(coordinates.positionInRoot(), coordinates.size.toSize())
                         }
                     )
                 }
@@ -375,3 +378,32 @@ internal fun ChatContent(
     }
 }
 
+
+
+/** In reverse layout the visible row is positioned by its bottom, not its top.
+ * Only counter the change in measured height, never the reader's own scroll delta.
+ * dispatchRawDelta remeasures before draw and doesn't cancel an ongoing fling. */
+private class ReadingAnchor(private val list: LazyListState) {
+    private var lastHeight = 0
+    private var reading = false
+    private var streaming = false
+
+    // The reverse list anchors the entire last row (including metadata at completion).
+    // Once a previous row becomes the first visible item, its own key anchors the list.
+    fun placed(top: Float, height: Int, inputTop: Float, sending: Boolean) {
+        val growth = height - lastHeight
+        lastHeight = height
+        val wasStreaming = streaming
+        streaming = sending
+        if (!sending && !wasStreaming) {
+            reading = false
+            return
+        }
+        // Earlier rows already have a stable LazyColumn key when this row leaves the viewport.
+        val inReply = list.firstVisibleItemIndex == 1
+        val hidden = top + height > inputTop && list.canScrollBackward && inReply
+        val compensate = reading && hidden && growth != 0
+        reading = sending && hidden
+        if (compensate) list.dispatchRawDelta(growth.toFloat())
+    }
+}

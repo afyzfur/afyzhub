@@ -1,5 +1,8 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.pointerInput
+import com.afyzfur.afyzhub.data.image.ChatImages
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
@@ -26,6 +29,7 @@ class FloatingAndReasoningTest {
     @Test fun streamGrowthFollowsEndButDoesNotPullReaderBack() {
         val list = androidx.compose.foundation.lazy.LazyListState()
         var text by mutableStateOf("第一行")
+        var sending by mutableStateOf(true)
         compose.setContent { MaterialTheme {
             ChatContent(title = "test", providerLabel = "test", modelName = "test", searchEngine = "bing",
                 thinkingEnabled = false, thinkingEffort = ThinkingEffort.DEFAULT, onOpenThinkingSettings = {},
@@ -33,8 +37,8 @@ class FloatingAndReasoningTest {
                 quickPrompts = emptyList(), shufflePrompts = false,
                 displayOptions = MessageDisplayOptions(showTimestamp = false, showTokenUsage = false),
                 messages = List(35) { Message(it.toLong(), 1, "历史 $it", "user", createdAt = 0) } +
-                    Message(99, 1, text, "assistant", status = "sending", createdAt = 0),
-                isLoading = true, sendPhase = com.afyzfur.afyzhub.domain.model.SendPhase.RECEIVING,
+                    Message(99, 1, text, "assistant", status = if (sending) "sending" else "success", createdAt = 0),
+                isLoading = sending, sendPhase = com.afyzfur.afyzhub.domain.model.SendPhase.RECEIVING,
                 error = null, listState = list, focusRequestToken = 0, inputText = "", onInputChange = {},
                 onOpenDrawer = {}, onSend = {}, onStop = {}, onPickModel = {}, onOpenBrowser = {},
                 onLongPress = {}, onRetry = {}, onClearError = {})
@@ -50,15 +54,123 @@ class FloatingAndReasoningTest {
         }
         compose.mainClock.autoAdvance = true
         compose.onNodeWithText("第四行", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithTag("chat-message-viewport").performTouchInput {
-            swipe(Offset(center.x, height * 0.25f), Offset(center.x, height * 0.68f), 400)
+        val viewport = compose.onNodeWithTag("chat-message-viewport")
+        compose.runOnIdle { text += (1..48).joinToString("") { "\n\n阅读段落$it" } }
+        compose.mainClock.advanceTimeBy(320)
+        compose.onNodeWithText("阅读段落48", true, true).assertIsDisplayed()
+        fun browse() = viewport.performTouchInput {
+            down(Offset(center.x, height * 0.25f))
+            moveBy(Offset(0f, height * 0.33f), 240)
+            advanceEventTime(180)
+            up()
         }
-        val position = compose.runOnIdle {
-            assertTrue(list.canScrollBackward)
-            text += "\n\n第五行"
-            list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
+        browse()
+        val inputTop = compose.onNodeWithTag("chat-input-surface").fetchSemanticsNode().boundsInRoot.top
+        val marker = compose.onAllNodes(hasText("阅读段落", substring = true), useUnmergedTree = true)
+            .fetchSemanticsNodes().filter { it.boundsInRoot.height > 0 && it.boundsInRoot.bottom < inputTop }
+            .minBy { kotlin.math.abs(it.boundsInRoot.center.y - inputTop / 2) }
+        val label = marker.config[androidx.compose.ui.semantics.SemanticsProperties.Text].single().text
+        fun markerY() = compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
+        val y = markerY()
+        compose.runOnIdle { assertTrue(list.canScrollBackward); text += "\n\n追加一行\n\n" + "继续换行".repeat(45) }
+        compose.mainClock.advanceTimeBy(320)
+        assertEquals("Visible paragraph stays put inside the growing message", y, markerY(), 1f)
+        viewport.performTouchInput { swipe(Offset(center.x, height * 0.63f), Offset(center.x, height * 0.06f), 400) }
+        compose.runOnIdle { assertFalse(list.canScrollBackward); text += "\n\n恢复跟随" }
+        compose.mainClock.advanceTimeBy(320)
+        assertEquals(baseline, bottom(), 1f)
+        browse()
+        val before = compose.runOnIdle { list.layoutInfo.visibleItemsInfo.first { it.key == 99L }.let { it.offset + it.size } }
+        compose.runOnIdle { text += "\n\n最后一段"; sending = false }
+        compose.runOnIdle {
+            val row = list.layoutInfo.visibleItemsInfo.first { it.key == 99L }
+            assertEquals(before, row.offset + row.size)
         }
-        compose.runOnIdle { assertEquals(position, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset) }
+    }
+
+    @Test fun sentPicturesAlignAboveTextAndGeneratedImagesPageAtOriginalAspect() {
+        val ids = List(3) { java.util.UUID.randomUUID().toString() }
+        val sizes = listOf(240 to 120, 160 to 160, 160 to 200)
+        val files = ids.map { ChatImages.file(it) }
+        var user by mutableStateOf(true)
+        val refs = ids.joinToString("\n") { ChatImages.reference(it) }
+        try {
+            files.forEachIndexed { i, file ->
+                file.parentFile!!.mkdirs()
+                val (w, h) = sizes[i]
+                val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+                bitmap.recycle()
+            }
+            compose.setContent { MaterialTheme {
+                Box(Modifier.width(248.dp)) {
+                    MessageBlock(Message(70, 1, if (user) "文字\n$refs" else refs, if (user) "user" else "assistant", createdAt = 0),
+                        MessageDisplayOptions(showTimestamp = false, showTokenUsage = false), ChatAppearance(showUserAvatar = false, showAssistantAvatar = false), "test")
+                }
+            } }
+            fun image(i: Int) = compose.onNodeWithTag("attachment-${ids[i]}", true)
+            val text = compose.onNodeWithTag("message-body").fetchSemanticsNode().boundsInRoot
+            val first = image(0).fetchSemanticsNode().boundsInRoot
+            assertEquals(text.right, first.right, 1f)
+            assertTrue(first.bottom < text.top && image(1).fetchSemanticsNode().boundsInRoot.right < first.left)
+            compose.onNodeWithTag("sent-attachments").performTouchInput { swipeRight() }
+            image(2).assertIsDisplayed()
+            compose.runOnIdle { user = false }
+            compose.onNodeWithTag("message-body").assertDoesNotExist()
+            for (i in sizes.indices) {
+                if (i > 0) compose.onNodeWithTag("assistant-images").performTouchInput { swipeLeft() }
+                image(i).assertIsDisplayed()
+                compose.waitUntil(5000) {
+                    val rect = image(i).fetchSemanticsNode().boundsInRoot
+                    rect.width > first.width && kotlin.math.abs(rect.height - rect.width * sizes[i].second / sizes[i].first) <= 2f
+                }
+            }
+            image(2).performClick()
+            compose.onNodeWithText("保存图片").assertIsDisplayed()
+            compose.onNodeWithText("分享图片").assertIsDisplayed()
+            compose.onNodeWithContentDescription("关闭图片预览").performClick()
+        } finally { files.forEach { it.delete() } }
+    }
+
+    @Test fun horizontalContentOwnsDragEvenAtItsEdge() {
+        val owner = HorizontalTouch()
+        var opens = 0
+        compose.setContent { MaterialTheme {
+            CompositionLocalProvider(LocalHorizontalTouch provides owner) {
+                Column(Modifier.width(260.dp).pointerInput(owner) {
+                    awaitEachGesture {
+                        val start = awaitHorizontalOwner(owner)
+                        val gesture = ChatGestureState(viewConfiguration.touchSlop, 32f,
+                            drawerEligible = drawerGestureEligible(false, false, owner.reserved), drawerInitiallyOpen = false)
+                        var last = start.position
+                        while (true) {
+                            val change = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.first()
+                            if (!change.pressed) break
+                            val d = change.position - last
+                            last = change.position
+                            if (gesture.move(d.x, d.y).drawerTarget == true) opens++
+                        }
+                    }
+                }) {
+                    com.afyzfur.afyzhub.ui.components.MarkdownText(
+                        "| A | B | C | D | E | F |\n| --- | --- | --- | --- | --- | --- |\n| a | b | c | d | e | f |\n\n```kt\n" + "abcdef".repeat(18) + "\n```", Color.Black)
+                    androidx.compose.material3.Text("普通正文", Modifier.fillMaxWidth())
+                }
+            }
+        } }
+        for (tag in listOf("markdown-table", "markdown-code")) {
+            val node = compose.onNodeWithTag(tag, true)
+            fun offset() = node.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange].value()
+            node.performTouchInput { swipeRight() }
+            node.performTouchInput { swipeLeft() }
+            val start = offset()
+            assertTrue(start > 0f)
+            node.performTouchInput { swipeRight() }
+            assertTrue(offset() < start)
+        }
+        compose.runOnIdle { assertEquals(0, opens) }
+        compose.onNodeWithText("普通正文").performTouchInput { swipeRight() }
+        compose.runOnIdle { assertEquals(1, opens) }
     }
 
     @Test fun receivedThinkingRemainsVisibleAsASeparateCollapsibleSectionAfterNewReplyCompletes() {

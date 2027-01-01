@@ -5,8 +5,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.ActivityNotFoundException
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.OpenInFull
-import androidx.compose.material.icons.filled.CloseFullscreen
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -293,14 +293,14 @@ fun ChatInputBar(
     }
     val colors = MaterialTheme.colorScheme
     val dark = colors.onSurface.luminance() > 0.5f
-    val ink = if (dark) Color.White else Color.Black
+    val ink = lerp(colors.onSurface, colors.onSurfaceVariant, 0.32f)
     val inputShadow = if (transmission <= 0f) androidx.compose.ui.graphics.Shadow.None else
         androidx.compose.ui.graphics.Shadow(
-            color = (if (dark) Color.Black else Color.White).copy(alpha = (0.45f + transmission * 0.55f).coerceIn(0f, 1f)),
-            blurRadius = with(density) { 0.7.dp.toPx() }
+            color = (if (dark) Color.Black else Color.White).copy(alpha = 0.22f + transmission.coerceIn(0f, 1f) * 0.56f),
+            blurRadius = with(density) { 1.dp.toPx() }
         )
     val editorStyle = MaterialTheme.typography.bodyLarge.copy(
-        color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, shadow = inputShadow
+        color = ink, fontSize = 17.sp, fontWeight = FontWeight.Medium, shadow = inputShadow
     )
     val hint = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a274f5f3a0f0)
     val cursor = SolidColor(lerp(colors.primary, ink, 0.45f))
@@ -333,7 +333,7 @@ fun ChatInputBar(
                 .systemBarsPadding().imePadding().padding(horizontal = 12.dp)) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.IconButton(onClick = collapse, modifier = Modifier.testTag("collapse-editor")) {
-                        Icon(Icons.Default.CloseFullscreen, "收起编辑器", tint = ink)
+                        Icon(Icons.Default.FullscreenExit, "收起编辑器", Modifier.size(22.dp), tint = ink)
                     }
                     Text("编辑消息", Modifier.weight(1f).padding(horizontal = 8.dp),
                         style = MaterialTheme.typography.titleMedium, color = ink)
@@ -348,7 +348,7 @@ fun ChatInputBar(
                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("fullscreen-editor")
                         .background(colors.surfaceContainerLowest, AppShapeTokens.InputField)
                         .padding(16.dp).focusRequester(editorFocus),
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = ink, fontSize = 18.sp, lineHeight = 28.sp),
+                    textStyle = editorStyle.copy(fontSize = 18.sp, lineHeight = 28.sp, shadow = androidx.compose.ui.graphics.Shadow.None),
                     cursorBrush = cursor,
                     decorationBox = { inner ->
                         if (field.text.isEmpty()) Text(hint, color = colors.onSurfaceVariant)
@@ -431,7 +431,8 @@ fun ChatInputBar(
                         .padding(start = 20.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                     decorationBox = { inner ->
                         if (field.text.isEmpty()) Text(hint, style = editorStyle.copy(
-                            color = lerp(colors.onSurfaceVariant, ink, 0.58f), fontSize = 16.sp))
+                            color = lerp(colors.onSurfaceVariant, ink, 0.2f * transmission), fontSize = 16.sp,
+                            fontWeight = FontWeight.Normal))
                         inner()
                     }
                 )
@@ -442,7 +443,7 @@ fun ChatInputBar(
                             expanded = true
                         }
                     }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.OpenInFull, "全屏输入", Modifier.size(19.dp), tint = ink)
+                    Icon(Icons.Default.Fullscreen, "全屏输入", Modifier.size(22.dp), tint = ink)
                 }
             }
 

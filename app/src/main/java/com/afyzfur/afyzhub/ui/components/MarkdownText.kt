@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.horizontalScroll
+import com.afyzfur.afyzhub.ui.chat.reserveHorizontalTouch
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -227,6 +229,7 @@ private fun MarkdownTableView(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .testTag("markdown-table").reserveHorizontalTouch()
             .horizontalScroll(rememberScrollState())
     ) {
         Surface(
@@ -235,7 +238,7 @@ private fun MarkdownTableView(
         ) {
             Column {
                 rows.forEachIndexed { rowIndex, row ->
-                    Row {
+                    Row(Modifier.height(IntrinsicSize.Min)) {
                         repeat(columns) { columnIndex ->
                             val spans = row.getOrNull(columnIndex).orEmpty()
                             Surface(
@@ -286,7 +289,7 @@ private fun CodeBlockView(block: MarkdownBlock.CodeBlock) {
     Surface(
         shape = com.afyzfur.afyzhub.ui.theme.AppShapeTokens.CodeBlock,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().reserveHorizontalTouch()
     ) {
         Column {
             Row(
@@ -313,7 +316,7 @@ private fun CodeBlockView(block: MarkdownBlock.CodeBlock) {
                 color = MaterialTheme.colorScheme.onSurface,
                 softWrap = false,
                 modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
+                    .testTag("markdown-code").horizontalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp)
             )

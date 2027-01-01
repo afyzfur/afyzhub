@@ -6,7 +6,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -99,6 +98,7 @@ fun ChatScreen(
     val uiPreferences by hostViewModel.uiPreferences.collectAsState()
     val inputSurfaceScreenBounds = remember { mutableStateOf<Rect?>(null) }
     val reportInputBounds: (Rect?) -> Unit = remember { { bounds -> inputSurfaceScreenBounds.value = bounds } }
+    val horizontalTouch = remember { HorizontalTouch() }
     val topBarScreenBounds = remember { mutableStateOf<Rect?>(null) }
     val reportTopBarBounds: (Rect?) -> Unit = remember { { bounds -> topBarScreenBounds.value = bounds } }
     val glassState = remember { dev.chrisbanes.haze.HazeState() }
@@ -106,6 +106,7 @@ fun ChatScreen(
     androidx.compose.runtime.CompositionLocalProvider(
         com.afyzfur.afyzhub.ui.components.LocalGlassState provides glassState,
         com.afyzfur.afyzhub.ui.components.LocalGlassEnabled provides uiPreferences.chatAppearance.condensedGlass,
+        LocalHorizontalTouch provides horizontalTouch,
         LocalInputSurfaceBounds provides reportInputBounds,
         LocalPanelAppearance provides uiPreferences.chatAppearance,
         LocalFloatingPress provides floatingPress) {
@@ -267,7 +268,7 @@ fun ChatScreen(
                 val trigger = 32f
                 val slop = viewConfiguration.touchSlop
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val down = awaitHorizontalOwner(horizontalTouch)
                     floatingPress = down.position + rootScreenOrigin.value
                     val openAtDown = drawerOpenState.value
                     if (!drawerTargetState.value && !openAtDown) {
@@ -284,7 +285,8 @@ fun ChatScreen(
                         // 主聊天页全屏横向唤出/收起；方向锁定后不与竖向键盘手势混用。
                         drawerEligible = drawerGestureEligible(openAtDown,
                             down.position.x >= drawerWidthState.value - with(density) { 24.dp.toPx() },
-                            inputSurfaceScreenBounds.value?.contains(down.position + rootScreenOrigin.value) == true ||
+                            horizontalTouch.reserved ||
+                                inputSurfaceScreenBounds.value?.contains(down.position + rootScreenOrigin.value) == true ||
                                 topBarScreenBounds.value?.contains(down.position + rootScreenOrigin.value) == true),
                         drawerInitiallyOpen = drawerTargetState.value
                     )
