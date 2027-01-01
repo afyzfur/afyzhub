@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -111,9 +113,10 @@ private fun AttachmentRow(attachments: List<ChatImages.Attachment>, onRemove: ((
 private fun AttachmentImage(id: String, modifier: Modifier, scale: ContentScale,
                             open: () -> Unit, onLongPress: (() -> Unit)?) {
     SubcomposeAsyncImage(
-        model = ChatImages.file(id), contentDescription = "查看图片附件",
+        model = ChatImages.file(id), contentDescription = null,
         contentScale = scale,
-        modifier = modifier.testTag("attachment-$id").combinedClickable(onClick = open, onLongClick = onLongPress),
+        modifier = modifier.testTag("attachment-$id").semantics { contentDescription = "查看图片附件" }
+            .combinedClickable(onClick = open, onLongClick = onLongPress),
         loading = { Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp)) } },
         error = { Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) { Text("图片已丢失", style = MaterialTheme.typography.labelSmall) } }
     )

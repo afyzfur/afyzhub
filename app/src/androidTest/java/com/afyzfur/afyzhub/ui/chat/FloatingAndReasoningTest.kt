@@ -75,7 +75,12 @@ class FloatingAndReasoningTest {
         compose.runOnIdle { assertTrue(list.canScrollBackward); text += "\n\n追加一行\n\n" + "继续换行".repeat(45) }
         compose.mainClock.advanceTimeBy(320)
         assertEquals("Visible paragraph stays put inside the growing message", y, markerY(), 1f)
-        viewport.performTouchInput { swipe(Offset(center.x, height * 0.63f), Offset(center.x, height * 0.06f), 400) }
+        // The distance back includes every line generated while reading, not just the gesture out.
+        repeat(4) {
+            if (compose.runOnIdle { list.canScrollBackward }) {
+                viewport.performTouchInput { swipe(Offset(center.x, height * 0.63f), Offset(center.x, height * 0.09f), 400) }
+            }
+        }
         compose.runOnIdle { assertFalse(list.canScrollBackward); text += "\n\n恢复跟随" }
         compose.mainClock.advanceTimeBy(320)
         assertEquals(baseline, bottom(), 1f)
@@ -161,12 +166,20 @@ class FloatingAndReasoningTest {
         for (tag in listOf("markdown-table", "markdown-code")) {
             val node = compose.onNodeWithTag(tag, true)
             fun offset() = node.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange].value()
-            node.performTouchInput { swipeRight() }
-            node.performTouchInput { swipeLeft() }
+            fun drag(direction: Float) = node.performTouchInput {
+                down(center)
+                val dx = direction * width * 0.1f
+                repeat(4) { moveBy(Offset(dx, 0f), 75) }
+                advanceEventTime(200)
+                up()
+            }
+            drag(1f)
+            drag(-1f)
             val start = offset()
-            assertTrue(start > 0f)
-            node.performTouchInput { swipeRight() }
-            assertTrue(offset() < start)
+            assertTrue("$tag must scroll left, offset=$start", start > 0f)
+            drag(1f)
+            val end = offset()
+            assertTrue("$tag must scroll back: $start -> $end", end < start)
         }
         compose.runOnIdle { assertEquals(0, opens) }
         compose.onNodeWithText("普通正文").performTouchInput { swipeRight() }
@@ -521,7 +534,9 @@ class FloatingAndReasoningTest {
         compose.runOnIdle { assertEquals("甲中文\n丙  \n$file", draft) }
         expand.performClick()
         compose.onNodeWithContentDescription("移除附件 示例").performClick()
+        compose.runOnIdle { assertEquals("甲中文\n丙  ", draft) }
         full.performTextClearance()
+        compose.runOnIdle { assertEquals("", draft) }
         compose.onNodeWithTag("fullscreen-send").assertIsNotEnabled()
         full.performTextInput("发送\n正文")
         compose.onNodeWithTag("fullscreen-send").performClick()

@@ -195,6 +195,7 @@ fun ChatInputBar(
     var attachmentMenu by remember(conversationKey) { mutableStateOf(false) }
     var cameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     val attachments = remember(value) { ChatImages.attachments(value) }
+    val latestAttachments by rememberUpdatedState(attachments)
     val unsupported = if (imageGenerationMode && attachments.any { !it.isImage })
         "生图模式只支持图片，请移除文件或视频" else null
     fun importAttachments(uris: List<Uri>, kind: String, camera: Uri? = null) {
@@ -267,11 +268,11 @@ fun ChatInputBar(
         if (fullscreen != expanded || isLoading) return
         val changed = next.text != draft.text
         draft = next
-        if (changed) onValueChange(ChatImages.draft(next.text, attachments))
+        if (changed) latestChange(ChatImages.draft(next.text, latestAttachments))
     }
     val removeAttachment: (String) -> Unit = { id ->
         attachmentError = null
-        onValueChange(ChatImages.remove(value, id))
+        latestChange(ChatImages.remove(latestValue, id))
     }
 
     // 强度是"透多少"，alpha 取其反。不设下界：用户把强度拉满时
