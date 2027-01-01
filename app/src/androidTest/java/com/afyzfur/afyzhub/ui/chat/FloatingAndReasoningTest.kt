@@ -24,23 +24,38 @@ class FloatingAndReasoningTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun streamGrowthFollowsEndButDoesNotPullReaderBack() {
-        val pressed = mutableStateOf(false)
         val list = androidx.compose.foundation.lazy.LazyListState()
-        var height by mutableStateOf(48)
-        compose.setContent {
-            FollowChatBottom(list, pressed, 10)
-            androidx.compose.foundation.lazy.LazyColumn(Modifier.height(160.dp), state = list) {
-                items(10) { index -> Spacer(Modifier.fillMaxWidth().height(if (index == 9) height.dp else 48.dp)) }
-                item(key = "bottom-anchor") { Spacer(Modifier.height(16.dp)) }
-            }
+        var text by mutableStateOf("第一行")
+        compose.setContent { MaterialTheme {
+            ChatContent(title = "test", providerLabel = "test", modelName = "test", searchEngine = "bing",
+                thinkingEnabled = false, thinkingEffort = ThinkingEffort.DEFAULT, onOpenThinkingSettings = {},
+                appearance = ChatAppearance(showUserAvatar = false, showAssistantAvatar = false),
+                quickPrompts = emptyList(), shufflePrompts = false,
+                displayOptions = MessageDisplayOptions(showTimestamp = false, showTokenUsage = false),
+                messages = List(35) { Message(it.toLong(), 1, "历史 $it", "user", createdAt = 0) } +
+                    Message(99, 1, text, "assistant", status = "sending", createdAt = 0),
+                isLoading = true, sendPhase = com.afyzfur.afyzhub.domain.model.SendPhase.RECEIVING,
+                error = null, listState = list, focusRequestToken = 0, inputText = "", onInputChange = {},
+                onOpenDrawer = {}, onSend = {}, onStop = {}, onPickModel = {}, onOpenBrowser = {},
+                onLongPress = {}, onRetry = {}, onClearError = {})
+        } }
+        fun bottom() = compose.onAllNodesWithTag("message-body", useUnmergedTree = true)
+            .fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
+        val baseline = bottom()
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { text += "连续正文换行测试，验证自动折行后气泡底部仍然保持稳定。".repeat(2) + "\n\n第二行\n\n第三行\n\n第四行" }
+        repeat(12) {
+            compose.mainClock.advanceTimeByFrame()
+            assertEquals("Bottom edge stays fixed on every wrap frame", baseline, bottom(), 1f)
         }
-        compose.runOnIdle { assertFalse(list.canScrollForward); height = 98 }
-        compose.runOnIdle { assertFalse(list.canScrollForward); pressed.value = true }
-        compose.onNode(hasScrollAction()).performTouchInput { swipeDown() }
-        compose.runOnIdle { pressed.value = false }
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("第四行", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("chat-message-viewport").performTouchInput {
+            swipe(Offset(center.x, height * 0.25f), Offset(center.x, height * 0.68f), 400)
+        }
         val position = compose.runOnIdle {
-            assertTrue(list.canScrollForward)
-            height = 240
+            assertTrue(list.canScrollBackward)
+            text += "\n\n第五行"
             list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
         }
         compose.runOnIdle { assertEquals(position, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset) }
@@ -241,9 +256,9 @@ class FloatingAndReasoningTest {
         assertEquals(with(compose.density) { 8.dp.toPx() }, settings.top - model.bottom, 1.5f)
         val search = bounds("drawer-search")
         val groups = bounds("drawer-groups")
-        assertTrue(groups.left - search.right >= with(compose.density) { 9.dp.toPx() })
-        assertEquals(with(compose.density) { 38.dp.toPx() }, search.width, 1.5f)
-        assertEquals(with(compose.density) { 48.dp.toPx() }, model.height, 1.5f)
+        assertTrue(groups.left - search.right >= with(compose.density) { 14.dp.toPx() })
+        assertEquals(with(compose.density) { 32.dp.toPx() }, search.width, 1.5f)
+        assertEquals(with(compose.density) { 40.dp.toPx() }, model.height, 1.5f)
         assertEquals(model.height, settings.height, 1f)
         assertEquals(model.left, settings.left, 1f)
         assertTrue(bounds("conversation-row-0").top >= top.bottom)

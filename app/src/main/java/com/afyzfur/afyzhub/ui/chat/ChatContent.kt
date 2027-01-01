@@ -263,6 +263,9 @@ internal fun ChatContent(
                                 } else Modifier
                             ),
                         state = listState,
+                        // Measure from the newest message so a wrapped line and the
+                        // bottom edge move in one layout pass, not two drawn frames.
+                        reverseLayout = true,
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,
@@ -270,9 +273,11 @@ internal fun ChatContent(
                             bottom = if (overlayInput) inputBarHeight + 24.dp else 24.dp
                         ),
                         // 间距比改版前放宽，助手消息取消容器后需要更多留白来分隔
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Top)
                     ) {
-                        items(messages, key = { it.id }, contentType = { it.isFromUser }) { message ->
+                        // A permanent first key keeps the bottom pinned even as new replies are inserted.
+                        item(key = "bottom-anchor") { Spacer(Modifier.height(16.dp)) }
+                        items(messages.asReversed(), key = { it.id }, contentType = { it.isFromUser }) { message ->
                             MessageBlock(
                                 message = message,
                                 displayOptions = displayOptions,
@@ -287,17 +292,6 @@ internal fun ChatContent(
                                 bodyOpacity = bodyOpacity,
                                 infoOpacity = infoOpacity
                             )
-                        }
-                        // 零占位的滚动锚点。animateScrollToItem(index) 是把
-                        // index 对应项的"顶部"贴到视口顶——直接指最后一条
-                        // 消息时, 流式增长的内容会把视口钉在消息开头, 新
-                        // 增的文本在屏幕外。锚点垫在所有消息之后, 滚到它
-                        // 才是真·列表底
-                        // 锚点垫高: 滚到底时最后一条消息与视口底之间留出
-                        // 与全局间距一致的呼吸空间, 视觉对齐在输入栏上方
-                        // 而不是贴死在视口最底。
-                        item(key = "bottom-anchor") {
-                            Spacer(Modifier.height(16.dp))
                         }
                     }
                 }

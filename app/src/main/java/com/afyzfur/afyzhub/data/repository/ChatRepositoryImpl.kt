@@ -181,13 +181,16 @@ class ChatRepositoryImpl(
             // 补充上下文再次请求, 用新回复替换。Gemini 走原生
             // grounding, 不会输出搜索标签, 此块自然跳过
             var searchUsage = mergeTokenUsage(outcome.usage, null)
-            val searchQuery = WebSearchService.extractQuery(reply)
-            if (imageMode == null && searchQuery != null &&
-                settings.webSearchEnabled &&
-                settings.provider != AiProvider.GEMINI
-            ) {
+            // Application-level search only. Never pass an injected turn to the search engine.
+            val searchEnabled = imageMode == null && settings.webSearchEnabled &&
+                settings.provider != AiProvider.GEMINI && reply.contains("<web_search", ignoreCase = true)
+            val question = if (searchEnabled) context.originalQuestion?.let {
+                com.afyzfur.afyzhub.data.image.ChatImages.text(it)
+            }.orEmpty() else ""
+            val searchQuery = if (searchEnabled) WebSearchService.extractQuery(reply, question, settings.systemPrompt) else null
+            if (searchQuery != null) {
                 onPhase(SendPhase.SEARCHING)
-                val searchEvent = searchTimelinePrefix(reply)
+                val searchEvent = searchTimelinePrefix(reply, searchQuery)
                 if (settings.streamEnabled) {
                     assistantId?.let { messageDao.updateContent(it, searchEvent) }
                 }
@@ -205,13 +208,9 @@ class ChatRepositoryImpl(
                     "\n" + SEARCH_SOURCES_CLOSE
                 // 用户原始问题: 搜索查询词可能比问题窄(模型缩写), 回答必须
                 // 覆盖完整需求。从上下文取最后一条 user 轮, retry 路径同样有效。
-                val originalQuestion = context.originalQuestion?.let { com.afyzfur.afyzhub.data.image.ChatImages.text(it) }?.ifBlank { searchQuery } ?: searchQuery
+                val originalQuestion = question.ifBlank { searchQuery }
                 val searchedTurns = turns + listOf(
-                    // 第二轮请求的 assistant 历史: 保留第一轮原始内容(含搜索
-                    // 标签, 代表"我已发起这次搜索"), 并在末尾追加占位说明,
-                    // 让模型明确知道搜索已执行、现在该基于结果回答。
-                    // 不能剥标签: 剥掉后查询词裸露成正文, 模型会以为上次
-                    // 没搜成而在二轮再发一次搜索(重复搜索的根源)。
+                    // Carry the executed query, not any prompt text echoed inside the model's tag.
                     ChatTurn(
                         role = "assistant",
                         content = searchEvent + sourcesBlock
@@ -250,6 +249,10 @@ class ChatRepositoryImpl(
                 if (secondOutcome.content.isBlank()) {
                     error("模型返回内容为空")
                 }
+            } else if (searchEnabled) {
+                // A rejected command must not be rendered as a search that actually ran.
+                reply = WebSearchService.withoutCommands(reply)
+                if (reply.isBlank()) error("未提取到有效搜索关键词，请换一种方式提问。")
             }
             val latencyMs = System.currentTimeMillis() - startedAt
             messageDao.updateStatus(userMessageId, Constants.STATUS_SUCCESS, null)

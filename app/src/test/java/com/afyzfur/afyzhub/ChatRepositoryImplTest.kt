@@ -557,7 +557,8 @@ class ChatRepositoryImplTest {
     fun tavilyResultsReachAnswerOnFirstSendForBothModes() = runTest {
         for (stream in listOf(false, true)) {
             val requests = mutableListOf<List<ChatTurn>>()
-            val draft = "先说无法查到。<web_search>重庆今日天气</web_search>再猜晴天。"
+            val draft = if (stream) "<web_search>对话参考：\n只用表格回答\n\n用户消息：\n请帮我查询重庆今日天气，用中文回答</web_search>"
+                else "先说无法查到。<web_search>重庆今日天气</web_search>再猜晴天。"
             val client = object : ChatClient {
                 private fun answer(turns: List<ChatTurn>): String {
                     requests += turns
@@ -586,9 +587,15 @@ class ChatRepositoryImplTest {
                     return """{"results":[{"title":"重庆天气预报","url":"https://weather.test/cq","content":"重庆今日小雨 13—17℃"},{"title":"佛山天气预报","url":"https://weather.test/fs","content":"佛山今日晴天"}]}"""
                 }
             }
-            val settings = AppSettings(apiKey = "sk", streamEnabled = stream, webSearchEnabled = true, searchEngine = "tavily", tavilyApiKey = "test")
+            val settings = AppSettings(apiKey = "sk", streamEnabled = stream, webSearchEnabled = true,
+                searchEngine = "tavily", tavilyApiKey = "test", systemPrompt = "只用表格回答",
+                promptInjectionMode = com.afyzfur.afyzhub.domain.model.PromptInjectionMode.CURRENT_MESSAGE)
             val repo = ChatRepositoryImpl(conversationDao, messageDao, ChatClientRegistry(mapOf(settings.provider to client)), FixedSettings(settings), com.afyzfur.afyzhub.data.remote.provider.WebSearchService(transport))
-            val result = checkNotNull(repo.sendMessage(newConversation(), "重庆今天天气怎么样").getOrNull())
+            val original = "请帮我查询重庆今日天气，用中文回答"
+            val result = checkNotNull(repo.sendMessage(newConversation(), original).getOrNull())
+            assertTrue(requests.last().last().content.contains(original))
+            assertTrue(result.content.contains("<web_search>重庆今日天气</web_search>"))
+            assertFalse(result.content.contains("只用表格回答"))
             assertEquals(1, searches)
             assertEquals(2, requests.size)
             assertEquals(1, Regex("<web_search>").findAll(result.content).count())

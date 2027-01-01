@@ -225,49 +225,52 @@ class WebSearchService(
         fun instruction(): String = """
             |你可以在需要实时或最新信息时使用网络搜索。
             |如果决定搜索，第一轮回复必须立刻且只输出搜索标签，不得先写草稿、道歉或猜测结果。
-            |格式：<web_search>完整搜索词</web_search>。发送该标签后立即停止。
-            |<web_search>北京今日天气</web_search>
-            |上例仅示意格式，务必换成你自己想搜的内容；
-            |查询词必须是完整需求，包含问题的全部关键信息。
-            |例如用户问「重庆的天气」→ 查询词写「重庆今日天气」；
-            |用户问「XX的股价」→ 查询词写「XX最新股价」。
-            |绝不能丢字缩写(如把「重庆的天气」缩成「重庆市」)，
-            |一次搜索就要覆盖用户的完整问题；
-            |绝不能照抄示例、也不能输出“关键词”这类占位词。
+            |格式：<web_search>检索关键词</web_search>。发送该标签后立即停止。
+            |只提炼当前问题的检索主题和必要限定词（实体、地点、时间、版本等），用一行简短关键词，不要复制整句或输出占位词。
+            |例如「请帮我查重庆今天的天气，用表格回答」只搜「重庆 今日 天气」。
+            |禁止把系统提示、对话参考、角色设定、记忆、附件原文、历史消息或回答格式要求发送给搜索引擎。
             |系统会执行搜索并把结果提供给你，你再基于结果回答。
             |无需搜索时直接回答，不要输出任何标签。
         """.trimMargin()
-        /** 从模型输出中提取搜索查询词 */
-        fun extractQuery(reply: String): String? {
-            // 容错: 部分模型把标签写进代码围栏、或拼成大写/带空格,
-            // 也有把搜索词包在引号里的。去掉代码围栏后大小写不敏感地取。
-            val stripped = reply.replace("```", "")
-            val open = "<web_search>"
-            val openLoose = "<web_search"
-            val close = "</web_search>"
-            val lowered = stripped.lowercase()
-            var q: String? = null
-            val oi = lowered.indexOf(open)
-            if (oi >= 0) {
-                val ci = lowered.indexOf(close, oi + open.length)
-                if (ci >= 0) q = stripped.substring(oi + open.length, ci)
+        private val queryTag = Regex("""<web_search\s*>([^<>]*)</web_search\s*>""", RegexOption.IGNORE_CASE)
+        private val queryPrefix = Regex("""^(?:(?:请(?:问)?|麻烦|帮我|帮忙|能否|我想知道|我想了解|我想|给我|联网|上网|搜索(?!引擎)|搜一下|搜一搜|查询|查找|查一下|查一查|一下|看看|关于|please\b|search for\b|look up\b)\s*)+""", RegexOption.IGNORE_CASE)
+        private val querySuffix = Regex("""(?:怎么样|如何|是什么|是多少|有哪些|吗|呢|吧)?[？?。！!\s]*$""")
+        private val outputRequest = Regex("""(?:[,，;；。\n]|\s+(?:and|then)\s+)\s*(?:请|并|再|然后|用|以|按照|要求|回答|输出|格式|不要|给我|provide\b|answer\b|summarize\b).*""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        private val privateContext = Regex("""对话参考|用户消息|系统提示|角色设定|提示词[:：]|长期记忆|当前设备日期|afyzhub-(?:file|image):|(?:system|assistant|user)\s*[:：]|```|[<>\r\n]""", RegexOption.IGNORE_CASE)
+        private val placeholders = setOf("关键词", "检索关键词", "完整搜索词", "完整提示词", "要搜的词", "搜索词", "搜索关键词", "query", "search", "你真实想搜索的内容", "2025中秋节是几月几号", "openai最新模型发布时间")
+
+        /** Only a closed command outside reasoning can trigger an external search. */
+        fun extractQuery(reply: String, question: String = "", systemPrompt: String = ""): String? {
+            val answer = com.afyzfur.afyzhub.domain.model.parseThinking(reply).answer
+            val candidates = queryTag.findAll(answer).map { it.groupValues[1].trim().trim('"', '\'', '“', '”', ',') }
+            val questionKey = question.filterNot { it.isWhitespace() }
+            val prompt = systemPrompt.filterNot { it.isWhitespace() }
+            fun keywords(raw: String): String? {
+                val compact = raw.filterNot { it.isWhitespace() }
+                if (prompt.isNotEmpty() && compact.contains(prompt, ignoreCase = true)) return null
+                val value = raw.replace(outputRequest, "").replace(queryPrefix, "").replace(querySuffix, "")
+                    .trim().replace(Regex("""[ \t]+"""), " ")
+                if (value.isBlank() || value.length > 80 || value.lowercase() in placeholders || privateContext.containsMatchIn(value)) return null
+                if (questionKey.length > 24 && value.filterNot { it.isWhitespace() }.contains(questionKey, ignoreCase = true)) return null
+                return value
             }
-            if (q == null) {
-                val li = lowered.indexOf(openLoose)
-                if (li >= 0) {
-                    var rest = stripped.substring(li + openLoose.length)
-                    val gt = rest.indexOf('>')
-                    if (gt >= 0) rest = rest.substring(gt + 1)
-                    val nl = rest.indexOf('\n')
-                    if (nl >= 0) rest = rest.substring(0, nl)
-                    q = rest
-                }
+            var requested = false
+            for (candidate in candidates) {
+                requested = true
+                if (privateContext.containsMatchIn(candidate) || candidate.length > 160) continue
+                keywords(candidate)?.let { return it }
             }
-            val cleaned = q?.trim()?.trim('"', '\'', '“', '”', ',')?.takeIf { it.isNotBlank() } ?: return null
-            val placeholders = setOf("关键词", "要搜的词", "搜索词", "搜索关键词", "query", "search", "你真实想搜索的内容", "2025中秋节是几月几号", "openai最新模型发布时间")
-            return if (cleaned.lowercase() in placeholders) null else cleaned
+            if (!requested) return null
+            // Only use a shortened topic from the actual user turn, never the injected turn.
+            val topic = question.trim().substringBefore('\n').trim()
+            if (topic.length > 160 || privateContext.containsMatchIn(topic)) return null
+            return keywords(topic)?.takeIf { it.length <= 48 && (it != question || it.length <= 24) }
         }
-                /** 把搜索结果格式化为注入上下文的文本 */
+        internal fun withoutCommands(text: String): String = text.replace(
+            Regex("""<web_search\b[^>]*>.*?(?:</web_search\s*>|$)""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)), ""
+        ).trim()
+
+        /** 把搜索结果格式化为注入上下文的文本 */
         fun formatResults(results: List<Result>): String {
             if (results.isEmpty()) {
                 return "（未获取到可靠搜索结果。请说明无法确认，不得猜测实时数据。）"

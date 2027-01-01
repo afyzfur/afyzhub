@@ -3,10 +3,8 @@ package com.afyzfur.afyzhub.ui.chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -23,8 +21,6 @@ import androidx.compose.material3.*
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
-import kotlinx.coroutines.flow.collect
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
@@ -181,9 +177,10 @@ fun ChatScreen(
         }
     }
 
-    val pressedState = remember { mutableStateOf(false) }
-    key(currentConversationId, messages.lastOrNull { it.isFromUser }?.id) {
-        FollowChatBottom(listState, pressedState, messages.size)
+    // Reverse layout anchors index zero in the measure pass, including on line wraps.
+    // Only reset on a conversation change or an explicit new user turn.
+    LaunchedEffect(currentConversationId, messages.lastOrNull { it.isFromUser }?.id) {
+        if (messages.isNotEmpty() && listState.canScrollBackward) listState.scrollToItem(0)
     }
     val settings by hostViewModel.settings.collectAsState()
 
@@ -234,7 +231,7 @@ fun ChatScreen(
     val animateDrawerState = rememberUpdatedState<(Boolean) -> Unit>({ animateDrawer(it) })
     val drawerWidthState = rememberUpdatedState(drawerWidthPx)
     val imeVisibleState = rememberUpdatedState(imeVisible)
-    val keyboardBottomState = rememberUpdatedState(!listState.canScrollForward)
+    val keyboardBottomState = rememberUpdatedState(!listState.canScrollBackward)
     val keyboardActionState = rememberUpdatedState<(Int) -> Unit>({ action ->
         val next = kotlin.math.abs(focusRequestToken) + 1
         focusRequestToken = if (action < 0) next else -next
@@ -293,7 +290,6 @@ fun ChatScreen(
                     )
                     var lastScreen = down.position + rootScreenOrigin.value
                     var drawerCaptured = false
-                    pressedState.value = true
                     try {
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -324,7 +320,6 @@ fun ChatScreen(
                             }
                         }
                     } finally {
-                        pressedState.value = false
                         if (drawerCaptured && !gesture.drawerWasActivated) {
                             animateDrawerState.value(gesture.drawerTargetOpen)
                         }
@@ -362,7 +357,7 @@ fun ChatScreen(
             isLoading = isLoading,
             sendPhase = sendPhase,
             error = error,
-listState = listState,
+            listState = listState,
             focusRequestToken = focusRequestToken,
             inputText = inputText,
             onInputChange = { inputText = it },
@@ -688,29 +683,4 @@ internal fun ModelPickerSheet(
     }
 }
 
-private const val DRAWER_WIDTH_FRACTION = 0.82f
-
-/** Follow layout overflow, not token counts. A drag away suspends following until the user returns. */
-@Composable
-internal fun FollowChatBottom(list: LazyListState, pressed: State<Boolean>, count: Int) {
-    val anchor by rememberUpdatedState(count)
-    LaunchedEffect(list) {
-        var following = true
-        snapshotFlow {
-            Triple(pressed.value, list.isScrollInProgress, list.canScrollForward)
-        }.collect { (touching, scrolling, away) ->
-            if (scrolling || !away) following = !away
-            if (!touching && !scrolling && following && away && anchor > 0) {
-                // Keep the current LazyColumn items composed when a line wraps. Jump
-                // only when the anchor itself has moved completely out of view.
-                val layout = list.layoutInfo
-                val end = layout.visibleItemsInfo.lastOrNull { it.key == "bottom-anchor" }
-                if (end == null) list.scrollToItem(anchor)
-                else {
-                    val overflow = end.offset + end.size + layout.afterContentPadding - layout.viewportEndOffset
-                    if (overflow > 0) list.scrollBy(overflow.toFloat())
-                }
-            }
-        }
-    }
-}
+private const val DRAWER_WIDTH_FRACTION = 0.76f

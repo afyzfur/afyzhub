@@ -6,9 +6,6 @@ private val weatherIntent = Regex("天气预报|天气|气温|降雨|降水|weat
 private val whitespace = Regex("\\s+")
 private val locationPrefixNoise = Regex("^(请|帮我|我想|我查一下|查一下|查询|搜索|看看|现在|实时|今日|今天)+")
 private val locationSuffixNoise = Regex("(今天|今日|明天|明日|后天|本周|这周|现在|实时|当前|最新).*$")
-private val searchTagOpen = Regex("<web_search\\b[^>]*>", RegexOption.IGNORE_CASE)
-private val searchTagClose = Regex("</web_search\\s*>", RegexOption.IGNORE_CASE)
-private val thinkTag = Regex("<think>.*?</think>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 
 
 /** Guard explicitly named Chinese weather locations. Do not character-filter general or English queries. */
@@ -32,10 +29,9 @@ internal fun filterSearchResults(query: String, results: List<Result>): List<Res
         isSearchResultRelevant(query, it.title, it.snippet, it.url) }
 
 /** Preserve thinking and the executed search tag; drop speculative answer text before and after the tag. */
-internal fun searchTimelinePrefix(reply: String): String {
-    val open = searchTagOpen.find(reply) ?: return ""
-    val close = searchTagClose.find(reply, open.range.last + 1) ?: return ""
-    val thinking = thinkTag
-        .findAll(reply.substring(0, open.range.first)).joinToString("\n") { it.value }
-    return (thinking + reply.substring(open.range.first, close.range.last + 1)).trim()
+internal fun searchTimelinePrefix(reply: String, executedQuery: String): String {
+    val reasoning = com.afyzfur.afyzhub.domain.model.parseThinking(reply).reasoning
+        ?.let { WebSearchService.withoutCommands(it) }
+    val prefix = if (reasoning.isNullOrBlank()) "" else "<think>$reasoning</think>"
+    return "$prefix<web_search>$executedQuery</web_search>"
 }

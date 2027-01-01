@@ -105,27 +105,27 @@ fun ConversationDrawer(
 
     Column(modifier = modifier.fillMaxSize()) {
 
-        val iconButton = Modifier.size(48.dp).padding(5.dp).clip(AppShapeTokens.CircleButton)
+        val iconButton = Modifier.size(48.dp).padding(8.dp).clip(AppShapeTokens.CircleButton)
             .background(MaterialTheme.colorScheme.surfaceContainerLowest, AppShapeTokens.CircleButton)
-        Spacer(Modifier.height(12.dp))
-        Column(Modifier.fillMaxWidth().testTag("drawer-top"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.height(6.dp))
+        Column(Modifier.fillMaxWidth().testTag("drawer-top"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 16.dp, end = 13.dp)
+                modifier = Modifier.padding(start = 14.dp, end = 6.dp)
             ) {
                 if (appearance.showAvatars && appearance.showUserAvatar) {
-                    UserAvatar(appearance = appearance, size = 36.dp)
-                    Spacer(Modifier.size(12.dp))
+                    UserAvatar(appearance = appearance, size = 30.dp)
+                    Spacer(Modifier.size(8.dp))
                 }
-                Text("AfyzHub", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                Text("AfyzHub", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
                 IconButton(modifier = iconButton.testTag("drawer-search"), onClick = { searching = !searching }) {
-                    Icon(Icons.Default.Search, modifier = Modifier.size(20.dp),
+                    Icon(Icons.Default.Search, modifier = Modifier.size(18.dp),
                         contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a89c91c27ebe),
                         tint = if (searching) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(modifier = iconButton.testTag("drawer-groups"), onClick = { showGroupSheet = true }) {
-                    Icon(IconFolder, modifier = Modifier.size(20.dp),
+                    Icon(IconFolder, modifier = Modifier.size(18.dp),
                         contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ca99aa479c5d),
                         tint = if (groupFilter != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -143,7 +143,7 @@ fun ConversationDrawer(
                 text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_b3e55858d9d4),
                 onClick = onNewConversation
             ) {
-                Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Default.Add, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -171,9 +171,9 @@ fun ConversationDrawer(
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(
-                            start = 32.dp,
-                            top = 16.dp,
-                            bottom = 6.dp
+                            start = 28.dp,
+                            top = 10.dp,
+                            bottom = 4.dp
                         )
                     )
                 }
@@ -210,15 +210,15 @@ fun ConversationDrawer(
         Spacer(Modifier.height(8.dp))
 
         Column(Modifier.fillMaxWidth().testTag("drawer-bottom"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DrawerActionRow(modelLabel, onModelClick, compact = true) { ModelIcon(modelName = modelLabel, size = 22.dp) }
+            DrawerActionRow(modelLabel, onModelClick) { ModelIcon(modelName = modelLabel, size = 19.dp) }
             DrawerActionRow(
                 text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7debf9cb0372),
-                onClick = onSettingsClick, compact = true
+                onClick = onSettingsClick
             ) {
-                Icon(Icons.Default.Settings, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Default.Settings, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
     }
 
     if (showGroupSheet) {
@@ -237,22 +237,21 @@ fun ConversationDrawer(
 private fun DrawerActionRow(
     text: String,
     onClick: () -> Unit,
-    compact: Boolean = false,
     leading: @Composable () -> Unit
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 14.dp)
             .clip(AppShapeTokens.SettingsGroup)
             .background(MaterialTheme.colorScheme.surfaceContainerLowest)
             .clickable(onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = if (compact) 16.dp else 18.dp, vertical = if (compact) 11.dp else 14.dp)
+            .heightIn(min = 40.dp)
+            .padding(horizontal = 14.dp, vertical = 9.dp)
     ) {
         leading()
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
@@ -294,7 +293,7 @@ private fun ConversationRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(horizontal = 14.dp, vertical = 3.dp)
             .clip(AppShapeTokens.SettingsGroup)
             .background(
                 if (selected) MaterialTheme.colorScheme.secondaryContainer
@@ -305,7 +304,8 @@ private fun ConversationRow(
                 onClick = { if (selected) reading = true else onClick() },
                 onLongClick = { showSheet = true }
             )
-            .padding(horizontal = 18.dp, vertical = 14.dp)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 15.dp, vertical = 9.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (conversation.pinned) {
@@ -318,7 +318,7 @@ private fun ConversationRow(
             }
             Text(
                 text = com.afyzfur.afyzhub.domain.usecase.limitConversationText(conversation.title, 15),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                 maxLines = if (selected) Int.MAX_VALUE else 1,
                 softWrap = selected,

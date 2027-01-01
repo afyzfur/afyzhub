@@ -103,6 +103,7 @@ class ChatBubbleTopBarTest {
     @Test fun scrollViewportExtendsAboveTheBubblesButFirstRowStartsBelowThem() {
         val appearance = com.afyzfur.afyzhub.data.settings.ChatAppearance(
             inputBarFloating = true, transparentTopBar = true, showUserAvatar = false)
+        val listState = androidx.compose.foundation.lazy.LazyListState()
         val rows = (1L..24L).map { id -> com.afyzfur.afyzhub.domain.model.Message(
             id, 1, "Row $id", com.afyzfur.afyzhub.util.Constants.ROLE_USER, createdAt = 0L) }
         compose.setContent { MaterialTheme {
@@ -114,7 +115,7 @@ class ChatBubbleTopBarTest {
                     onOpenThinkingSettings = {}, appearance = appearance, quickPrompts = emptyList(), shufflePrompts = false,
                     displayOptions = com.afyzfur.afyzhub.data.settings.MessageDisplayOptions(showTimestamp = false),
                     messages = rows, isLoading = false, sendPhase = com.afyzfur.afyzhub.domain.model.SendPhase.IDLE,
-                    error = null, listState = androidx.compose.foundation.lazy.rememberLazyListState(),
+                    error = null, listState = listState,
                     focusRequestToken = 0, inputText = "", onInputChange = {}, onOpenDrawer = {},
                     onSend = {}, onStop = {}, onPickModel = {}, onOpenBrowser = {}, onLongPress = {}, onRetry = {}, onClearError = {})
             }
@@ -122,11 +123,14 @@ class ChatBubbleTopBarTest {
         val list = compose.onNodeWithTag("chat-message-viewport")
         val top = compose.onNodeWithTag("chat-title-bubble").fetchSemanticsNode().boundsInRoot
         assertTrue(list.fetchSemanticsNode().boundsInRoot.top < top.top)
+        compose.onNodeWithText("Row 24", useUnmergedTree = true).assertIsDisplayed()
+        list.performScrollToIndex(rows.size)
         val first = compose.onNodeWithText("Row 1", useUnmergedTree = true)
         val before = first.fetchSemanticsNode().boundsInRoot
         assertTrue(before.top >= top.bottom)
-        list.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) {
-            it(0f, before.center.y - top.center.y)
+        compose.runOnIdle {
+            // The anchor is index zero; positive offsets move toward older messages.
+            listState.dispatchRawDelta(top.center.y - before.center.y)
         }
         compose.waitForIdle()
         val after = first.fetchSemanticsNode().boundsInRoot
