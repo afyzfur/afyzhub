@@ -164,7 +164,7 @@ class ThinkingEffortSelectorTest {
         show()
         val track = compose.onNodeWithTag("effort-track").fetchSemanticsNode().boundsInRoot
         val label = compose.onNodeWithTag("effort-low").fetchSemanticsNode().boundsInRoot
-        assertEquals("Compact track retains a 60dp touch height", 1.5f, track.height / label.height, 0.03f)
+        assertEquals("Expanded track retains a 64dp touch height", 1.6f, track.height / label.height, 0.03f)
         ThinkingEffort.entries.forEachIndexed { index, effort ->
             val bounds = compose.onNodeWithTag("effort-${effort.id}").fetchSemanticsNode().boundsInRoot
             assertEquals(track.left + endpointPx + (track.width - 2f * endpointPx) * index / 4f, bounds.center.x, 1.5f)
@@ -221,7 +221,7 @@ class ThinkingEffortSelectorTest {
             val track = compose.onNodeWithTag("effort-track").assertIsDisplayed()
             // Semantics alone can exist while an ancestor clip suppresses every painted pixel.
             val image = track.captureToImage().toPixelMap()
-            val pixel = image[image.width / 2, image.height / 6]
+            val pixel = image[image.width / 2, image.height / 5]
             assertEquals("The actual capsule must be painted, not just the dimming scrim", trackColor.red, pixel.red, 0.03f)
             assertEquals(trackColor.green, pixel.green, 0.03f)
             assertEquals(trackColor.blue, pixel.blue, 0.03f)

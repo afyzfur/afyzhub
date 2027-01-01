@@ -169,7 +169,8 @@ internal fun AnimatedThinkingEffortSelector(
                                 }
                                 down.consume()
                                 var latest = valueAt(down.position.x)
-                                var detent = state.selected.ordinal
+                                var detent = latest.roundToInt()
+                                state.aim(detent.toFloat())
                                 var dragged = false
                                 var released = false
                                 while (true) {

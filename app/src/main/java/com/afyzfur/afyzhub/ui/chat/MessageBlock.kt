@@ -135,6 +135,7 @@ fun MessageBlock(
             }
         }
 
+        // Render the current reply below the header; only the user's avatar takes a side column.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.Start) {
         Column(
             horizontalAlignment = if (fromUser) Alignment.End else Alignment.Start,
@@ -379,7 +380,7 @@ private fun MessageAvatar(
             if (sending && !known) {
                 Icon(Icons.Default.SmartToy, "AI 助手", Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurface)
             } else {
-                ModelIcon(modelName = modelName ?: providerLabel, size = 36.dp, bare = true,
+                ModelIcon(modelName = modelName ?: providerLabel, size = 32.dp, bare = true,
                     modifier = Modifier.testTag("assistant-model-$modelName"))
             }
         }

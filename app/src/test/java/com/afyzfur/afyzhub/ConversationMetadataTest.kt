@@ -36,6 +36,7 @@ class ConversationMetadataTest {
         val repository = Proxy.newProxyInstance(ChatRepository::class.java.classLoader, arrayOf(ChatRepository::class.java)) { _, method, args ->
             when (method.name.substringBefore('-')) {
                 "getMessagesByConversationId" -> history
+                "conversationSettings" -> flowOf(AppSettings(apiKey = "test"))
                 "getConversationItems" -> items
                 "settleInterrupted" -> Unit
                 "renameConversation" -> { items.value = items.value.map { it.copy(title = args!![1] as String) }; Unit }

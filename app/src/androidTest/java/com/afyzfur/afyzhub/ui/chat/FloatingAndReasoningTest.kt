@@ -137,6 +137,25 @@ class FloatingAndReasoningTest {
         } finally { files.forEach { it.delete() } }
     }
 
+    @Test fun initialEditorPositionIsStartAndLongPressDoesNotInvokeMore() {
+        var opened = false
+        compose.setContent { MaterialTheme {
+            Column {
+                com.afyzfur.afyzhub.ui.settings.SettingsTextFieldItem(title = "角色", value = "已保存的角色\n第二行", onValueChange = {}, singleLine = false)
+                for (role in listOf("user", "assistant")) {
+                    MessageBlock(Message(1, 1, "select $role", role, createdAt = 0), MessageDisplayOptions(showTokenUsage = false),
+                        ChatAppearance(showUserAvatar = false, showAssistantAvatar = false), "test", onLongPress = { opened = true })
+                }
+            }
+        } }
+        val selection = androidx.compose.ui.semantics.SemanticsProperties.TextSelectionRange
+        assertEquals(androidx.compose.ui.text.TextRange.Zero, compose.onNode(hasSetTextAction()).fetchSemanticsNode().config[selection])
+        for (role in listOf("user", "assistant")) {
+            compose.onNodeWithText("select $role", useUnmergedTree = true).performTouchInput { longClick() }
+            compose.runOnIdle { assertFalse(opened) }
+        }
+    }
+
     @Test fun replyVersionControlsTranslateOnlyTheSelectedAnswer() {
         val msg = Message(2, 1, "<think>hidden</think>正文", "assistant", createdAt = 0, model = "test", versions = listOf(2L, 3L), parentId = 1)
         var picked = 0L

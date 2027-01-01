@@ -25,7 +25,8 @@ class AppDatabaseMigrationTest {
             val name = "migration-$start-to-7"
             context.deleteDatabase(name)
             helper.createDatabase(name, start).apply {
-                execSQL("INSERT INTO conversations(id,title,createdAt,updatedAt) VALUES(1,'保留会话',10,20)")
+                if (start >= 5) execSQL("INSERT INTO conversations(id,title,createdAt,updatedAt,pinned,starred,`group`) VALUES(1,'保留会话',10,20,0,0,'')")
+                else execSQL("INSERT INTO conversations(id,title,createdAt,updatedAt) VALUES(1,'保留会话',10,20)")
                 execSQL("INSERT INTO messages(id,conversationId,content,role,createdAt) VALUES(1,1,'历史正文 😀','user',30)")
                 execSQL("INSERT INTO messages(id,conversationId,content,role,createdAt) VALUES(2,1,'答复','assistant',30)")
                 if (start >= 3) execSQL("UPDATE messages SET model='historical' WHERE id=2")
@@ -65,6 +66,37 @@ class AppDatabaseMigrationTest {
             context.deleteDatabase(name)
         }
     }
+    @Test fun reopeningRestoresNestedChoiceAndInterruptedRegenerationRestoresOriginal() = kotlinx.coroutines.runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "branch-reopen"
+        context.deleteDatabase(name)
+        fun open() = Room.databaseBuilder(context, AppDatabase::class.java, name).build()
+        val database = open()
+        val question = com.afyzfur.afyzhub.data.local.entity.MessageEntity(conversationId = 1, role = "user", content = "问题")
+        try {
+            database.conversationDao().insertConversation(com.afyzfur.afyzhub.data.local.entity.ConversationEntity(id = 1, title = "test", profileId = "a", chatModel = "chat"))
+            val dao = database.messageDao()
+            val root = dao.appendNode(question)
+            val reply = question.copy(parentId = root, role = "assistant", content = "A")
+            val a = dao.appendNode(reply)
+            val nested = dao.appendNode(question.copy(content = "后续"))
+            dao.appendNode(reply.copy(parentId = nested, content = "A1"))
+            dao.appendNode(reply.copy(parentId = nested, content = "A2"))
+            dao.appendNode(reply.copy(content = "B"))
+            dao.selectVersion(a)
+            dao.appendNode(reply.copy(content = "", status = "sending"))
+        } finally { database.close() }
+        val restored = open()
+        try {
+            val dao = restored.messageDao()
+            dao.settlePath(1)
+            assertEquals(listOf("问题", "A", "后续", "A2"), dao.getMessagesOnce(1).filter { it.onPath }.map { it.content })
+            assertEquals("a", restored.conversationDao().getConversationById(1)?.profileId)
+            assertEquals(6, dao.getMessagesOnce(1).size)
+        } finally { restored.close(); context.deleteDatabase(name) }
+        Unit
+    }
+
     @Test fun everyIndividualMigrationValidates() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         for (start in 1..6) {

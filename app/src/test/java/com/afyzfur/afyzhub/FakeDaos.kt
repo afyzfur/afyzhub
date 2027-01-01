@@ -44,7 +44,7 @@ class FakeMessageDao : MessageDao {
     override suspend fun insertMessage(message: MessageEntity): Long {
         val id = if (message.id == 0L) nextId++ else message.id
         val stored = message.copy(id = id)
-        state.value = state.value.filterNot { it.id == id } + stored
+        state.value = (state.value.filterNot { it.id == id } + stored).sortedBy { it.id }
         return id
     }
 
