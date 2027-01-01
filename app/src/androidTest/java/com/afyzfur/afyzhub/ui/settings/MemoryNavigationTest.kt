@@ -23,7 +23,7 @@ class MemoryNavigationTest {
 
         compose.waitUntil(timeoutMillis = 15_000) { compose.activity.startupTransitionFinished }
         compose.onNodeWithContentDescription(menu).assertIsDisplayed().performClick()
-        compose.onNodeWithText(settings).assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription(settings).assertIsDisplayed().performClick()
         compose.onNodeWithText(memory).performScrollTo().performClick()
         compose.onNodeWithText(intro).assertIsDisplayed()
         compose.onNodeWithContentDescription(back).performClick()
