@@ -7,11 +7,8 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.background
 import androidx.compose.ui.layout.Layout
 import com.afyzfur.afyzhub.data.settings.MessageDisplayOptions
-import com.afyzfur.afyzhub.data.settings.MetadataStyle
-import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -95,71 +92,21 @@ internal class ReplySpeech(private val context: Context) {
     }
 }
 
-private fun compactCount(n: Int) = if (n < 1000) n.toString() else String.format(Locale.ROOT, "%.1fk", n / 1000.0)
-
-internal fun cacheReadings(cached: Int?, input: Int?): List<String> {
-    if (cached == null || cached < 0) return listOf("缓存 —", "命中 —")
-    val rate = if (input != null && input > 0 && cached <= input) "${(cached * 100L + input / 2) / input}%" else "—"
-    return listOf("缓存 ${compactCount(cached)}", "命中 $rate")
-}
-
-@OptIn(ExperimentalLayoutApi::class)
+/** Keep the version switch intact at the right edge, even when it needs its own line. */
 @Composable
-internal fun ReplyStats(message: Message, options: MessageDisplayOptions, opacity: Float, wallpaper: Boolean) {
-    val metrics = remember(message, options) {
-        buildList {
-            if (options.showTokenUsage) {
-                message.promptTokens?.takeIf { it >= 0 }?.let { add("↑${compactCount(it)}") }
-                message.completionTokens?.takeIf { it >= 0 }?.let { add("↓${compactCount(it)}") }
-            }
-            if (options.showSpeed) message.tokensPerSecond?.let { add(String.format(Locale.ROOT, "%.1f tok/s", it)) }
-            if (options.showLatency) message.latencyMs?.takeIf { it >= 0 }?.let { add(formatReplyLatency(it)) }
-        }
-    }
-    if (metrics.isEmpty() && !options.showTokenUsage) return
-    val combined = options.metadataStyle == MetadataStyle.COMBINED
-    val colors = MaterialTheme.colorScheme
-    val plate = if (wallpaper || combined) Modifier.background(
-        colors.surfaceContainerHigh.copy(alpha = opacity.coerceIn(0f, 1f) * (if (wallpaper) 1f else 0.55f)),
-        AppShapeTokens.InputField
-    ).padding(horizontal = 8.dp, vertical = if (combined) 4.dp else 2.dp) else Modifier
-    // Each reading is a whole child: only break between readings, even at larger font scales.
-    @Composable fun line(items: List<String>) {
-        FlowRow(modifier = if (combined) Modifier else plate,
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            items.forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant) }
-        }
-    }
-    Column(Modifier.testTag("reply-stats").then(if (combined) plate else Modifier),
-        horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (metrics.isNotEmpty()) line(metrics)
-        if (options.showTokenUsage) line(remember(message.cachedTokens, message.promptTokens) {
-            cacheReadings(message.cachedTokens, message.promptTokens)
-        })
-    }
-}
-
-/** Measure each group against the full row first. A narrow remainder must not squeeze a group. */
-@Composable
-private fun ReplyFooter(content: @Composable () -> Unit) {
-    Layout(content = content, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("reply-actions")) { children, constraints ->
+private fun ReplyControls(content: @Composable () -> Unit) {
+    Layout(content = content, modifier = Modifier.fillMaxWidth().padding(top = 2.dp).testTag("reply-actions")) { children, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val buttons = children[0].measure(loose)
-        val versions = children[1].measure(loose)
-        val stats = children[2].measure(loose)
+        val buttons = children.first().measure(loose)
+        val versions = children.getOrNull(1)?.measure(loose)
         val width = constraints.maxWidth
-        val gap = 8.dp.roundToPx()
-        val wrapVersion = buttons.width + versions.width > width
-        val controlsWidth = buttons.width + versions.width
-        val controlsHeight = if (wrapVersion) buttons.height + versions.height else maxOf(buttons.height, versions.height)
-        val wrapStats = stats.width > 0 && (wrapVersion || controlsWidth + gap + stats.width > width)
-        val height = if (wrapStats) controlsHeight + stats.height else maxOf(controlsHeight, stats.height)
+        val wrap = versions != null && buttons.width + versions.width > width
+        val versionHeight = versions?.height ?: 0
+        val height = if (wrap) buttons.height + versionHeight else maxOf(buttons.height, versionHeight)
         layout(width, height) {
-            val rowHeight = if (wrapStats) controlsHeight else height
-            buttons.placeRelative(0, if (wrapVersion) 0 else (rowHeight - buttons.height) / 2)
-            versions.placeRelative(if (wrapStats || stats.width == 0) width - versions.width else buttons.width,
-                if (wrapVersion) buttons.height else (rowHeight - versions.height) / 2)
-            stats.placeRelative(width - stats.width, if (wrapStats) controlsHeight else (height - stats.height) / 2)
+            buttons.placeRelative(0, if (wrap) 0 else (height - buttons.height) / 2)
+            if (versions != null) versions.placeRelative(width - versions.width,
+                if (wrap) buttons.height else (height - versionHeight) / 2)
         }
     }
 }
@@ -168,7 +115,7 @@ private fun ReplyFooter(content: @Composable () -> Unit) {
 @Composable
 internal fun ReplyActions(message: Message, options: MessageDisplayOptions, busy: Boolean, speech: ReplySpeech,
                           regenerate: (Long) -> Unit, select: (Long) -> Unit, translate: suspend (Long) -> String,
-                          more: (Message) -> Unit, infoOpacity: Float = 1f, wallpaper: Boolean = false) {
+                          more: (Message) -> Unit) {
     val clipboard = LocalClipboardManager.current
     val body = remember(message.content) { message.plainAnswer() }
     val scope = rememberCoroutineScope()
@@ -193,7 +140,7 @@ internal fun ReplyActions(message: Message, options: MessageDisplayOptions, busy
         }
         return
     }
-    ReplyFooter {
+    ReplyControls {
         FlowRow(Modifier.testTag("reply-buttons")) {
             action(Icons.Outlined.ContentCopy, "复制正文", body.isNotBlank()) { clipboard.setText(AnnotatedString(body)) }
             action(Icons.Outlined.Refresh, "重新生成", !busy && message.parentId != null) { speech.stop(); regenerate(message.id) }
@@ -216,17 +163,15 @@ internal fun ReplyActions(message: Message, options: MessageDisplayOptions, busy
         }
         val versions = message.versions
         val index = versions.indexOf(message.id)
-        Row(Modifier.testTag("reply-versions"), verticalAlignment = Alignment.CenterVertically) {
-            if (versions.size > 1 && index >= 0) {
+        if (versions.size > 1 && index >= 0) {
+            Row(Modifier.testTag("reply-versions"), verticalAlignment = Alignment.CenterVertically) {
                 action(Icons.Outlined.ChevronLeft, "上一版", !busy && index > 0) { speech.stop(); select(versions[index - 1]) }
-                Text("${index + 1}/${versions.size}", style = MaterialTheme.typography.labelMedium)
+                Text("${index + 1}/${versions.size}", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                 action(Icons.Outlined.ChevronRight, "下一版", !busy && index < versions.lastIndex) { speech.stop(); select(versions[index + 1]) }
             }
         }
-        Box {
-            if (!message.isFailed && options.anyUsageShown) ReplyStats(message, options, infoOpacity, wallpaper)
-        }
     }
+    if (!message.isFailed && options.anyUsageShown) ReplyStats(message, options)
     if (translating) LinearProgressIndicator(Modifier.fillMaxWidth())
     error?.let { Text(it, color = colors.error, style = MaterialTheme.typography.bodySmall) }
     if (visible && result != null) {

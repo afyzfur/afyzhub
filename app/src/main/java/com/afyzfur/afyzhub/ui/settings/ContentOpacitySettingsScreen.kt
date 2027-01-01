@@ -53,8 +53,7 @@ fun ContentOpacitySettingsScreen(onNavigateBack: () -> Unit, viewModel: UiPrefer
         onNavigateBack = onNavigateBack,
         onSearchChange = viewModel::setSearchOpacity,
         onThinkingChange = viewModel::setThinkingOpacity,
-        onBodyChange = viewModel::setBodyOpacity,
-        onInfoChange = viewModel::setInfoOpacity
+        onBodyChange = viewModel::setBodyOpacity
     )
 }
 
@@ -65,18 +64,15 @@ internal fun ContentOpacitySettingsContent(
     onNavigateBack: () -> Unit,
     onSearchChange: (Float) -> Unit,
     onThinkingChange: (Float) -> Unit,
-    onBodyChange: (Float) -> Unit,
-    onInfoChange: (Float) -> Unit
+    onBodyChange: (Float) -> Unit
 ) {
     var search by remember { mutableStateOf<Float?>(null) }
     var thinking by remember { mutableStateOf<Float?>(null) }
     var body by remember { mutableStateOf<Float?>(null) }
-    var info by remember { mutableStateOf<Float?>(null) }
     val preview = stored.copy(
         searchOpacity = search ?: stored.searchOpacity,
         thinkingOpacity = thinking ?: stored.thinkingOpacity,
-        bodyOpacity = body ?: stored.bodyOpacity,
-        infoOpacity = info ?: stored.infoOpacity
+        bodyOpacity = body ?: stored.bodyOpacity
     )
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -113,11 +109,6 @@ internal fun ContentOpacitySettingsContent(
                             Box(Modifier.testTag("opacity-slider-body")) {
                                 AppearancePercentSlider(stringResource(R.string.opacity_body), stored.bodyOpacity,
                                     stringResource(R.string.opacity_hint), onBodyChange, onPreview = { body = it })
-                            }
-                            SettingsItemDivider()
-                            Box(Modifier.testTag("opacity-slider-info")) {
-                                AppearancePercentSlider(stringResource(R.string.opacity_info), stored.infoOpacity,
-                                    stringResource(R.string.opacity_hint), onInfoChange, onPreview = { info = it })
                             }
                         }
                         Spacer(Modifier.height(24.dp))
@@ -166,10 +157,7 @@ internal fun OpacityChatPreview(appearance: ChatAppearance, modifier: Modifier =
                 MessageBlock(sample, bareDisplay, sampleAppearance, providerLabel = "AfyzHub")
             }
             Spacer(Modifier.height(8.dp))
-            Box(Modifier.fillMaxWidth().testTag("opacity-preview-info").semantics { previewSurfaceOpacity = appearance.infoOpacity },
-                contentAlignment = androidx.compose.ui.Alignment.CenterEnd) {
-                ReplyStats(sample, MessageDisplayOptions(), appearance.infoOpacity, wallpaper = true)
-            }
+            ReplyStats(sample, MessageDisplayOptions())
         }
     }
 }

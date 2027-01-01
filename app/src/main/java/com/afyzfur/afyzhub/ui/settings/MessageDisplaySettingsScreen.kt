@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.afyzfur.afyzhub.data.settings.MetadataStyle
 import com.afyzfur.afyzhub.ui.components.IconBarChart
 import com.afyzfur.afyzhub.ui.components.IconClock
 import com.afyzfur.afyzhub.ui.components.IconSpeed
@@ -32,23 +31,14 @@ fun MessageDisplaySettingsScreen(
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 SettingsIntroCard(
                     title = stringResource(R.string.settings_intro_display_title),
-                    body = "AI 回复上方始终显示模型名。右下角按可用宽度排列统计，接口未提供的缓存数据用 — 表示。",
+                    body = "AI 回复上方显示模型名，操作栏下方显示统计信息。接口未提供的缓存数据用 — 表示。",
                     icon = IconBarChart
                 )
                 SettingsCategoryTitle(stringResource(R.string.ui_5f83e7f6a1ee))
                 SettingsGroup {
                     SettingsSwitchItem(IconClock, stringResource(R.string.ui_944257fc0daf),
-                        "在模型名下方和你的消息下方显示时间", display.showTimestamp,
+                        "在你的头像左侧和 AI 模型名下方显示日期与时间", display.showTimestamp,
                         { viewModel.setMessageDisplay(display.copy(showTimestamp = it)) })
-                    SettingsItemDivider()
-                    SettingsDropdownItem(
-                        icon = IconBarChart, title = "元信息样式",
-                        subtitle = "统计分行显示，或共用一块圆角底板",
-                        options = MetadataStyle.entries,
-                        selected = display.metadataStyle,
-                        label = { if (it == MetadataStyle.SEPARATE) "分行" else "合并" },
-                        onSelect = { viewModel.setMessageDisplay(display.copy(metadataStyle = it)) }
-                    )
                 }
                 SettingsCategoryTitle(stringResource(R.string.ui_c1671196957f))
                 SettingsGroup {

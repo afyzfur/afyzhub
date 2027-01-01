@@ -114,7 +114,6 @@ internal fun ChatContent(
     searchOpacity: Float = 1f,
     thinkingOpacity: Float = 1f,
     bodyOpacity: Float = 1f,
-    infoOpacity: Float = 1f,
     messages: List<Message>,
     isLoading: Boolean,
     sendPhase: SendPhase,
@@ -296,7 +295,7 @@ internal fun ChatContent(
                                 },
                                 footer = {
                                     ReplyActions(message, displayOptions, isLoading, speech,
-                                        onRegenerate, onVersion, translate, onLongPress, infoOpacity, appearance.hasBackgroundImage)
+                                        onRegenerate, onVersion, translate, onLongPress)
                                 },
                                 conversationModel = modelName,
                                 message = message,
@@ -309,8 +308,7 @@ internal fun ChatContent(
                                 onLinkClick = onOpenBrowser,
                                 searchOpacity = searchOpacity,
                                 thinkingOpacity = thinkingOpacity,
-                                bodyOpacity = bodyOpacity,
-                                infoOpacity = infoOpacity
+                                bodyOpacity = bodyOpacity
                             )
                         }
                     }

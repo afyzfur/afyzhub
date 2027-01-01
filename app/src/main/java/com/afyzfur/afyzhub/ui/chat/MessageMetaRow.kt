@@ -1,142 +1,99 @@
 package com.afyzfur.afyzhub.ui.chat
 
-import com.afyzfur.afyzhub.data.settings.MetadataStyle
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.afyzfur.afyzhub.data.settings.MessageDisplayOptions
 import com.afyzfur.afyzhub.domain.model.Message
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-/**
- * 消息元信息行。
- *
- * 由 [MessageDisplayOptions] 决定显示哪些项，数据缺失的项自动省略——
- * 历史消息（v0.2.0 之前）没有 token 与耗时，不应显示为 0。
- *
- * 所有项排在同一行并允许折行，而不是参考对象那样占三行。
- */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MessageMetaRow(
-    message: Message,
-    options: MessageDisplayOptions,
-    modifier: Modifier = Modifier,
-    contrastBackground: Boolean = false,
-    opacity: Float = 1f
-) {
-    val parts = remember(message, options) { buildMetaParts(message, options) }
-    if (parts.isEmpty()) return
-
-    val combined = options.metadataStyle == MetadataStyle.COMBINED
-    val plate = if (contrastBackground) Modifier
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = opacity.coerceIn(0f, 1f)), com.afyzfur.afyzhub.ui.theme.AppShapeTokens.Pill)
-        .padding(horizontal = if (combined) 14.dp else 10.dp, vertical = if (combined) 7.dp else 5.dp) else Modifier
-    Box(modifier.fillMaxWidth(), contentAlignment = if (message.isFromUser) Alignment.CenterEnd else Alignment.CenterStart) {
-    FlowRow(
-        // 用户消息靠右，与其气泡对齐；助手消息全宽靠左
-        horizontalArrangement = if (message.isFromUser) {
-            Arrangement.spacedBy(if (combined) 8.dp else 12.dp, Alignment.End)
-        } else {
-            Arrangement.spacedBy(if (combined) 8.dp else 12.dp)
-        },
-        verticalArrangement = Arrangement.spacedBy(if (combined) 4.dp else 2.dp),
-        modifier = (if (combined) Modifier.testTag("metadata-combined").then(plate) else Modifier.fillMaxWidth())
-    ) {
-        parts.forEach { part ->
-            Text(
-                text = part,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("metadata-chip").then(
-                    if (!combined) plate else Modifier
-                )
-            )
-        }
+internal fun MessageTime(createdAt: Long, modifier: Modifier) {
+    val time = remember(createdAt) {
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(createdAt))
     }
-    }
+    Text(time, modifier, fontSize = 12.sp, lineHeight = 16.sp,
+        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/**
- * 按开关与数据可用性组装要显示的文本片段。
- *
- * 抽成纯函数以便单测覆盖——这里的分支组合较多，
- * 而"数据缺失时不显示"这条规则容易在改动中被破坏。
- */
-internal fun buildMetaParts(
-    message: Message,
-    options: MessageDisplayOptions
-): List<String> {
-    val parts = mutableListOf<String>()
+private fun decimal(n: Double) = String.format(Locale.ROOT, "%.1f", n).removeSuffix(".0")
+private fun compactCount(n: Int) = if (n < 1000) n.toString() else "${decimal(n / 1000.0)}k"
 
-    if (options.showTimestamp) {
-        parts += formatTimestamp(message.createdAt)
+internal fun cacheReadings(cached: Int?, input: Int?): List<String> {
+    if (cached == null || cached < 0) return listOf("缓存 —", "命中 —")
+    val rate = if (input != null && input > 0 && cached <= input) "${(cached * 100L + input / 2) / input}%" else "—"
+    return listOf("缓存 ${compactCount(cached)}", "命中 $rate")
+}
+
+private fun formatReplyLatency(millis: Long): String = when {
+    millis < 1000 -> "${millis}ms"
+    millis < 60_000 -> "${decimal(millis / 1000.0)}s"
+    else -> "${millis / 60_000}m${(millis % 60_000) / 1000}s"
+}
+
+@Composable
+internal fun ReplyStats(message: Message, options: MessageDisplayOptions, modifier: Modifier = Modifier) {
+    val metrics = remember(message, options) {
+        buildList {
+            if (options.showTokenUsage) {
+                message.promptTokens?.takeIf { it >= 0 }?.let { add("↑${compactCount(it)}") }
+                message.completionTokens?.takeIf { it >= 0 }?.let { add("↓${compactCount(it)}") }
+            }
+            if (options.showSpeed) message.tokensPerSecond?.let { add("${decimal(it)} tok/s") }
+            if (options.showLatency) message.latencyMs?.takeIf { it >= 0 }?.let { add(formatReplyLatency(it)) }
+            if (options.showTokenUsage) addAll(cacheReadings(message.cachedTokens, message.promptTokens))
+        }
     }
-
-    // 模型名只对助手回复有意义，用户消息不显示
-    if (options.showModelName && !message.isFromUser) {
-        message.model?.let { parts += it }
-    }
-
-    if (options.showTokenUsage) {
-        val input = message.promptTokens
-        val output = message.completionTokens
-        if (input != null || output != null) {
-            parts += buildString {
-                if (input != null) append("↑$input")
-                if (input != null && output != null) append(" ")
-                if (output != null) append("↓$output")
+    if (metrics.isEmpty()) return
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    // Match the left ink edge of the 20 dp icon inside its 40 dp tap target.
+    Layout(modifier = modifier.fillMaxWidth().padding(horizontal = 10.dp).testTag("reply-stats"), content = {
+        metrics.forEachIndexed { i, item ->
+            if (i > 0) Canvas(Modifier.size(10.dp, 2.dp)) { drawCircle(ink.copy(alpha = 0.48f)) }
+            Text(item, color = ink.copy(alpha = 0.84f), style = MaterialTheme.typography.labelSmall,
+                fontSize = 11.sp, lineHeight = 15.sp, softWrap = false)
+        }
+    }) { children, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val parts = children.map { it.measure(loose) }
+        val rowHeight = parts.maxOf { it.height }
+        val x = IntArray(parts.size) { -1 }
+        val y = IntArray(parts.size)
+        var top = 0
+        var end = 0
+        for (i in parts.indices step 2) {
+            if (i > 0) {
+                val dot = parts[i - 1]
+                // Only place a separator if both neighbouring readings fit on this line.
+                if (end + dot.width + parts[i].width <= constraints.maxWidth) {
+                    x[i - 1] = end
+                    y[i - 1] = top
+                    end += dot.width
+                } else {
+                    end = 0
+                    top += rowHeight
+                }
+            }
+            x[i] = end
+            y[i] = top
+            end += parts[i].width
+        }
+        layout(constraints.maxWidth, top + rowHeight) {
+            parts.forEachIndexed { i, part ->
+                if (x[i] >= 0) part.placeRelative(x[i], y[i] + (rowHeight - part.height) / 2)
             }
         }
     }
-
-    if (options.showTokenUsage && !message.isFromUser) {
-        parts += cacheUsageText(message.cachedTokens, message.promptTokens)
-    }
-    if (options.showSpeed) {
-        message.tokensPerSecond?.let {
-            parts += "${"%.1f".format(it)} tok/s"
-        }
-    }
-
-    if (options.showLatency) {
-        message.latencyMs?.let { parts += formatReplyLatency(it) }
-    }
-
-    return parts
-}
-
-/** 同日只显示时分，跨日补上日期 */
-private fun formatTimestamp(millis: Long): String {
-    val now = Calendar.getInstance()
-    val target = Calendar.getInstance().apply { timeInMillis = millis }
-
-    val sameDay = now.get(Calendar.YEAR) == target.get(Calendar.YEAR) &&
-        now.get(Calendar.DAY_OF_YEAR) == target.get(Calendar.DAY_OF_YEAR)
-
-    val pattern = if (sameDay) "HH:mm" else "MM-dd HH:mm"
-    return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(millis))
-}
-
-/** 秒以下保留一位小数，超过一分钟改用分秒 */
-internal fun formatReplyLatency(millis: Long): String = when {
-    millis < 1000 -> "${millis}ms"
-    millis < 60_000 -> String.format(Locale.ROOT, "%.1fs", millis / 1000.0)
-    else -> "${millis / 60_000}m${(millis % 60_000) / 1000}s"
 }

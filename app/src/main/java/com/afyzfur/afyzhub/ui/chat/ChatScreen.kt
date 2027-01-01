@@ -356,7 +356,6 @@ fun ChatScreen(
             searchOpacity = uiPreferences.chatAppearance.searchOpacity,
             thinkingOpacity = uiPreferences.chatAppearance.thinkingOpacity,
             bodyOpacity = uiPreferences.chatAppearance.bodyOpacity,
-            infoOpacity = uiPreferences.chatAppearance.infoOpacity,
             messages = messages,
             isLoading = isLoading,
             sendPhase = sendPhase,

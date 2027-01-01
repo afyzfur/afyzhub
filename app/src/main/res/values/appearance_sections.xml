@@ -11,7 +11,7 @@
     <string name="appearance_background_hint">更换图片、裁剪、遮罩与模糊</string>
     <string name="appearance_input">顶栏与输入栏</string>
     <string name="appearance_input_hint">透明背景、悬浮样式与透视强度</string>
-    <string name="appearance_opacity_hint">独立调节搜索、思考、正文和信息底色，实时预览</string>
+    <string name="appearance_opacity_hint">独立调节搜索、思考和正文底色，实时预览</string>
     <string name="appearance_preview">实时预览</string>
     <string name="appearance_preview_hint">预览区可滚动；拖动滑杆立即查看底色变化</string>
     <string name="appearance_preview_thinking">正在整理思路，准备给出简洁的回答。</string>

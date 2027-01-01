@@ -150,7 +150,7 @@ enum class ColorMode(val id: String, val label: String) {
     }
 }
 
-/** 信息底板样式。AI 统计按行分组，不再为每个数值单独加底板。 */
+/** 兼容已有偏好记录。消息日期与统计不再绘制底板。 */
 enum class MetadataStyle(val id: String) {
     SEPARATE("separate"), COMBINED("combined");
     companion object {

@@ -110,12 +110,15 @@ class FloatingAndReasoningTest {
             compose.setContent { MaterialTheme {
                 Box(Modifier.width(248.dp)) {
                     MessageBlock(Message(70, 1, if (user) "文字\n$refs" else refs, if (user) "user" else "assistant", createdAt = 0),
-                        MessageDisplayOptions(showTimestamp = false, showTokenUsage = false), ChatAppearance(showUserAvatar = false, showAssistantAvatar = false), "test")
+                        MessageDisplayOptions(showTimestamp = user, showTokenUsage = false), ChatAppearance(showUserAvatar = true, showAssistantAvatar = false), "test")
                 }
             } }
             fun image(i: Int) = compose.onNodeWithTag("attachment-${ids[i]}", true)
             val text = compose.onNodeWithTag("message-body").fetchSemanticsNode().boundsInRoot
             val first = image(0).fetchSemanticsNode().boundsInRoot
+            val avatar = compose.onNodeWithTag("user-avatar").fetchSemanticsNode().boundsInRoot
+            assertTrue(avatar.bottom < first.top)
+            assertEquals(avatar.right, text.right, 1f)
             assertEquals(text.right, first.right, 1f)
             assertTrue(first.bottom < text.top && image(1).fetchSemanticsNode().boundsInRoot.right < first.left)
             compose.onNodeWithTag("sent-attachments").performTouchInput { swipeRight() }
@@ -187,21 +190,22 @@ class FloatingAndReasoningTest {
         val stats = bounds("reply-stats")
         assertTrue(buttons.right <= versions.left || buttons.bottom <= versions.top)
         assertTrue(stats.top >= maxOf(buttons.bottom, versions.bottom))
-        assertEquals(bounds("reply-actions").right, stats.right, 1f)
-        listOf("↑12.0k", "↓1.0k", "50.0 tok/s", "20.0s", "缓存 9.0k", "命中 75%").forEach {
+        assertEquals(bounds("reply-actions").right, versions.right, 1f)
+        assertEquals(buttons.left + with(compose.density) { 10.dp.roundToPx() }, stats.left, 1f)
+        listOf("↑12k", "↓1k", "50 tok/s", "20s", "缓存 9k", "命中 75%").forEach {
             compose.onNodeWithText(it).assertIsDisplayed()
         }
         compose.runOnIdle { msg = msg.copy(id = 3, model = "另一分支", cachedTokens = 0, latencyMs = null) }
         compose.onNodeWithText("另一分支").assertIsDisplayed()
         compose.onNodeWithText("命中 0%").assertIsDisplayed()
         compose.onNodeWithText("tok/s", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("20.0s").assertDoesNotExist()
+        compose.onNodeWithText("20s").assertDoesNotExist()
         compose.runOnIdle { msg = msg.copy(model = " ") }
         compose.onNodeWithText("新选择").assertIsDisplayed()
         compose.onNodeWithText("配置名").assertDoesNotExist()
     }
 
-    @Test fun fullStatsFitBesideActionsWhenSpaceAllows() {
+    @Test fun fullStatsStayOnOneLineBelowActionsEvenOnWideScreens() {
         val msg = Message(2, 1, "正文", "assistant", createdAt = 0, promptTokens = 512, completionTokens = 25,
             latencyMs = 1000, cachedTokens = 128)
         compose.setContent { MaterialTheme {
@@ -217,12 +221,14 @@ class FloatingAndReasoningTest {
         fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
         val buttons = bounds("reply-buttons")
         val stats = bounds("reply-stats")
-        assertTrue(stats.left > buttons.right)
-        assertEquals(buttons.center.y, stats.center.y, 1f)
-        assertEquals(bounds("reply-actions").right, stats.right, 1f)
-        val speed = compose.onNodeWithText("25.0 tok/s").fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag("reply-versions").assertDoesNotExist()
+        assertTrue(stats.top >= buttons.bottom)
+        val first = compose.onNodeWithText("↑512").fetchSemanticsNode().boundsInRoot
+        val speed = compose.onNodeWithText("25 tok/s").fetchSemanticsNode().boundsInRoot
         val rate = compose.onNodeWithText("命中 25%").fetchSemanticsNode().boundsInRoot
-        assertTrue(rate.top >= speed.bottom)
+        assertEquals(first.top, speed.top, 1f)
+        assertEquals(first.top, rate.top, 1f)
+        assertTrue(first.right < speed.left && speed.right < rate.left)
     }
 
     @Test fun replyVersionControlsTranslateOnlyTheSelectedAnswer() {
@@ -479,7 +485,7 @@ class FloatingAndReasoningTest {
                 MessageBlock(Message(2, 1, "<think>x</think><web_search>q</web_search>正文", "assistant",
                     createdAt = 0, model = "gpt-4o", latencyMs = 123), MessageDisplayOptions(showTokenUsage = false, showLatency = true),
                     ChatAppearance(showAssistantAvatar = true), "test", bodyOpacity = 0.6f,
-                    thinkingOpacity = 0.6f, searchOpacity = 0.6f, infoOpacity = 0.6f)
+                    thinkingOpacity = 0.6f, searchOpacity = 0.6f)
             }
         } }
         fun pixels(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).captureToImage().toPixelMap()
@@ -489,7 +495,9 @@ class FloatingAndReasoningTest {
         }
         val body = plate("message-body")
         assertNotEquals(backdrop, body)
-        listOf("message-reasoning", "message-search", "metadata-chip").forEach { assertEquals(it, body, plate(it)) }
+        listOf("message-reasoning", "message-search").forEach { assertEquals(it, body, plate(it)) }
+        compose.onNodeWithText("123ms").assertIsDisplayed()
+        compose.onNodeWithTag("metadata-chip").assertDoesNotExist()
         val root = pixels("backdrop")
         assertEquals(backdrop, root[with(compose.density) { 1.dp.roundToPx() }, with(compose.density) { 16.dp.roundToPx() }])
     }

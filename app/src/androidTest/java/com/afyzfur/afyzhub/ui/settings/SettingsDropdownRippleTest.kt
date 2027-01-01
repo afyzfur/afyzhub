@@ -8,6 +8,11 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
@@ -19,6 +24,35 @@ import org.junit.Test
 
 class SettingsDropdownRippleTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun lightAndDarkEditorEdgesMatchTheSubtleFillEvenOnFocus() {
+        val dark = mutableStateOf(false)
+        val focused = mutableStateOf(false)
+        val day = androidx.compose.material3.lightColorScheme()
+        val night = androidx.compose.material3.darkColorScheme()
+        compose.setContent {
+            MaterialTheme(colorScheme = if (dark.value) night else day) {
+                Box(Modifier.width(220.dp).testTag("fill").editorSurface(focused.value))
+            }
+        }
+        fun sample(): androidx.compose.ui.graphics.Color {
+            val image = compose.onNodeWithTag("fill").assertHeightIsEqualTo(48.dp).captureToImage().toPixelMap()
+            val center = image[image.width / 2, image.height / 2]
+            assertEquals(center, image[0, image.height / 2])
+            assertEquals(center, image[image.width / 2, image.height - 1])
+            return center
+        }
+        fun distance(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color) = maxOf(
+            kotlin.math.abs(a.red - b.red), kotlin.math.abs(a.green - b.green), kotlin.math.abs(a.blue - b.blue))
+        for (isDark in listOf(false, true)) {
+            compose.runOnIdle { dark.value = isDark; focused.value = false }
+            val base = (if (isDark) night else day).surfaceContainerLowest
+            val normal = sample()
+            assertTrue(distance(base, normal) in 0.005f..0.05f)
+            compose.runOnIdle { focused.value = true }
+            assertTrue(distance(normal, sample()) <= 0.03f)
+        }
+    }
 
     @Test fun apiFieldsAndSelectorHaveMatchingBoundsWithPasswordToggle() {
         compose.setContent { MaterialTheme {

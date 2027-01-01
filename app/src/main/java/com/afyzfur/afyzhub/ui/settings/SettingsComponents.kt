@@ -55,7 +55,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -648,18 +650,17 @@ fun SettingsPageHeader(
 }
 
 
+private fun ColorScheme.editorFill(base: Color, focused: Boolean): Color {
+    // A small neutral shift darkens light cards and lifts dark cards without a second outline.
+    val fill = onSurface.copy(alpha = 0.035f).compositeOver(base)
+    return if (focused) primary.copy(alpha = 0.02f).compositeOver(fill) else fill
+}
+
 @Composable
-internal fun Modifier.editorSurface(focused: Boolean, invalid: Boolean = false): Modifier {
+internal fun Modifier.editorSurface(focused: Boolean): Modifier {
     val colors = MaterialTheme.colorScheme
-    val shape = AppShapeTokens.InputField
-    val background = if (focused) androidx.compose.ui.graphics.lerp(colors.surfaceContainerHigh, colors.primary, 0.05f)
-        else colors.surfaceContainerHigh
-    val stroke = when {
-        invalid -> colors.error
-        focused -> colors.primary.copy(alpha = 0.72f)
-        else -> colors.outline.copy(alpha = 0.20f)
-    }
-    return heightIn(min = 48.dp).clip(shape).background(background).border(1.dp, stroke, shape)
+    return heightIn(min = 48.dp).clip(AppShapeTokens.InputField)
+        .background(colors.editorFill(colors.surfaceContainerLowest, focused))
 }
 
 @Composable
@@ -678,7 +679,7 @@ internal fun SettingsMultilineEditor(
             modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.keepEditorVisible(),
             textStyle = style.copy(color = colors.onSurface), cursorBrush = SolidColor(colors.primary),
             decorationBox = { inner ->
-                Box(Modifier.fillMaxWidth().editorSurface(focused, invalid).padding(12.dp)) {
+                Box(Modifier.fillMaxWidth().editorSurface(focused).padding(12.dp)) {
                     if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, style = style, color = colors.onSurfaceVariant)
                     inner()
                 }
@@ -688,10 +689,16 @@ internal fun SettingsMultilineEditor(
 
 @Composable
 internal fun editorColors() = MaterialTheme.colorScheme.let { colors ->
+    val base = androidx.compose.material3.AlertDialogDefaults.containerColor
+    val fill = colors.editorFill(base, false)
     androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = androidx.compose.ui.graphics.lerp(colors.surfaceContainerHigh, colors.primary, 0.05f),
-        unfocusedContainerColor = colors.surfaceContainerHigh,
-        focusedBorderColor = colors.primary.copy(alpha = 0.72f),
-        unfocusedBorderColor = colors.outline.copy(alpha = 0.20f)
+        focusedContainerColor = colors.editorFill(base, true),
+        unfocusedContainerColor = fill,
+        errorContainerColor = fill,
+        disabledContainerColor = fill,
+        focusedBorderColor = Color.Transparent,
+        unfocusedBorderColor = Color.Transparent,
+        errorBorderColor = Color.Transparent,
+        disabledBorderColor = Color.Transparent
     )
 }

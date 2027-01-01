@@ -114,7 +114,7 @@ private fun Content(p:GenerationParameters,profile:ApiProfile,category:Int,custo
                         Text(if (isTokens) "输出上限" else "参数值", style = MaterialTheme.typography.labelLarge,
                             color = when { invalid -> colors.error; focused -> colors.primary; else -> colors.onSurfaceVariant })
                         Spacer(Modifier.height(6.dp))
-                        Row(Modifier.fillMaxWidth().editorSurface(focused, invalid).padding(start = 12.dp),
+                        Row(Modifier.fillMaxWidth().editorSurface(focused).padding(start = 12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             BasicTextField(text, { text = it }, singleLine = true,
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),

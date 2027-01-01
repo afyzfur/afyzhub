@@ -58,7 +58,7 @@ class PersonalizationTest {
         }
     }
 
-    @Test fun fourSlidersPreviewWhilePressedAndSaveOnlyOnRelease() {
+    @Test fun backgroundSlidersPreviewWhilePressedAndSaveOnlyOnRelease() {
         var stored by mutableStateOf(ChatAppearance())
         val commits = mutableListOf<String>()
         compose.setContent {
@@ -66,11 +66,12 @@ class PersonalizationTest {
                 ContentOpacitySettingsContent(stored, {},
                     { stored = stored.copy(searchOpacity = it); commits += "search" },
                     { stored = stored.copy(thinkingOpacity = it); commits += "thinking" },
-                    { stored = stored.copy(bodyOpacity = it); commits += "body" },
-                    { stored = stored.copy(infoOpacity = it); commits += "info" })
+                    { stored = stored.copy(bodyOpacity = it); commits += "body" })
             }
         }
-        val kinds = listOf("search", "thinking", "body", "info")
+        compose.onNodeWithTag("opacity-slider-info").assertDoesNotExist()
+        compose.onNodeWithTag("reply-stats", useUnmergedTree = true).assertExists()
+        val kinds = listOf("search", "thinking", "body")
         for ((index, kind) in kinds.withIndex()) {
             compose.onNodeWithTag("opacity-slider-$kind").performScrollTo()
             val slider = compose.onNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.SetProgress) and hasAnyAncestor(hasTestTag("opacity-slider-$kind")))

@@ -88,8 +88,7 @@ import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
  * 无气泡时占满宽度，代码块与表格能完整展开；有气泡时宽度随内容
  * 并限制上限，避免长行贴满屏幕。
  *
- * 头像位在开启时占据固定宽度，两侧消息各自靠内对齐，
- * 使同一侧的消息主体保持竖直对齐而不因有无头像错开。
+ * 头像与日期在正文上方独立排布，用户靠右、助手靠左。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -106,15 +105,25 @@ fun MessageBlock(
     searchOpacity: Float = appearance.searchOpacity,
     thinkingOpacity: Float = appearance.thinkingOpacity,
     bodyOpacity: Float = appearance.bodyOpacity,
-    infoOpacity: Float = appearance.infoOpacity,
     modifier: Modifier = Modifier,
     conversationModel: String? = null,
     footer: (@Composable () -> Unit)? = null
 ) {
     val fromUser = message.isFromUser
     val style = if (fromUser) appearance.userBubble else appearance.assistantBubble
-    Column(modifier.fillMaxWidth()) {
-        if (!fromUser) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = if (fromUser) Alignment.End else Alignment.Start) {
+        if (fromUser) {
+            if (appearance.showUserAvatar || displayOptions.showTimestamp) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).testTag("user-header"),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (displayOptions.showTimestamp) {
+                        MessageTime(message.createdAt, Modifier.weight(1f, fill = false).testTag("user-time"))
+                    }
+                    if (appearance.showUserAvatar) UserAvatar(appearance, Modifier.testTag("user-avatar"), size = 32.dp)
+                }
+            }
+        } else {
             val avatar = appearance.showAssistantAvatar
             // 只在没有历史记录时才使用会话模型，切换 API 不会给旧回复改名。
             val model = message.model?.trim()?.takeIf { it.isNotEmpty() }
@@ -122,7 +131,7 @@ fun MessageBlock(
             if (avatar || model != null || displayOptions.showTimestamp) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).testTag("reply-header"), verticalAlignment = Alignment.CenterVertically) {
                     if (avatar) {
-                        MessageAvatar(appearance, false, providerLabel, model, message.isSending)
+                        AssistantAvatar(appearance, providerLabel, model, message.isSending)
                         Spacer(Modifier.size(7.dp))
                     }
                     Column(Modifier.weight(1f)) {
@@ -132,34 +141,15 @@ fun MessageBlock(
                                 fontSize = 15.sp, lineHeight = 19.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
                         }
-                        if (displayOptions.showTimestamp) Text(remember(message.createdAt) {
-                            java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(message.createdAt))
-                        }, modifier = Modifier.testTag("reply-time"), fontSize = 12.sp, lineHeight = 16.sp,
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (displayOptions.showTimestamp) MessageTime(message.createdAt, Modifier.testTag("reply-time"))
                     }
                 }
             }
         }
 
-        // Render the current reply below the header; only the user's avatar takes a side column.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.Start) {
         Column(
             horizontalAlignment = if (fromUser) Alignment.End else Alignment.Start,
-            // 一律用 weight 让正文占据剩余空间，而不是让它按内容取宽。
-            //
-            // 原先用户侧走 widthIn：Row 会先满足正文的宽度诉求，
-            // 长消息把可用宽度吃光后头像只剩零宽，表现为一条竖线或干脆不见。
-            // weight 使正文只拿"扣除头像后"的剩余部分。
-            // 上限仍需要，否则短消息的气泡会被拉成整行宽
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .then(
-                    if (!fromUser) {
-                        Modifier.fillMaxWidth()
-                    } else {
-                        Modifier.widthIn(max = 320.dp)
-                    }
-                )
+            modifier = if (fromUser) Modifier.widthIn(max = 320.dp) else Modifier.fillMaxWidth()
         ) {
             when {
                 message.isFailed -> FailedMessage(
@@ -181,31 +171,13 @@ fun MessageBlock(
                     bodyOpacity = bodyOpacity
                 )
             }
-
-            // 聊天页的 AI 统计只由操作栏绘制，用户消息及无操作栏的独立预览保留原布局。
-            if ((fromUser || footer == null) && !message.isFailed && !message.isSending) {
-                MessageMetaRow(
-                    message = message,
-                    options = if (fromUser) displayOptions else displayOptions.copy(showTimestamp = false, showModelName = false),
-                    modifier = Modifier.padding(top = 8.dp),
-                    contrastBackground = !fromUser || appearance.hasBackgroundImage,
-                    opacity = infoOpacity
-                )
+        }
+        if (!message.isSending) {
+            if (footer != null) footer()
+            else if (!fromUser && !message.isFailed && displayOptions.anyUsageShown) {
+                ReplyStats(message, displayOptions, Modifier.padding(top = 6.dp))
             }
         }
-
-        // 用户头像在消息右侧
-        if (appearance.showAvatars && appearance.showUserAvatar && fromUser) {
-            Spacer(Modifier.size(8.dp))
-            MessageAvatar(
-                appearance = appearance,
-                fromUser = true,
-                providerLabel = providerLabel,
-                modelName = message.model
-            )
-        }
-        }
-        if (!message.isSending) footer?.invoke()
     }
 }
 @Composable
@@ -347,20 +319,12 @@ private fun MessageBody(
  * 破坏消息的竖直对齐。
  */
 @Composable
-private fun MessageAvatar(
+private fun AssistantAvatar(
     appearance: ChatAppearance,
-    fromUser: Boolean,
     providerLabel: String,
-    /** 该条消息使用的模型名，用于匹配厂商图标；v3 之前的消息为 null */
     modelName: String?,
-    sending: Boolean = false
+    sending: Boolean
 ) {
-    // 用户侧直接复用共用组件，与抽屉顶部保持一致
-    if (fromUser) {
-        UserAvatar(appearance = appearance, size = 32.dp)
-        return
-    }
-
     val path = appearance.assistantAvatarPath
     val useCustom = appearance.avatarMode == AvatarMode.CUSTOM && !path.isNullOrBlank()
 

@@ -1,5 +1,6 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
@@ -35,20 +36,34 @@ class InformationDisplayTest {
         assertEquals(send, color("send-button"))
     }
 
-    @Test fun metadataCanCombineWithoutChangingVisibleInformation() {
+    @Test fun legacyStyleAndWallpaperCannotRestoreStatsBackground() {
         var style by mutableStateOf(MetadataStyle.SEPARATE)
         val message = Message(1, 1, "answer", "assistant", createdAt = 0, model = "model-x", promptTokens = 20, completionTokens = 10)
+        val backdrop = androidx.compose.ui.graphics.Color(0xFF486254)
         compose.setContent { MaterialTheme {
-            Box(Modifier.width(230.dp)) {
-                MessageMetaRow(message, MessageDisplayOptions(showModelName = true, metadataStyle = style), contrastBackground = true)
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val speech = remember { ReplySpeech(ctx) }
+            val options = MessageDisplayOptions(metadataStyle = style)
+            val appearance = if (style == MetadataStyle.COMBINED)
+                ChatAppearance(backgroundMode = ChatBackgroundMode.IMAGE, backgroundPath = "wallpaper") else ChatAppearance()
+            Box(Modifier.width(280.dp).background(backdrop)) {
+                MessageBlock(message, options, appearance, "test") {
+                    ReplyActions(message, options, false, speech, {}, {}, { "" }, {})
+                }
             }
         } }
-        compose.onNodeWithTag("metadata-combined").assertDoesNotExist()
-        compose.onNodeWithText("model-x").assertExists()
-        compose.runOnIdle { style = MetadataStyle.COMBINED }
-        compose.onNodeWithTag("metadata-combined").assertExists()
-        compose.onNodeWithText("model-x").assertExists()
-        compose.onNodeWithText("↑20 ↓10").assertExists()
+        for (mode in listOf(MetadataStyle.SEPARATE, MetadataStyle.COMBINED)) {
+            compose.runOnIdle { style = mode }
+            compose.onNodeWithTag("metadata-combined").assertDoesNotExist()
+            compose.onNodeWithText("model-x").assertExists()
+            compose.onNodeWithText("↑20").assertIsDisplayed()
+            compose.onNodeWithText("↓10").assertIsDisplayed()
+            for (tag in listOf("reply-stats", "reply-actions")) {
+                val pixels = compose.onNodeWithTag(tag).captureToImage().toPixelMap()
+                assertEquals(backdrop, pixels[1, pixels.height / 2])
+                assertEquals(backdrop, pixels[pixels.width / 2, 1])
+            }
+        }
     }
 
     @Test fun selectedConversationExpandsAndUnselectedTextScrollsHorizontally() {
