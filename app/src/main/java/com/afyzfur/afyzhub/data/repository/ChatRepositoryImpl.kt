@@ -492,7 +492,7 @@ class ChatRepositoryImpl(
                 WebSearchService.instruction()
         } else null
         val thinkingGuidance = if (
-            settings.thinkingGuidanceEnabled &&
+            settings.thinkingGuidanceEnabled && !settings.thinkingEnabled &&
             !ThinkingEffort.supportsNativeThinking(settings.provider, settings.model)
         ) THINKING_GUIDANCE else null
 

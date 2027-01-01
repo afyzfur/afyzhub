@@ -68,10 +68,7 @@ class SettingsRepository(
             // The encrypted boundary migrates legacy values atomically on the first edit.
             // DataStore retains the original file if encryption fails.
             try {
-                dataStore.edit { prefs ->
-                    val key = stringPreferencesKey("parameter_groups_v1")
-                    if (prefs[key] == null) prefs[key] = profileJson.encodeToString(ParameterGroupStore.serializer(), readParameterGroups(prefs))
-                }
+                dataStore.edit { it.migrateParameterGroups() }
             }
             catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -82,9 +79,6 @@ class SettingsRepository(
 
     private val providerKey = stringPreferencesKey(Constants.KEY_PROVIDER)
     private val streamKey = booleanPreferencesKey(Constants.KEY_STREAM_ENABLED)
-    private val thinkingEffortKey = stringPreferencesKey(Constants.KEY_THINKING_EFFORT)
-    private val thinkingEnabledKey = booleanPreferencesKey("thinking_enabled")
-    private val thinkingGuidanceEnabledKey = booleanPreferencesKey("thinking_guidance_enabled")
 
     private val webSearchEnabledKey = booleanPreferencesKey(Constants.KEY_WEB_SEARCH_ENABLED)
     private val inAppBrowserKey = booleanPreferencesKey(Constants.KEY_IN_APP_BROWSER)
@@ -153,8 +147,7 @@ class SettingsRepository(
     /** 整体写入已知的配置快照；编辑已有配置使用 updateProfiles。 */
     suspend fun saveProfiles(store: ApiProfileStore) {
         dataStore.edit { prefs ->
-            val parameterKey = stringPreferencesKey("parameter_groups_v1")
-            if (prefs[parameterKey] == null) prefs[parameterKey] = profileJson.encodeToString(ParameterGroupStore.serializer(), readParameterGroups(prefs))
+            prefs.migrateParameterGroups()
             prefs[apiProfilesKey] = profileJson.encodeToString(ApiProfileStore.serializer(), store)
             // 手工建过组之后就不该再被旧配置迁移覆盖
             prefs[profilesMigratedKey] = true
@@ -174,8 +167,7 @@ class SettingsRepository(
                     val current = readProfiles(prefs)
                     val next = edit(current)
                     if (next != current) {
-                        val parameterKey = stringPreferencesKey("parameter_groups_v1")
-                        if (prefs[parameterKey] == null) prefs[parameterKey] = profileJson.encodeToString(ParameterGroupStore.serializer(), readParameterGroups(prefs))
+                        prefs.migrateParameterGroups()
                         prefs[apiProfilesKey] = profileJson.encodeToString(ApiProfileStore.serializer(), next)
                         prefs[profilesMigratedKey] = true
                     }
@@ -235,11 +227,13 @@ class SettingsRepository(
             if (migrated.profiles.isNotEmpty()) {
                 val activeProfile = requireNotNull(migrated.active)
                 val oldKey = parameterBindingKey(edit)
-                val target = profileParameterKey(activeProfile)
-                val oldValues = parameters.values[oldKey] ?: GenerationParameters()
-                edit[stringPreferencesKey("parameter_groups_v1")] = profileJson.encodeToString(
-                    ParameterGroupStore.serializer(), parameters.copy(values = parameters.values + (target to oldValues), groups = emptyList(), bindings = emptyMap())
-                )
+                val migratedValues = parameters.values.toMutableMap()
+                for (profile in migrated.profiles) {
+                    val previous = parameters.values["legacy:${profile.provider.id}"]
+                        ?: if (profile.id == activeProfile.id) parameters.values[oldKey] else null
+                    if (previous != null) migratedValues[profile.id] = previous
+                }
+                edit.saveParameterGroups(parameters.copy(values = migratedValues))
                 val legacyPrompt = edit[systemPromptKey].orEmpty()
                 val profiles = migrated.profiles.map {
                     it.copy(systemPrompt = legacyPrompt, streamEnabled = edit[streamKey] ?: true)
@@ -306,7 +300,7 @@ class SettingsRepository(
                 streamEnabled = active.streamEnabled ?: true,
                 thinkingEnabled = generationParameters.thinkingEnabled,
                 thinkingEffort = generationParameters.thinkingEffort,
-                thinkingGuidanceEnabled = prefs[thinkingGuidanceEnabledKey] ?: false,
+                thinkingGuidanceEnabled = generationParameters.thinkingGuidanceEnabled,
                 webSearchEnabled = prefs[webSearchEnabledKey] ?: false,
                 geminiSearchEnabled = prefs[geminiSearchKey] ?: false,
                 inAppBrowserEnabled = prefs[inAppBrowserKey] ?: true,
@@ -332,7 +326,7 @@ class SettingsRepository(
                 streamEnabled = prefs[streamKey] ?: true,
                 thinkingEnabled = generationParameters.thinkingEnabled,
                 thinkingEffort = generationParameters.thinkingEffort,
-                thinkingGuidanceEnabled = prefs[thinkingGuidanceEnabledKey] ?: false,
+                thinkingGuidanceEnabled = generationParameters.thinkingGuidanceEnabled,
                 webSearchEnabled = prefs[webSearchEnabledKey] ?: false,
                 geminiSearchEnabled = prefs[geminiSearchKey] ?: false,
                 inAppBrowserEnabled = prefs[inAppBrowserKey] ?: true,
@@ -445,10 +439,6 @@ class SettingsRepository(
         setThinkingEffortForApi(effort)
     }
 
-    suspend fun setThinkingGuidanceEnabled(enabled: Boolean) {
-        dataStore.edit { it[thinkingGuidanceEnabledKey] = enabled }
-    }
-
     suspend fun save(
         provider: AiProvider,
         apiKey: String,
@@ -457,8 +447,7 @@ class SettingsRepository(
         streamEnabled: Boolean? = null
     ) {
         dataStore.edit { prefs ->
-            val key = stringPreferencesKey("parameter_groups_v1")
-            if (prefs[key] == null) prefs[key] = profileJson.encodeToString(ParameterGroupStore.serializer(), readParameterGroups(prefs))
+            prefs.migrateParameterGroups()
             prefs[providerKey] = provider.id
             prefs[apiKeyKey(provider)] = apiKey.trim()
             prefs[modelKey(provider)] = model.trim().ifBlank { provider.fallbackModel }
@@ -495,16 +484,6 @@ class SettingsRepository(
                 ?.let { return it }
         }
         return ""
-    }
-
-    private fun readModel(prefs: Preferences, provider: AiProvider): String {
-        prefs[modelKey(provider)]?.takeIf { it.isNotBlank() }?.let { return it }
-        if (provider == AiProvider.OPENAI) {
-            prefs[stringPreferencesKey(Constants.LEGACY_KEY_MODEL)]
-                ?.takeIf { it.isNotBlank() }
-                ?.let { return it }
-        }
-        return provider.fallbackModel
     }
 
     private fun readBaseUrl(prefs: Preferences, provider: AiProvider): String {

@@ -153,7 +153,13 @@ class ChatRepositoryImplTest {
         val first = repo.createConversation("A")
         repo.selectModel(null, "b", "same")
         val second = repo.createConversation("B")
-        assertEquals("a", reopen().conversationSettings(first).first()?.parameterBindingKey)
+        store.setThinkingEnabledForApi(true, "a")
+        store.setThinkingGuidanceEnabledForApi(true, "b")
+        val aSettings = checkNotNull(reopen().conversationSettings(first).first())
+        val bSettings = checkNotNull(reopen().conversationSettings(second).first())
+        assertTrue(aSettings.thinkingEnabled && !aSettings.thinkingGuidanceEnabled)
+        assertTrue(!bSettings.thinkingEnabled && bSettings.thinkingGuidanceEnabled)
+        assertEquals("a", aSettings.parameterBindingKey)
         assertEquals("b", store.current().parameterBindingKey)
         repo.sendMessage(first, "hello").getOrThrow()
         assertEquals("test-a", client.usedSettings?.apiKey)
@@ -526,10 +532,11 @@ class ChatRepositoryImplTest {
             model = "gpt-4o",
             apiKey = "sk-test",
             streamEnabled = false,
-            thinkingEnabled = true,
+            thinkingEnabled = false,
             thinkingGuidanceEnabled = true
         )
         repository(client, settings).sendMessage(newConversation(), "question")
+        assertFalse(checkNotNull(client.usedSettings).thinkingEnabled)
         val system = checkNotNull(client.completeTurns).filter { it.role == Constants.ROLE_SYSTEM }
         assertEquals(1, system.size)
         assertTrue(system.single().content.contains("审慎分析问题"))
@@ -544,10 +551,15 @@ class ChatRepositoryImplTest {
             .sendMessage(newConversation(), "question")
         assertTrue(checkNotNull(disabledClient.completeTurns).none { it.role == Constants.ROLE_SYSTEM })
 
-        val guidanceOnlyClient = RecordingClient()
-        repository(guidanceOnlyClient, settings.copy(thinkingEnabled = false))
+        val nativeOnly = RecordingClient()
+        repository(nativeOnly, settings.copy(thinkingEnabled = true, thinkingGuidanceEnabled = false, model = "o3-mini"))
             .sendMessage(newConversation(), "question")
-        assertTrue(checkNotNull(guidanceOnlyClient.completeTurns).any { it.role == Constants.ROLE_SYSTEM })
+        assertTrue(checkNotNull(nativeOnly.usedSettings).thinkingEnabled)
+        assertTrue(checkNotNull(nativeOnly.completeTurns).none { it.role == Constants.ROLE_SYSTEM })
+
+        val conflict = RecordingClient()
+        repository(conflict, settings.copy(thinkingEnabled = true)).sendMessage(newConversation(), "question")
+        assertTrue(checkNotNull(conflict.completeTurns).none { it.role == Constants.ROLE_SYSTEM })
     }
 
     @Test

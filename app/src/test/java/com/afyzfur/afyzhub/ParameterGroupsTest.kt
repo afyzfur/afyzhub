@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.*
 import com.afyzfur.afyzhub.data.settings.*
 import com.afyzfur.afyzhub.domain.model.*
 import com.afyzfur.afyzhub.util.Constants
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -47,6 +48,47 @@ class ParameterGroupsTest {
     assertEquals(ThinkingEffort.HIGH,repo.parametersForProfile("a").thinkingEffort)
     assertFalse(repo.parametersForProfile("b").thinkingEnabled)
     assertEquals(ThinkingEffort.DEFAULT,repo.parametersForProfile("b").thinkingEffort)
+  }
+  @Test fun dualModeMigratesOnceBySavedModelAndSubsequentEditsAreAtomicPerApi() = runTest {
+    val guide = booleanPreferencesKey("thinking_guidance_enabled")
+    val profiles = ApiProfileStore(listOf(
+        a.copy(model = "o3-mini", cachedModels = listOf("gpt-4o")),
+        a.copy(id = "b", model = "gpt-4o", cachedModels = listOf("o3-mini")), c), "a")
+    val old = GenerationParameters(values = mapOf("temperature" to .5), thinkingEnabled = true, thinkingEffort = ThinkingEffort.HIGH)
+    val store = Store(preferencesOf(guide to true,
+        stringPreferencesKey(Constants.KEY_API_PROFILES) to json.encodeToString(ApiProfileStore.serializer(), profiles),
+        stringPreferencesKey("parameter_groups_v1") to json.encodeToString(ParameterGroupStore.serializer(),
+            ParameterGroupStore(values = mapOf("a" to old, "b" to old)))))
+    val repo = SettingsRepository(store, backgroundScope)
+    suspend fun checkMode(id: String, native: Boolean, guided: Boolean) {
+        val group = repo.parametersForProfile(id)
+        assertEquals(native, group.thinkingEnabled)
+        assertEquals(guided, group.thinkingGuidanceEnabled)
+        assertEquals(ThinkingEffort.HIGH, group.thinkingEffort)
+        assertEquals(.5, group.values["temperature"])
+    }
+    checkMode("a", true, false)
+    checkMode("b", false, true)
+    assertTrue(repo.parametersForProfile("c").thinkingGuidanceEnabled)
+    repo.setThinkingGuidanceEnabledForApi(true, "a")
+    checkMode("a", false, true)
+    assertNull(store.data.value[guide])
+    repo.setThinkingEnabledForApi(true, "b")
+    checkMode("b", true, false)
+    repo.setThinkingEnabledForApi(false, "b")
+    checkMode("b", false, false)
+    repo.setThinkingGuidanceEnabledForApi(false, "a")
+    checkMode("a", false, false)
+    repo.setThinkingEnabledForApi(true, "a")
+    repo.setThinkingGuidanceEnabledForApi(true, "b")
+    repo.updateProfiles { it.copy(activeId = "b", profiles = it.profiles.map { p -> p.copy(model = "gpt-4o") } + ApiProfile("d", "new", group = "a")) }
+    val reopened = SettingsRepository(store, backgroundScope)
+    val first = checkNotNull(reopened.forModel("a", "gpt-4o").first())
+    val second = checkNotNull(reopened.forModel("b", "gpt-4o").first())
+    assertTrue(first.thinkingEnabled && !first.thinkingGuidanceEnabled)
+    assertTrue(!second.thinkingEnabled && second.thinkingGuidanceEnabled)
+    assertEquals(ThinkingEffort.HIGH, second.thinkingEffort)
+    assertEquals(GenerationParameters(), reopened.parametersForProfile("d"))
   }
   @Test fun oldExplicitGroupBindingsAreCopiedPerProfile()=runTest{
     val old=ParameterGroupStore(groups=listOf(ParameterGroup("x","Old A",GenerationParameters(mapOf("temperature" to .25))),ParameterGroup("y","Old B",GenerationParameters(mapOf("top_p" to .75)))),bindings=mapOf("a" to "x","b" to "y"))

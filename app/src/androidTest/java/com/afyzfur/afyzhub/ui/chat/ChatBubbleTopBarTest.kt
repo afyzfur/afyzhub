@@ -188,12 +188,43 @@ class ChatBubbleTopBarTest {
         compose.runOnIdle { assertEquals(1, image); assertEquals(1, manage) }
     }
 
+    @Test fun selectedModelKeepsBackdropAndRowBoundsInBothThemes() {
+        var dark by mutableStateOf(false)
+        var picked by mutableStateOf(false)
+        var background by mutableStateOf(Color(0xFFDEE8EC))
+        compose.setContent { MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+            Box(Modifier.width(270.dp).background(background).testTag("model-sample")) {
+                ModelPickerRow("gpt-4o", picked, androidx.compose.ui.graphics.Shadow.None)
+            }
+        } }
+        fun sample(): Color {
+            val pixels = compose.onNodeWithTag("model-sample").captureToImage().toPixelMap()
+            return pixels[pixels.width / 2, pixels.height / 2]
+        }
+        for (night in listOf(false, true)) {
+            compose.runOnIdle { dark = night; picked = false; background = if (night) Color(0xFF133549) else Color(0xFFDEE8EC) }
+            val label = compose.onNodeWithText("gpt-4o", useUnmergedTree = true)
+            val before = label.fetchSemanticsNode().boundsInRoot
+            val plain = sample()
+            compose.runOnIdle { picked = true }
+            compose.waitForIdle()
+            val selected = sample()
+            assertTrue(if (night) selected.red > plain.red else selected.red < plain.red)
+            assertTrue(kotlin.math.abs(selected.red - plain.red) in 0.03f..0.16f)
+            val after = label.fetchSemanticsNode().boundsInRoot
+            assertEquals(before.left, after.left, 1f)
+            assertEquals(before.width, after.width, 1f)
+            compose.runOnIdle { background = if (night) Color(0xFF704059) else Color(0xFF74B8D0) }
+            assertTrue(kotlin.math.abs(sample().red - selected.red) > 0.2f)
+        }
+    }
+
     @Test fun modelSelectionWaitsForSaveThenFadesExactlyOnce() {
         val profile = com.afyzfur.afyzhub.domain.model.ApiProfile("id", "Test API",
             model = "old-model", cachedModels = listOf("old-model", "new-model"))
         val store = com.afyzfur.afyzhub.domain.model.ApiProfileStore(listOf(profile), profile.id)
         var showing by mutableStateOf(true)
-        var complete: (() -> Unit)? = null
+        var complete: ((Boolean) -> Unit)? = null
         var writes = 0
         var closes = 0
         compose.setContent { MaterialTheme {
@@ -208,7 +239,11 @@ class ChatBubbleTopBarTest {
         compose.onNodeWithText("new-model").assertIsSelected()
         compose.onNodeWithText("old-model").performClick()
         assertEquals(1f, popup.fetchSemanticsNode().config[PanelOpacity], 0.001f)
-        compose.runOnIdle { assertEquals(1, writes); requireNotNull(complete).invoke() }
+        compose.runOnIdle { assertEquals(1, writes); requireNotNull(complete).invoke(false) }
+        compose.mainClock.advanceTimeBy(300)
+        compose.onNodeWithText("old-model").assertIsSelected()
+        compose.onNodeWithText("new-model").performClick()
+        compose.runOnIdle { assertEquals(2, writes); requireNotNull(complete).invoke(true) }
         var fading = false
         repeat(13) {
             compose.mainClock.advanceTimeBy(16)

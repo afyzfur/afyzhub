@@ -48,9 +48,10 @@ class SettingsDropdownRippleTest {
             compose.runOnIdle { dark.value = isDark; focused.value = false }
             val base = (if (isDark) night else day).surfaceContainerLowest
             val normal = sample()
-            assertTrue(distance(base, normal) in 0.005f..0.05f)
+            assertTrue(distance(base, normal) in 0.05f..0.095f)
+            assertTrue(if (isDark) normal.red > base.red else normal.red < base.red)
             compose.runOnIdle { focused.value = true }
-            assertTrue(distance(normal, sample()) <= 0.03f)
+            assertTrue(distance(normal, sample()) in 0.005f..0.035f)
         }
     }
 

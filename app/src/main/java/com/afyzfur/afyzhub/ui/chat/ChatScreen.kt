@@ -54,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.afyzfur.afyzhub.data.settings.ChatAppearance
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -526,14 +527,14 @@ onSettingsClick = { animateDrawer(false) { onNavigateToSettings() } },
         MessageInfoDialog(message = target, onDismiss = { infoTarget = null })
     }
 
-    if (showEffortSheet) {
+    if (showEffortSheet && resolved != null) {
         ThinkingEffortSheet(
             thinkingEnabled = settings.thinkingEnabled,
             current = settings.thinkingEffort,
             thinkingGuidanceEnabled = settings.thinkingGuidanceEnabled,
             onThinkingEnabledChange = { hostViewModel.setThinkingEnabled(it, settings.parameterBindingKey) },
             onEffortChange = { hostViewModel.setThinkingEffort(it, settings.parameterBindingKey) },
-            onGuidanceEnabledChange = hostViewModel::setThinkingGuidanceEnabled,
+            onGuidanceEnabledChange = { hostViewModel.setThinkingGuidanceEnabled(it, settings.parameterBindingKey) },
             onDismiss = { showEffortSheet = false }
         )
     }
@@ -587,12 +588,50 @@ internal fun ModelPickerHeader(
     }
 }
 
+@Composable
+internal fun ModelPickerRow(
+    model: String,
+    isSelected: Boolean,
+    shadow: androidx.compose.ui.graphics.Shadow,
+    enabled: Boolean = false,
+    onClick: (() -> Unit)? = null
+) {
+    val colors = MaterialTheme.colorScheme
+    val progress by androidx.compose.animation.core.animateFloatAsState(
+        if (isSelected) 1f else 0f, tween(140), label = "model-selection")
+    val tint = androidx.compose.ui.graphics.lerp(colors.onSurface, colors.primary, 0.12f)
+    val strength = if (colors.surface.luminance() < 0.5f) 0.13f else 0.085f
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(AppShapeTokens.InputField)
+            .background(tint.copy(alpha = strength * progress))
+            .semantics(mergeDescendants = true) { selected = isSelected }
+            .then(if (onClick == null) Modifier else Modifier.clickable(
+                enabled = enabled, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null, onClick = onClick))
+            .padding(horizontal = 12.dp, vertical = 12.dp)
+    ) {
+        ModelIcon(modelName = model, size = 20.dp, bare = true)
+        Spacer(Modifier.width(12.dp))
+        Text(model, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(shadow = shadow),
+            color = colors.onSurface, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(8.dp))
+        // Keep the label width fixed throughout the crossfade. Only the current row is announced.
+        Box(Modifier.size(20.dp)) {
+            if (progress > 0f) Icon(Icons.Default.Check,
+                contentDescription = if (isSelected) stringResource(com.afyzhub.chat.R.string.ui_297318c2765c) else null,
+                tint = tint.copy(alpha = progress), modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
 /** Keep the actual dialog alive through confirmation and the shared scrim fade.
  * The save callback never dismisses a host screen or a subsequently opened picker. */
 @Composable
 internal fun ModelPickerSheet(
     store: com.afyzfur.afyzhub.domain.model.ApiProfileStore,
-    onSelect: (String, String, () -> Unit) -> Unit,
+    onSelect: (String, String, (Boolean) -> Unit) -> Unit,
     onDismiss: () -> Unit,
     onManageProfiles: () -> Unit,
     onImageSettings: () -> Unit = {}
@@ -613,7 +652,7 @@ internal fun ModelPickerSheet(
         LaunchedEffect(saved) {
             if (saved) {
                 withFrameNanos { }
-                delay(100)
+                delay(140)
                 close()
             }
         }
@@ -645,39 +684,11 @@ internal fun ModelPickerSheet(
                         val chosen = pending
                         val isSelected = if (chosen == null) profile.id == activeId && model == profile.effectiveModel
                             else profile.id == chosen.first && model == chosen.second
-                        val rowShape = AppShapeTokens.InputField
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 2.dp)
-                                .clip(rowShape)
-                                .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                                .semantics { selected = isSelected }
-                                .clickable(enabled = pending == null && !manage && !imageSettings) {
-                                    pending = profile.id to model
-                                    view.selectionTick()
-                                    onSelect(profile.id, model) { saved = true }
-                                }
-                                .padding(horizontal = 12.dp, vertical = 12.dp)
-                        ) {
-                            ModelIcon(modelName = model, size = 20.dp, bare = true)
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                text = model,
-                                style = MaterialTheme.typography.bodyLarge.copy(shadow = labelShadow),
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_297318c2765c),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
+                        ModelPickerRow(model, isSelected, labelShadow, enabled = pending == null && !manage && !imageSettings) {
+                            pending = profile.id to model
+                            view.selectionTick()
+                            onSelect(profile.id, model) { success ->
+                                if (success) saved = true else pending = null
                             }
                         }
                     }

@@ -50,6 +50,18 @@ class GenerationParametersTest {
         assertEquals(mapOf("temperature" to 0.4), repository.current().generationParameters.values)
     }
 
+    @Test fun customThinkingFlagCannotOverrideGuidanceOrOff() {
+        val custom = GenerationParameters(customEnabled = true, customJson = """{"enable_thinking":true,"seed":42}""")
+        for (guided in listOf(false, true)) {
+            val settings = AppSettings(provider = AiProvider.OPENAI, model = "qwen3-32b", thinkingEnabled = false,
+                thinkingGuidanceEnabled = guided, generationParameters = custom)
+            val body = applyGenerationParameters("{}", settings, json)
+            val result = json.parseToJsonElement(com.afyzfur.afyzhub.data.remote.provider.applyOpenAiThinking(body, settings, json)).jsonObject
+            assertFalse(result.getValue("enable_thinking").jsonPrimitive.boolean)
+            assertEquals(42, result.getValue("seed").jsonPrimitive.int)
+        }
+    }
+
     @Test fun customJsonRetainsTypesAndCannotOverrideCoreFields() {
         for (raw in listOf("[]", "bad", "{\"messages\":[]}", "{\"temperature\":1}", "{\"thinkingConfig\":{}}")) {
             assertNotNull(validateCustomParameters(raw))

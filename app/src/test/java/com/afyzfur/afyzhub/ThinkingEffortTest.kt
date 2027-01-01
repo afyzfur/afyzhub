@@ -53,8 +53,9 @@ class ThinkingEffortTest {
         assertEquals(ThinkingEffort.HIGH, settings.thinkingEffort)
     }
 
-    @Test fun newMasterKeyOverridesLegacyOffAndGuidanceIsIndependent() = runTest {
+    @Test fun oldDualModePreservesNativeWhenStoredModelSupportsIt() = runTest {
         val preferences = androidx.datastore.preferences.core.preferencesOf(
+            stringPreferencesKey("${com.afyzfur.afyzhub.util.Constants.KEY_PREFIX_MODEL}_openai") to "o3-mini",
             stringPreferencesKey("thinking_effort") to "off",
             booleanPreferencesKey("thinking_enabled") to true,
             booleanPreferencesKey("thinking_guidance_enabled") to true
@@ -63,7 +64,24 @@ class ThinkingEffortTest {
         val settings = repository.settingsFlow.first()
         assertTrue(settings.thinkingEnabled)
         assertEquals(ThinkingEffort.MEDIUM, settings.thinkingEffort)
-        assertTrue(settings.thinkingGuidanceEnabled)
+        assertFalse(settings.thinkingGuidanceEnabled)
+    }
+
+    @Test fun providerMigrationRetainsGuidanceForConfiguredApisOnly() = runTest {
+        val store = MemoryStore(androidx.datastore.preferences.core.preferencesOf(
+            booleanPreferencesKey("thinking_guidance_enabled") to true,
+            stringPreferencesKey("model_openai") to "gpt-4o",
+            stringPreferencesKey("model_gemini") to "gemini-2.0-flash"
+        ))
+        val repository = SettingsRepository(store, backgroundScope)
+        repository.migrateProfilesIfNeeded()
+        val profiles = repository.currentProfiles().profiles
+        assertEquals(2, profiles.size)
+        profiles.forEach {
+            val mode = repository.parametersForProfile(it.id)
+            assertTrue(mode.thinkingGuidanceEnabled)
+            assertFalse(mode.thinkingEnabled)
+        }
     }
 
     @Test fun allAnthropicBudgetsReserveOutputRoom() {

@@ -24,10 +24,6 @@ class ModelParametersViewModel(private val repository: SettingsRepository, priva
     val category = mutableCategory.asStateFlow()
     private val mutableErrors = MutableStateFlow<Map<String,String>>(emptyMap())
     val errors = mutableErrors.asStateFlow()
-    private val mutableThinkingEnabled = MutableStateFlow(false)
-    val thinkingEnabled = mutableThinkingEnabled.asStateFlow()
-    private val mutableThinkingEffort = MutableStateFlow(ThinkingEffort.DEFAULT)
-    val thinkingEffort = mutableThinkingEffort.asStateFlow()
     private var apiId = ""
     private var bucket = ""
     private var parameterRevision = 0L
@@ -50,8 +46,6 @@ class ModelParametersViewModel(private val repository: SettingsRepository, priva
                 if(bucket==target && parameterRevision==revision) {
                     mutableParameters.value=parameters
                     mutableCustomJson.value=parameters.customJson
-                    mutableThinkingEnabled.value=parameters.thinkingEnabled
-                    mutableThinkingEffort.value=parameters.thinkingEffort
                 }
             }
         } }
@@ -63,8 +57,6 @@ class ModelParametersViewModel(private val repository: SettingsRepository, priva
                 val refreshed=repository.currentParameterGroups().parametersFor(edit.bucket)
                 if(bucket==edit.bucket && parameterRevision==revision && pending.value==1) {
                     mutableParameters.value=refreshed
-                    mutableThinkingEnabled.value=refreshed.thinkingEnabled
-                    mutableThinkingEffort.value=refreshed.thinkingEffort
                 }
             }
             pending.value--
@@ -77,14 +69,11 @@ class ModelParametersViewModel(private val repository: SettingsRepository, priva
         apiId=profile.id; bucket=target; mutableProvider.value=profile.provider; mutableParameters.value=null
         mutableErrors.value=emptyMap()
         mutableCustomJson.value="{}"
-        mutableThinkingEnabled.value=false; mutableThinkingEffort.value=ThinkingEffort.DEFAULT
         viewModelScope.launch {
             val loaded=repository.currentParameterGroups().parametersFor(target)
             if(bucket!=target || parameterRevision!=revision) return@launch
             mutableParameters.value=loaded
             mutableCustomJson.value=loaded.customJson
-            mutableThinkingEnabled.value=loaded.thinkingEnabled
-            mutableThinkingEffort.value=loaded.thinkingEffort
         }
     }
     fun selectCategory(value:Int) { mutableCategory.value=value }
@@ -106,13 +95,20 @@ class ModelParametersViewModel(private val repository: SettingsRepository, priva
     }
     fun setUnit(unit:TokenUnit) { val current=mutableParameters.value ?: return; val target=bucket; enqueue("unit",current.copy(tokenUnit=unit)) { repository.setTokenUnit(unit,target) } }
     fun reset() { val target=bucket; mutableCustomJson.value="{}"; mutableErrors.value=emptyMap(); enqueue("reset",GenerationParameters()) { repository.resetGenerationParameters(target) } }
-    fun setThinkingEnabled(value:Boolean) {
-        mutableThinkingEnabled.value=value
-        mutableParameters.value?.copy(thinkingEnabled=value)?.let { mutableParameters.value=it; val target=bucket; enqueue("thinking",it) { repository.setThinkingEnabledForApi(value,target) } }
+    fun setThinkingEnabled(value: Boolean) {
+        val current = mutableParameters.value ?: return
+        val target = bucket
+        enqueue("thinking", current.withNativeThinking(value)) { repository.setThinkingEnabledForApi(value, target) }
     }
-    fun setThinkingEffort(value:ThinkingEffort) {
-        mutableThinkingEffort.value=value
-        mutableParameters.value?.copy(thinkingEffort=value)?.let { mutableParameters.value=it; val target=bucket; enqueue("thinking-effort",it) { repository.setThinkingEffortForApi(value,target) } }
+    fun setThinkingGuidanceEnabled(value: Boolean) {
+        val current = mutableParameters.value ?: return
+        val target = bucket
+        enqueue("thinking", current.withThinkingGuidance(value)) { repository.setThinkingGuidanceEnabledForApi(value, target) }
+    }
+    fun setThinkingEffort(value: ThinkingEffort) {
+        val current = mutableParameters.value ?: return
+        val target = bucket
+        enqueue("thinking-effort", current.copy(thinkingEffort = value)) { repository.setThinkingEffortForApi(value, target) }
     }
     fun setCustomEnabled(value:Boolean) { mutableParameters.value?.let { setCustom(value,mutableCustomJson.value) } }
     fun setCustomJson(value:String) {

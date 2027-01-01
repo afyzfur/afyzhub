@@ -14,8 +14,17 @@ data class GenerationParameters(
     val tokenUnit: TokenUnit = TokenUnit.K,
     val savedValues: Map<String, Double> = emptyMap(),
     val thinkingEnabled: Boolean = false,
-    val thinkingEffort: ThinkingEffort = ThinkingEffort.DEFAULT
+    val thinkingEffort: ThinkingEffort = ThinkingEffort.DEFAULT,
+    val thinkingGuidanceEnabled: Boolean = false
 ) {
+    fun withNativeThinking(enabled: Boolean) = copy(
+        thinkingEnabled = enabled, thinkingGuidanceEnabled = !enabled && thinkingGuidanceEnabled
+    )
+
+    fun withThinkingGuidance(enabled: Boolean) = copy(
+        thinkingEnabled = !enabled && thinkingEnabled, thinkingGuidanceEnabled = enabled
+    )
+
     fun validate(): String? {
         for ((key, value) in savedValues + values) {
             val spec = GenerationParameter.entries.firstOrNull { it.apiName == key }

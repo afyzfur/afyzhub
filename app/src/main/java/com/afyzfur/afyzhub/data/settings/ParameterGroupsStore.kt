@@ -2,6 +2,7 @@ package com.afyzfur.afyzhub.data.settings
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -37,6 +38,25 @@ internal fun normalizeApiGroup(value: String?): String = value.orEmpty().trim().
 private val parameterJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 private val groupsKey = stringPreferencesKey("parameter_groups_v1")
 private val legacyKey = stringPreferencesKey("generation_parameters_v1")
+private val legacyGuidance = booleanPreferencesKey("thinking_guidance_enabled")
+
+internal fun readModel(prefs: Preferences, provider: AiProvider): String {
+    prefs[stringPreferencesKey("${Constants.KEY_PREFIX_MODEL}_${provider.id}")]?.takeIf { it.isNotBlank() }?.let { return it }
+    if (provider == AiProvider.OPENAI) {
+        prefs[stringPreferencesKey(Constants.LEGACY_KEY_MODEL)]?.takeIf { it.isNotBlank() }?.let { return it }
+    }
+    return provider.fallbackModel
+}
+
+internal fun MutablePreferences.saveParameterGroups(store: ParameterGroupStore) {
+    this[groupsKey] = parameterJson.encodeToString(ParameterGroupStore.serializer(), store)
+    remove(legacyGuidance)
+}
+
+// Freeze old global preferences against the saved profiles before a model or profile changes.
+internal fun MutablePreferences.migrateParameterGroups() {
+    if (this[groupsKey] == null || this[legacyGuidance] != null) saveParameterGroups(readParameterGroups(this))
+}
 
 internal fun apiProfiles(prefs: Preferences): ApiProfileStore = try {
     prefs[stringPreferencesKey(Constants.KEY_API_PROFILES)]?.let { parameterJson.decodeFromString(ApiProfileStore.serializer(), it) } ?: ApiProfileStore()
@@ -70,8 +90,10 @@ internal fun readParameterGroups(prefs: Preferences): ParameterGroupStore {
     // Previous releases stored generation settings under normalized group labels.
     // Copy old values to every member profile; after an edit they diverge by ID.
     val oldSharedValues = values.toMap()
+    val profileIds = profiles.profiles.mapTo(mutableSetOf()) { it.id }
     profiles.profiles.forEach { profile ->
         val groupKey = normalizeApiGroup(profile.group)
+        if (groupKey in profileIds) return@forEach
         if (profile.id !in values) {
             val oldShared = oldSharedValues[groupKey]
             if (oldShared != null) values[profile.id] = oldShared.copy(
@@ -79,7 +101,7 @@ internal fun readParameterGroups(prefs: Preferences): ParameterGroupStore {
                 thinkingEffort = if (oldShared.thinkingEffort != ThinkingEffort.DEFAULT) oldShared.thinkingEffort else legacyThinkingEffort
             )
         }
-        if (profiles.profiles.none { it.id == groupKey }) values.remove(groupKey)
+        values.remove(groupKey)
     }
 
     // Migrate explicit old parameter groups without making similarly named API
@@ -100,13 +122,35 @@ internal fun readParameterGroups(prefs: Preferences): ParameterGroupStore {
         thinkingEffort = if (legacy.thinkingEffort != ThinkingEffort.DEFAULT) legacy.thinkingEffort else legacyThinkingEffort
     )
 
-    return if (oldStore == null) {
-        ParameterGroupStore(if (prefs[legacyKey] == null && migratedFallback == GenerationParameters()) emptyMap() else mapOf(fallbackKey to migratedFallback))
-    } else {
-        if (profiles.profiles.isEmpty() && fallbackKey !in values && migratedFallback != GenerationParameters()) values[fallbackKey] = migratedFallback
-        require(values.values.all { it.validate() == null })
-        ParameterGroupStore(values = values)
+    if (oldStore == null) {
+        if (prefs[legacyKey] != null || migratedFallback != GenerationParameters()) values[fallbackKey] = migratedFallback
+    } else if (profiles.profiles.isEmpty() && fallbackKey !in values && migratedFallback != GenerationParameters()) {
+        values[fallbackKey] = migratedFallback
     }
+
+    // Resolve old dual-on records with the saved API model, not the currently viewed chat.
+    // The same conversion is used on reads before the first migration transaction commits.
+    val globalGuide = prefs[legacyGuidance] == true
+    fun resolveMode(id: String, provider: AiProvider, model: String) {
+        val current = values[id] ?: GenerationParameters()
+        if (!globalGuide && !(current.thinkingEnabled && current.thinkingGuidanceEnabled)) return
+        val useNative = current.thinkingEnabled && ThinkingEffort.supportsNativeThinking(provider, model)
+        values[id] = current.withThinkingGuidance(!useNative)
+    }
+    if (profiles.profiles.isEmpty()) {
+        val active = AiProvider.fromId(prefs[stringPreferencesKey(Constants.KEY_PROVIDER)])
+        AiProvider.entries.forEach { provider ->
+            val key = "legacy:${provider.id}"
+            if (provider == active || key in values || (globalGuide &&
+                listOf(Constants.KEY_PREFIX_MODEL, Constants.KEY_PREFIX_BASE_URL, Constants.KEY_PREFIX_API_KEY).any {
+                    !prefs[stringPreferencesKey("${it}_${provider.id}")].isNullOrBlank()
+                })) resolveMode(key, provider, readModel(prefs, provider))
+        }
+    } else {
+        profiles.profiles.forEach { resolveMode(it.id, it.provider, it.effectiveModel) }
+    }
+    require(values.values.all { it.validate() == null })
+    return ParameterGroupStore(values = values)
 }
 
 interface ParameterGroupsAccess {
@@ -116,6 +160,7 @@ interface ParameterGroupsAccess {
     suspend fun setCustomGenerationParameters(enabled: Boolean, raw: String, groupId: String? = null)
     suspend fun setTokenUnit(unit: TokenUnit, groupId: String? = null)
     suspend fun setThinkingEnabledForApi(enabled: Boolean, profileId: String? = null)
+    suspend fun setThinkingGuidanceEnabledForApi(enabled: Boolean, profileId: String? = null)
     suspend fun setThinkingEffortForApi(effort: ThinkingEffort, profileId: String? = null)
     suspend fun resetGenerationParameters(groupId: String? = null)
 }
@@ -130,7 +175,7 @@ internal class ParameterGroupsStore(private val dataStore: DataStore<Preferences
             val current = readParameterGroups(prefs)
             val next = transform(current.parametersFor(bucket))
             require(next.validate() == null) { next.validate().orEmpty() }
-            prefs[groupsKey] = parameterJson.encodeToString(ParameterGroupStore.serializer(), current.copy(values = current.values + (bucket to next), groups = emptyList(), bindings = emptyMap()))
+            prefs.saveParameterGroups(ParameterGroupStore(values = current.values + (bucket to next)))
         }
     }
 
@@ -142,7 +187,10 @@ internal class ParameterGroupsStore(private val dataStore: DataStore<Preferences
     }
     override suspend fun setCustomGenerationParameters(enabled: Boolean, raw: String, groupId: String?) = update(groupId.orEmpty()) { it.copy(customEnabled = enabled, customJson = raw) }
     override suspend fun setTokenUnit(unit: TokenUnit, groupId: String?) = update(groupId.orEmpty()) { it.copy(tokenUnit = unit) }
-    override suspend fun setThinkingEnabledForApi(enabled: Boolean, profileId: String?) = update(profileId.orEmpty()) { it.copy(thinkingEnabled = enabled) }
+    override suspend fun setThinkingEnabledForApi(enabled: Boolean, profileId: String?) =
+        update(profileId.orEmpty()) { it.withNativeThinking(enabled) }
+    override suspend fun setThinkingGuidanceEnabledForApi(enabled: Boolean, profileId: String?) =
+        update(profileId.orEmpty()) { it.withThinkingGuidance(enabled) }
     override suspend fun setThinkingEffortForApi(effort: ThinkingEffort, profileId: String?) = update(profileId.orEmpty()) { it.copy(thinkingEffort = effort) }
     override suspend fun resetGenerationParameters(groupId: String?) = update(groupId.orEmpty()) { GenerationParameters() }
 }

@@ -496,7 +496,7 @@ class CondensedGlassTest {
         val plainOpaque = pixels()
         compose.runOnIdle { model = 1f }
         assertTrue("Preview also reflects non-glass transparency", difference(plainOpaque, pixels()) > 20)
-        compose.onNodeWithText("✓  GPT-4o").assertIsDisplayed()
+        compose.onNodeWithText("GPT-4o").assertIsDisplayed().assertIsSelected().assertHasNoClickAction()
     }
 
     @Test fun contactFillFollowsInsidePlateAndFadesWithoutTintingForegroundLight() = checkContactFill(false)
@@ -915,8 +915,7 @@ class CondensedGlassTest {
     @Test fun thinkingPopupControlsActuallyUseGlassDark() = checkThinkingPopupGlass(true)
 
     private fun checkThinkingPopupGlass(dark: Boolean) {
-        var mode by mutableStateOf(true)
-        var guidance by mutableStateOf(false)
+        var modes by mutableStateOf(com.afyzfur.afyzhub.data.settings.GenerationParameters(thinkingEnabled = true))
         var effort by mutableStateOf(com.afyzfur.afyzhub.domain.model.ThinkingEffort.LOW)
         var enabled by mutableStateOf(true)
         var saves = 0
@@ -925,8 +924,8 @@ class CondensedGlassTest {
                 val state = remember { HazeState() }
                 CompositionLocalProvider(LocalGlassState provides state, LocalGlassEnabled provides enabled) {
                     Box(Modifier.fillMaxSize().glassSource(0f).background(Color(0xFF405570)))
-                    com.afyzfur.afyzhub.ui.chat.ThinkingEffortSheet(mode, effort, guidance,
-                        { mode = it }, { effort = it; saves++ }, { guidance = it }, {})
+                    com.afyzfur.afyzhub.ui.chat.ThinkingEffortSheet(modes.thinkingEnabled, effort, modes.thinkingGuidanceEnabled,
+                        { modes = modes.withNativeThinking(it) }, { effort = it; saves++ }, { modes = modes.withThinkingGuidance(it) }, {})
                 }
             }
         }
@@ -965,12 +964,20 @@ class CondensedGlassTest {
         compose.onNodeWithTag("effort-max").assertIsNotEnabled()
         compose.onNodeWithTag("thinking-mode-switch").performClick().assertIsOn()
         compose.onNodeWithTag("thinking-guidance-switch").performClick().assertIsOn()
+        compose.onNodeWithTag("thinking-mode-switch").assertIsOff()
+        compose.onNodeWithTag("effort-max").assertIsNotEnabled()
+        compose.onNodeWithTag("thinking-guidance-switch").performClick().assertIsOff()
+        compose.onNodeWithTag("thinking-mode-switch").assertIsOff()
+        compose.onNodeWithTag("thinking-guidance-switch").performClick().assertIsOn()
+        compose.onNodeWithTag("thinking-mode-switch").performClick().assertIsOn()
+        compose.onNodeWithTag("thinking-guidance-switch").assertIsOff()
+        compose.runOnIdle { assertEquals(com.afyzfur.afyzhub.domain.model.ThinkingEffort.LOW, effort) }
         val touch = compose.onNodeWithTag("thinking-mode-switch").fetchSemanticsNode().boundsInRoot
         val visual = compose.onNodeWithTag("thinking-mode-switch-track", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val knob = compose.onNodeWithTag("thinking-mode-switch-thumb", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue("Visual switch is lighter than its accessible touch target", visual.height < touch.height * 0.65f)
         assertTrue("Thumb is fully inside track", knob.left >= visual.left-1 && knob.right <= visual.right+1 && knob.top >= visual.top-1 && knob.bottom <= visual.bottom+1)
-        compose.onNodeWithTag("thinking-save-note").assertTextEquals("按当前 API 保存 · 仅展示实际返回的思考内容")
+        compose.onNodeWithTag("thinking-save-note").assertTextEquals("两种模式互斥，可全部关闭 · 按当前 API 保存")
         val glassPixels = compose.onNodeWithTag("thinking-mode-switch").captureToImage().toPixelMap()
         compose.runOnIdle { enabled = false }
         compose.waitForIdle()

@@ -21,7 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.afyzfur.afyzhub.ui.chat.ModelPickerHeader
 import com.afyzfur.afyzhub.ui.chat.ChatSelectorHeader
 import com.afyzfur.afyzhub.ui.components.IconThinking
-import androidx.compose.ui.text.font.FontWeight
+import com.afyzfur.afyzhub.ui.chat.ModelPickerRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.FilterChip
 import androidx.compose.ui.Alignment
 import com.afyzfur.afyzhub.ui.components.glassSource
-import com.afyzfur.afyzhub.ui.components.glassControl
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -238,15 +237,9 @@ internal fun FloatingPanelsPreview(appearance: ChatAppearance, modifier: Modifie
                             }
                         } else {
                             ModelPickerHeader(labelShadow, enabled = false, onImageSettings = {}, onManageProfiles = {})
-                            listOf("✓  GPT-4o", "    Claude Sonnet").forEachIndexed { index, name ->
-                                val selected = index == 0
-                                Text(name, Modifier.fillMaxWidth().padding(horizontal = 8.dp)
-                                    .glassControl(AppShapeTokens.Pill,
-                                        MaterialTheme.colorScheme.primaryContainer, enabled = false,
-                                        quiet = true, selected = selected)
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    style = MaterialTheme.typography.bodyLarge.copy(shadow = labelShadow),
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                                ModelPickerRow("GPT-4o", true, labelShadow)
+                                ModelPickerRow("Claude Sonnet", false, labelShadow)
                             }
                         }
                     }

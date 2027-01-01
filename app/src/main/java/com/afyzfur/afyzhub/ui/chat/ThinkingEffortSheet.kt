@@ -109,7 +109,7 @@ fun ThinkingEffortSheet(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("thinking-guidance-summary"),
                 maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall.copy(shadow = labelShadow), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("按当前 API 保存 · 仅展示实际返回的思考内容",
+            Text("两种模式互斥，可全部关闭 · 按当前 API 保存",
                 modifier = Modifier.testTag("thinking-save-note"),
                 style = MaterialTheme.typography.labelMedium.copy(shadow = labelShadow), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))

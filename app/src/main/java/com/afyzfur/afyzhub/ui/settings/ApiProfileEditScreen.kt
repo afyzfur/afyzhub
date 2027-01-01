@@ -78,9 +78,10 @@ fun ApiProfileEditScreen(
 ) {
     val store by viewModel.store.collectAsState()
     val profile = store.profiles.firstOrNull { it.id == profileId }
-    val thinkingEnabled by parametersViewModel.thinkingEnabled.collectAsState()
-    val thinkingEffort by parametersViewModel.thinkingEffort.collectAsState()
-    LaunchedEffect(profile?.id) { profile?.let { parametersViewModel.selectApi(it.id) } }
+    val parameters by parametersViewModel.parameters.collectAsState()
+    val parameterProfiles by parametersViewModel.profiles.collectAsState()
+    val readyId = parameterProfiles.profiles.firstOrNull { it.id == profileId }?.id
+    LaunchedEffect(readyId) { readyId?.let(parametersViewModel::selectApi) }
     // Gemini 原生搜索开关: 全局项但只在此页(provider=GEMINI 时)出现
     val geminiSearchEnabled by settingsViewModel.geminiSearchEnabled.collectAsState()
 
@@ -263,11 +264,18 @@ fun ApiProfileEditScreen(
                             viewModel.updateProfileLatest(profileId) { it.copy(streamEnabled = enabled) }
                         }
                     )
-                    SettingsItemDivider()
-                    SettingsSwitchItem(Icons.Default.Psychology, "启用思考", "", thinkingEnabled, parametersViewModel::setThinkingEnabled)
-                    if (thinkingEnabled) {
+                    parameters?.let { current ->
                         SettingsItemDivider()
-                        SettingsDropdownItem(Icons.Default.Speed, "思考强度", "", com.afyzfur.afyzhub.domain.model.ThinkingEffort.entries, thinkingEffort, { it.id.uppercase() }, parametersViewModel::setThinkingEffort)
+                        SettingsSwitchItem(Icons.Default.Psychology, "启用思考", "开启后自动关闭思考引导",
+                            current.thinkingEnabled, parametersViewModel::setThinkingEnabled)
+                        if (current.thinkingEnabled) {
+                            SettingsItemDivider()
+                            SettingsDropdownItem(Icons.Default.Speed, "思考强度", "", com.afyzfur.afyzhub.domain.model.ThinkingEffort.entries,
+                                current.thinkingEffort, { it.id.uppercase() }, parametersViewModel::setThinkingEffort)
+                        }
+                        SettingsItemDivider()
+                        SettingsSwitchItem(IconBolt, "思考引导", "仅用于非原生思考模型，开启后关闭原生思考",
+                            current.thinkingGuidanceEnabled, parametersViewModel::setThinkingGuidanceEnabled)
                     }
                     SettingsItemDivider()
                     SettingsNavItem(Icons.Default.Tune, "生成与自定义参数", "采样、长度和自定义请求", onClick = onNavigateToAdvancedSettings)

@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.input.TextFieldValue
@@ -652,8 +653,8 @@ fun SettingsPageHeader(
 
 private fun ColorScheme.editorFill(base: Color, focused: Boolean): Color {
     // A small neutral shift darkens light cards and lifts dark cards without a second outline.
-    val fill = onSurface.copy(alpha = 0.035f).compositeOver(base)
-    return if (focused) primary.copy(alpha = 0.02f).compositeOver(fill) else fill
+    val fill = onSurface.copy(alpha = if (base.luminance() < 0.5f) 0.09f else 0.07f).compositeOver(base)
+    return if (focused) primary.copy(alpha = 0.03f).compositeOver(fill) else fill
 }
 
 @Composable

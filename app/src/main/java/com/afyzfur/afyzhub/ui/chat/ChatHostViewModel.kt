@@ -45,13 +45,18 @@ class ChatHostViewModel(
     val selectionError = _selectionError.asStateFlow()
     fun clearSelectionError() { _selectionError.value = null }
 
-    fun selectModel(profile: String, model: String, done: () -> Unit) {
+    fun selectModel(profile: String, model: String, done: (Boolean) -> Unit) {
         val id = currentConversationId.value
         viewModelScope.launch {
+            _selectionError.value = null
             try { repository.selectModel(id, profile, model) }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { _selectionError.value = "模型不可用，请重新选择 API 和模型" }
-            finally { done() }
+            catch (_: Exception) {
+                _selectionError.value = "模型不可用，请重新选择 API 和模型"
+                done(false)
+                return@launch
+            }
+            done(true)
         }
     }
 
@@ -73,8 +78,8 @@ class ChatHostViewModel(
         viewModelScope.launch { settingsRepository.setThinkingEffortForApi(effort, profile) }
     }
 
-    fun setThinkingGuidanceEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.setThinkingGuidanceEnabled(enabled) }
+    fun setThinkingGuidanceEnabled(enabled: Boolean, profile: String) {
+        viewModelScope.launch { settingsRepository.setThinkingGuidanceEnabledForApi(enabled, profile) }
     }
 
     /** null 表示当前是尚未落库的空白新会话 */

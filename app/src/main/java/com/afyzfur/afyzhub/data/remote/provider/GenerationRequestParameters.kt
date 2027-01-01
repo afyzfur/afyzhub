@@ -38,7 +38,11 @@ internal fun applyGenerationParameters(body: String, settings: AppSettings, json
     }
     if (parameters.customEnabled) {
         val custom = json.parseToJsonElement(parameters.customJson).jsonObject
-        target.putAll(custom)
+        // Older custom JSON may force a vendor thinking switch. Keep the saved JSON intact,
+        // but never let it turn thinking back on when the user selected guidance or OFF.
+        if (!settings.thinkingEnabled && custom["enable_thinking"]?.let { it is JsonPrimitive && it.booleanOrNull == true } == true) {
+            target.putAll(custom - "enable_thinking")
+        } else target.putAll(custom)
     }
     if (provider == AiProvider.GEMINI && target.isNotEmpty()) root["generationConfig"] = JsonObject(target)
     return JsonObject(root).toString()
