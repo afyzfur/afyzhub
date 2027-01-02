@@ -171,7 +171,7 @@ val syncAttribution by tasks.registering(Sync::class) {
     }
     into(attributionAssets)
 }
-android.sourceSets.getByName("main").assets.srcDir(attributionAssets)
+android.sourceSets.getByName("main").assets.srcDir(attributionAssets.get().asFile)
 
 tasks.named("preBuild") {
     dependsOn(syncChangelog, syncAttribution)
