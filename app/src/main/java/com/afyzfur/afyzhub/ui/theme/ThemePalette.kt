@@ -155,6 +155,9 @@ private fun ColorScheme.desaturate(): ColorScheme {
         background = background.d(),
         onBackground = onBackground.d(),
         surface = surface.d(),
+        surfaceTint = primary.d(),
+        surfaceBright = surfaceBright.d(),
+        surfaceDim = surfaceDim.d(),
         onSurface = onSurface.d(),
         surfaceVariant = surfaceVariant.d(),
         onSurfaceVariant = onSurfaceVariant.d(),
@@ -183,11 +186,10 @@ private fun shiftColorHue(color: Color, degrees: Float): Color {
     return hslToRgb(newHue, hsl[1], hsl[2], color.alpha)
 }
 
-/** 保留少量彩度而非完全归零：纯灰界面显得死板 */
+/** 保留原色阶的 HSL 明度与透明度，石墨不混入基准色的彩度。 */
 private fun desaturateColor(color: Color): Color {
-    val hsl = rgbToHsl(color)
-    if (hsl[1] < 0.02f) return color
-    return hslToRgb(hsl[0], hsl[1] * 0.12f, hsl[2], color.alpha)
+    val gray = (maxOf(color.red, color.green, color.blue) + minOf(color.red, color.green, color.blue)) / 2f
+    return Color(gray, gray, gray, color.alpha)
 }
 
 /** 返回 [hue(0..360), saturation(0..1), lightness(0..1)] */

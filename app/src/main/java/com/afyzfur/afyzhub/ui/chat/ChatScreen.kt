@@ -455,7 +455,7 @@ fun ChatScreen(
                     } else Modifier
                 )
         )
-            ModalDrawerSheet(
+        ModalDrawerSheet(
                 drawerShape = AppShapeTokens.Drawer,
                 // 与补齐色块用同一个颜色，圆角处不会出现色差
                 drawerContainerColor = drawerFillColor,
@@ -510,39 +510,34 @@ onSettingsClick = { animateDrawer(false) { onNavigateToSettings() } },
         actionTarget?.let { target ->
             val dismiss = { actionTarget = null }
             MessageActionSheet(
-            fromUser = target.isFromUser,
-            onDismiss = dismiss,
-            onCopy = {
-                clipboard.setText(AnnotatedString(target.plainAnswer()))
-                dismiss()
-            },
-            onDelete = {
-                viewModel.deleteMessage(target.id)
-                dismiss()
-            },
-            onInfo = {
-                // 先关操作表再开对话框，两者同时存在会叠在一起
-                dismiss()
-                infoTarget = target
-            },
-            onRegenerate = {
-                connect { viewModel.regenerate(target.id) }
-                dismiss()
-            },
-            onEditResend = {
-                // 只回填输入框并记下待替换的消息，删除留到真正发送时
-                // 一起做。此前在这里就先删，用户若改完不发，消息已经
-                // 没了；而且删除与发送是两个独立协程，暂停键会失灵
-                inputText = target.content
-                editingMessageId = target.id
-                dismiss()
-            },
-            onRollback = {
-                // 把被回滚掉的第一条内容填进输入栏。回滚通常是
-                // "这轮问得不好，重新问"，内容还要用
-                viewModel.rollbackTo(target.id) { content -> inputText = content }
-                dismiss()
-            }
+                fromUser = target.isFromUser,
+                onDismiss = dismiss,
+                onCopy = {
+                    clipboard.setText(AnnotatedString(target.plainAnswer()))
+                    dismiss()
+                },
+                onDelete = {
+                    viewModel.deleteMessage(target.id)
+                    dismiss()
+                },
+                onInfo = {
+                    dismiss()
+                    infoTarget = target
+                },
+                onRegenerate = {
+                    connect { viewModel.regenerate(target.id) }
+                    dismiss()
+                },
+                onEditResend = {
+                    // 只回填原文，等真正发送时再回滚，避免用户放弃编辑后丢失消息。
+                    inputText = target.content
+                    editingMessageId = target.id
+                    dismiss()
+                },
+                onRollback = {
+                    viewModel.rollbackTo(target.id) { content -> inputText = content }
+                    dismiss()
+                }
             )
         }
     }
