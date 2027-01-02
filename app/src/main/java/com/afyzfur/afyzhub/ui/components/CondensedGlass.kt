@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
+import com.afyzfur.afyzhub.ui.theme.ink
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
@@ -106,7 +107,10 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     onContactChange: (Boolean) -> Unit, onDrag: () -> Unit, split: Boolean = false, compactTop: Boolean = false): GlassLayers {
     val state = LocalGlassState.current
     if (!LocalGlassEnabled.current || state == null) return GlassLayers(Modifier, Modifier)
-    val plate = tintColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
+    val look = com.afyzfur.afyzhub.ui.theme.LocalLook.current
+    val plate = tintColor ?: if (split && !compactTop && sourceLimit != null) look.ink("inputBg",MaterialTheme.colorScheme.surfaceContainerHigh) else MaterialTheme.colorScheme.surfaceContainerHigh
+    val bounce = look.on("spring")
+    val edgePower = look.fraction("rim")
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.45f
     val accent = MaterialTheme.colorScheme.primary
     val neutralControl = MaterialTheme.colorScheme.onSurface
@@ -129,7 +133,7 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         }, damping = if (controlSurface || compactTop) 0.82f else 0.78f, limit = limit)
     }
     val displacement = remember(motion) { derivedStateOf { motion.position } }
-    val suppressed by rememberUpdatedState(dragSuppressed)
+    val suppressed by rememberUpdatedState(dragSuppressed || !bounce)
 
     LaunchedEffect(motion) {
         while (currentCoroutineContext().isActive) {
@@ -168,7 +172,7 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
         panel -> 15f
         lens -> 19f
         else -> 24f
-    }
+    } * look.fraction("soft")
     val style = remember(plate, dark, transmission, enhanced, adjustableMaterial, blurDp, tintColor) { HazeStyle(
         backgroundColor = plate,
         tint = HazeTint(plate.copy(alpha = if (adjustableMaterial) (1f - transmission) * (if (enhanced) 0.72f else 0.88f)
@@ -375,7 +379,7 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
                     Color.White.copy(alpha = trailing)
                 ), start = center - axis, end = center + axis)
             }
-            drawOutline(outline, rim, style = Stroke(0.55.dp.toPx()))
+            drawOutline(outline, rim, alpha = edgePower.coerceAtMost(1f), style = Stroke((0.55f * edgePower.coerceAtLeast(1f)).dp.toPx()))
         }
     }
     return GlassLayers(frame, if (split) skin.then(optics).then(material) else skin)

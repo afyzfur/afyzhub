@@ -8,7 +8,7 @@
 
 **Android 8.0+ · Kotlin · Jetpack Compose · 免费开源**
 
-[**下载开发版**](https://github.com/afyzfur/afyzhub/releases/tag/v0.4.0-dev)　·　[更新日志](CHANGELOG.md)　·　[反馈问题](https://github.com/afyzfur/afyzhub/issues)
+[**下载开发版**](https://github.com/afyzfur/afyzhub/releases/tag/v0.4.1-dev)　·　[更新日志](CHANGELOG.md)　·　[反馈问题](https://github.com/afyzfur/afyzhub/issues)
 
 </div>
 
@@ -22,7 +22,7 @@
 - **自由连接** — 在一个客户端中管理多个 API 配置，按需切换模型与服务。
 - **保留个性** — 提示词分组、角色卡、长期记忆，以及可以自行调整的聊天外观。
 
-> 当前为 **v0.4.0-dev 开发预览版**。功能与交互仍在迭代，重要内容建议自行备份。
+> 当前为 **v0.4.1-dev 开发预览版**。功能与交互仍在迭代，重要内容建议自行备份。
 
 ## 快速开始
 

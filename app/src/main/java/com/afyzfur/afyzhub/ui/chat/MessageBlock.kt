@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import com.afyzfur.afyzhub.ui.theme.*
+
 import androidx.compose.foundation.layout.Arrangement
 import coil.compose.SubcomposeAsyncImage
 import com.afyzfur.afyzhub.data.image.ChatImages
@@ -110,17 +112,21 @@ fun MessageBlock(
     footer: (@Composable () -> Unit)? = null
 ) {
     val fromUser = message.isFromUser
+    val look = LocalLook.current
+    val side = if (fromUser) "user" else "ai"
+    val width = look.n(side+"Width")
+    val userAlpha = if ("userAlpha" in look.values) look.fraction("userAlpha") else if("aiAlpha" in look.values) 1f else bodyOpacity
     val style = if (fromUser) appearance.userBubble else appearance.assistantBubble
     Column(modifier.fillMaxWidth(), horizontalAlignment = if (fromUser) Alignment.End else Alignment.Start) {
         if (fromUser) {
             if (appearance.showUserAvatar || displayOptions.showTimestamp) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).testTag("user-header"),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.End),
+                Row(Modifier.fillMaxWidth().padding(bottom = look.n("headerGap").dp).testTag("user-header"),
+                    horizontalArrangement = Arrangement.spacedBy(look.n("avatarGap").dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically) {
                     if (displayOptions.showTimestamp) {
-                        MessageTime(message.createdAt, Modifier.weight(1f, fill = false).testTag("user-time"))
+                        MessageTime(message.createdAt, Modifier.weight(1f, fill = false).testTag("user-time"), true)
                     }
-                    if (appearance.showUserAvatar) UserAvatar(appearance, Modifier.testTag("user-avatar"), size = 32.dp)
+                    if (appearance.showUserAvatar) UserAvatar(appearance, Modifier.testTag("user-avatar"), size = look.n("userAvatar").dp)
                 }
             }
         } else {
@@ -129,17 +135,17 @@ fun MessageBlock(
             val model = message.model?.trim()?.takeIf { it.isNotEmpty() }
                 ?: conversationModel?.trim()?.takeIf { it.isNotEmpty() }
             if (avatar || model != null || displayOptions.showTimestamp) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).testTag("reply-header"), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(bottom = look.n("headerGap").dp).testTag("reply-header"), verticalAlignment = Alignment.CenterVertically) {
                     if (avatar) {
                         AssistantAvatar(appearance, providerLabel, model, message.isSending)
-                        Spacer(Modifier.size(7.dp))
+                        Spacer(Modifier.size(look.n("avatarGap").dp))
                     }
                     Column(Modifier.weight(1f)) {
                         if (model != null) {
                             val scroll = remember(message.id, model) { androidx.compose.foundation.ScrollState(0) }
                             Text(model, Modifier.testTag("reply-model").reserveHorizontalTouch().horizontalScroll(scroll),
-                                fontSize = 15.sp, lineHeight = 19.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+                                fontSize = look.n("modelSize").sp, lineHeight = (look.n("modelSize")+4).sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                color = look.ink("modelInk",MaterialTheme.colorScheme.onSurface), maxLines = 1, softWrap = false)
                         }
                         if (displayOptions.showTimestamp) MessageTime(message.createdAt, Modifier.testTag("reply-time"))
                     }
@@ -149,7 +155,7 @@ fun MessageBlock(
 
         Column(
             horizontalAlignment = if (fromUser) Alignment.End else Alignment.Start,
-            modifier = if (fromUser) Modifier.widthIn(max = 320.dp) else Modifier.fillMaxWidth()
+            modifier = if(width>0) Modifier.widthIn(max=width.coerceAtLeast(160).dp) else Modifier.fillMaxWidth()
         ) {
             when {
                 message.isFailed -> FailedMessage(
@@ -168,7 +174,7 @@ fun MessageBlock(
                     onLinkClick = onLinkClick,
                     searchOpacity = searchOpacity,
                     thinkingOpacity = thinkingOpacity,
-                    bodyOpacity = bodyOpacity
+                    bodyOpacity = if(fromUser) userAlpha else bodyOpacity
                 )
             }
         }
@@ -229,23 +235,17 @@ private fun MessageBody(
         if (contentBlocks.any { it is ContentBlock.Search }) parseSearchSources(message.content) else emptyList()
     }
 
+    val look = LocalLook.current
+    val side = if(fromUser) "user" else "ai"
     val content: @Composable (String) -> Unit = { text ->
         if (fromUser) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (style == BubbleStyle.BUBBLE) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-            )
+            Text(text=text,style=lookStyle("user",MaterialTheme.typography.bodyLarge),
+                color=look.ink("userInk",if(style==BubbleStyle.BUBBLE) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface))
         } else {
             MarkdownText(
-                // Pace only parsed answer text: protocol tags and sources are never sliced.
-                text = if (message.isSending) streamingAnswer(message.id, text) else text,
-                streaming = message.isSending,
-                color = MaterialTheme.colorScheme.onSurface,
+                text = if (message.isSending && look.on("fade")) streamingAnswer(message.id, text) else text,
+                streaming = message.isSending && look.on("fade"),
+                color = look.ink("aiInk",MaterialTheme.colorScheme.onSurface),
                 onLinkClick = onLinkClick,
                 // 链接文本内部的 pointerInput 会消费指针事件,
                 // 外层 combinedClickable 收不到长按, 故在这里一并传递
@@ -285,22 +285,17 @@ private fun MessageBody(
     }
     if (text.isBlank()) return
 
+    val radius = look.n(side+"Corner").dp
+    val mirror = look.on(side+"Mirror")
     when (style) {
         BubbleStyle.BUBBLE -> Surface(
-            color = if (fromUser) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = bodyOpacity)
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = bodyOpacity.coerceIn(0f, 1f))
-            },
+            color = look.ink(side+"Plate",if(fromUser) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh).copy(alpha=bodyOpacity.coerceIn(0f,1f)),
             modifier = Modifier.testTag("message-body"),
-            // 两侧形状一致，来源方向由对齐与底色区分
-            shape = if (fromUser) {
-                AppShapeTokens.UserMessage
-            } else {
-                AppShapeTokens.AssistantMessage
-            }
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                topStart=if(mirror && !fromUser) radius*.25f else radius,topEnd=if(mirror && fromUser) radius*.25f else radius,
+                bottomStart=radius,bottomEnd=radius)
         ) {
-            SelectionContainer(modifier = Modifier.padding(horizontal = 18.dp, vertical = 13.dp)) {
+            SelectionContainer(modifier = Modifier.padding(horizontal = look.n(side+"X").dp, vertical = look.n(side+"Y").dp)) {
                 content(text)
             }
         }
@@ -326,31 +321,20 @@ private fun AssistantAvatar(
     sending: Boolean
 ) {
     val path = appearance.assistantAvatarPath
-    val useCustom = appearance.avatarMode == AvatarMode.CUSTOM && !path.isNullOrBlank()
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            // 同 UserAvatar：requiredSize 防止被正文挤压变形
-            .requiredSize(30.dp)
-            .testTag("reply-avatar")
-            .clip(CircleShape)
-    ) {
+    val look = LocalLook.current
+    val size = look.n("aiAvatar").dp
+    val brand = size*(26f/30f)
+    val useCustom = appearance.avatarMode == AvatarMode.CUSTOM && !path.isNullOrBlank() && remember(path) { java.io.File(path).isFile }
+    Box(contentAlignment = Alignment.Center,modifier=Modifier.requiredSize(size).testTag("reply-avatar").clip(look.avatar("ai"))) {
         if (useCustom) {
-            LocalImage(
-                path = path.orEmpty(),
-                version = appearance.imageVersion,
-                contentDescription = null,
-                // 与设置页缩略图用同一个值，两处看到的效果才一致
-                blur = appearance.avatarBlur,
-                modifier = Modifier.size(30.dp)
-            )
+            LocalImage(path=path.orEmpty(),version=appearance.imageVersion,contentDescription=null,
+                blur=if("aiBlur" in look.values) look.fraction("aiBlur") else appearance.avatarBlur,modifier=Modifier.size(size))
         } else {
             val known = remember(modelName) { matchModelIcon(modelName.orEmpty()) != null }
             if (sending && !known) {
-                Icon(Icons.Default.SmartToy, "AI 助手", Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onSurface)
+                Icon(Icons.Default.SmartToy, "AI 助手", Modifier.size(brand), tint = MaterialTheme.colorScheme.onSurface)
             } else {
-                ModelIcon(modelName = modelName ?: providerLabel, size = 26.dp, bare = true,
+                ModelIcon(modelName = modelName ?: providerLabel, size = brand, bare = true,
                     modifier = Modifier.testTag("assistant-model-$modelName"))
             }
         }
@@ -469,7 +453,7 @@ internal fun SearchBlock(
     // 每条来源 = favicon + 标题, 点整行进内置浏览器; 不显示摘要
     var expanded by remember { mutableStateOf(false) }
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = opacity.coerceIn(0f, 1f)),
+        color = LocalLook.current.ink("searchBg",MaterialTheme.colorScheme.surfaceContainerHigh).copy(alpha = opacity.coerceIn(0f, 1f)),
         shape = AppShapeTokens.AssistantMessage,
         modifier = modifier.fillMaxWidth().testTag("message-search")
     ) {
@@ -501,7 +485,7 @@ internal fun SearchBlock(
                 Text(
                     text = query + "  [" + searchEngine + " · " + sources.size + com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_3f188da9eead),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = LocalLook.current.ink("searchInk",MaterialTheme.colorScheme.onSurfaceVariant),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -546,7 +530,7 @@ internal fun SearchBlock(
                             Text(
                                 text = title,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = LocalLook.current.ink("searchInk",MaterialTheme.colorScheme.onSurface),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)

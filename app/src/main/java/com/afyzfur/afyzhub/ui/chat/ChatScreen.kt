@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import com.afyzfur.afyzhub.data.settings.resolve
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -96,7 +98,12 @@ fun ChatScreen(
     hostViewModel: ChatHostViewModel = koinViewModel(),
     viewModel: ChatViewModel = koinViewModel()
 ) {
-    val uiPreferences by hostViewModel.uiPreferences.collectAsState()
+    val globalPrefs by hostViewModel.uiPreferences.collectAsState()
+    val currentConversationId by hostViewModel.currentConversationId.collectAsState()
+    val dark = com.afyzfur.afyzhub.ui.theme.LocalLook.current.dark
+    val uiPreferences = remember(globalPrefs,currentConversationId,dark) { globalPrefs.resolve(currentConversationId,dark) }
+    val drawerFraction = uiPreferences.look.fraction("drawerWidth")
+    com.afyzfur.afyzhub.ui.theme.LookTheme(uiPreferences.look) {
     val inputSurfaceScreenBounds = remember { mutableStateOf<Rect?>(null) }
     val reportInputBounds: (Rect?) -> Unit = remember { { bounds -> inputSurfaceScreenBounds.value = bounds } }
     val horizontalTouch = remember { HorizontalTouch() }
@@ -113,7 +120,6 @@ fun ChatScreen(
         LocalFloatingPress provides floatingPress) {
 
     val conversations by hostViewModel.conversations.collectAsState()
-    val currentConversationId by hostViewModel.currentConversationId.collectAsState()
     val groups by hostViewModel.groups.collectAsState()
     val selectionError by hostViewModel.selectionError.collectAsState()
     val messages by viewModel.messages.collectAsState()
@@ -247,7 +253,7 @@ fun ChatScreen(
         Modifier
             .fillMaxSize()
             .onSizeChanged { size ->
-                val width = size.width * DRAWER_WIDTH_FRACTION
+                val width = size.width * drawerFraction
                 if (width != drawerWidthPx && width > 0f) {
                     drawerAnimation?.cancel()
                     drawerWidthPx = width
@@ -447,7 +453,7 @@ fun ChatScreen(
                         val visualOffset = if (drawerInteractive) 0f else drawerX() + drawerWidthPx
                         translate(left = visualOffset) { this@drawWithContent.drawContent() }
                     }
-                    .fillMaxWidth(DRAWER_WIDTH_FRACTION)
+                    .fillMaxWidth(drawerFraction)
             ) {
                 ConversationDrawer(
                     existingGroups = groups,
@@ -557,6 +563,7 @@ onSettingsClick = { animateDrawer(false) { onNavigateToSettings() } },
         )
     }
     }
+    }
 }
 
 @Composable
@@ -647,6 +654,7 @@ internal fun ModelPickerSheet(
     }, bottom = true, wide = true, tag = "model-picker-popup") {
         val close = LocalDismissFloatingPanel.current
         val view = androidx.compose.ui.platform.LocalView.current
+        val modelTick = com.afyzfur.afyzhub.ui.theme.LocalLook.current.on("modelTick")
         var pending by remember { mutableStateOf<Pair<String, String>?>(null) }
         var saved by remember { mutableStateOf(false) }
         LaunchedEffect(saved) {
@@ -686,7 +694,7 @@ internal fun ModelPickerSheet(
                             else profile.id == chosen.first && model == chosen.second
                         ModelPickerRow(model, isSelected, labelShadow, enabled = pending == null && !manage && !imageSettings) {
                             pending = profile.id to model
-                            view.selectionTick()
+                            if(modelTick) view.selectionTick()
                             onSelect(profile.id, model) { success ->
                                 if (success) saved = true else pending = null
                             }
@@ -699,4 +707,4 @@ internal fun ModelPickerSheet(
     }
 }
 
-private const val DRAWER_WIDTH_FRACTION = 0.80f
+

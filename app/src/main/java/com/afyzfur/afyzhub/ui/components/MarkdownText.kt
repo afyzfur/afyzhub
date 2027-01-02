@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.components
 
+import com.afyzfur.afyzhub.ui.theme.*
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -90,7 +92,7 @@ fun MarkdownText(
 
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(if(documentMode) 6.dp else LocalLook.current.n("para").dp)
     ) {
         blocks.forEachIndexed { index, block ->
             // 每个版本之间拉开距离并分隔。首个不加，
@@ -123,17 +125,19 @@ private fun MarkdownBlockView(
     streaming: Boolean = false
 ) {
     // 所有块共用的主题色: 一次取用, 各分支直接传参。
-    val linkColor = MaterialTheme.colorScheme.primary
-    val codeBackground = MaterialTheme.colorScheme.surfaceContainerHighest
+    val look = LocalLook.current
+    val linkColor = look.ink("link",MaterialTheme.colorScheme.primary)
+    val codeBackground = look.ink("inlineBg",MaterialTheme.colorScheme.surfaceContainerHighest)
+    val inline = look.ink("inline",Color.Unspecified)
     when (block) {
         is MarkdownBlock.Paragraph -> {
             // 流式时文本高频变化, 构建标注串开销大; 用 remember 缓存,
             // 同一段文本(以及主题色)不变时直接复用上次结果。
-            val annotated = remember(block.spans, linkColor, codeBackground) {
-                block.spans.buildAnnotated(linkColor, codeBackground)
+            val annotated = remember(block.spans, linkColor, codeBackground,inline) {
+                block.spans.buildAnnotated(linkColor, codeBackground,inline)
             }
             // Simple line breaking keeps earlier lines fixed as the last line grows.
-            val paragraphStyle = MaterialTheme.typography.bodyLarge.copy(
+            val paragraphStyle = lookStyle("ai",MaterialTheme.typography.bodyLarge).copy(
                 lineBreak = androidx.compose.ui.text.style.LineBreak.Simple,
                 hyphens = androidx.compose.ui.text.style.Hyphens.None
             )
@@ -142,8 +146,8 @@ private fun MarkdownBlockView(
         }
 
         is MarkdownBlock.Heading -> LinkAwareText(
-            text = block.spans.buildAnnotated(linkColor, codeBackground),
-            color = color,
+            text = block.spans.buildAnnotated(linkColor, codeBackground,inline),
+            color = look.ink("heading",color),
             onLinkClick = onLinkClick, onLongPress = onLongPress, streaming = streaming,
             // 各级差距拉开：原先 titleMedium 与 titleSmall 只差 2sp，
             // 二级与三级标题几乎看不出层级，更新日志里的版本号
@@ -179,8 +183,8 @@ private fun MarkdownBlockView(
                 color = color,
                 style = MaterialTheme.typography.bodyLarge
             )
-            LinkAwareText(text = block.spans.buildAnnotated(linkColor, codeBackground),
-                color = color, style = MaterialTheme.typography.bodyLarge,
+            LinkAwareText(text = block.spans.buildAnnotated(linkColor, codeBackground,inline),
+                color = color, style = lookStyle("ai", MaterialTheme.typography.bodyLarge),
                 onLinkClick = onLinkClick, onLongPress = onLongPress, streaming = streaming)
         }
 
@@ -194,13 +198,13 @@ private fun MarkdownBlockView(
         )
         is MarkdownBlock.Quote -> Row(Modifier.height(IntrinsicSize.Min)) {
             Surface(
-                color = linkColor.copy(alpha = 0.55f),
+                color = look.ink("rule",linkColor.copy(alpha = 0.55f)),
                 shape = RoundedCornerShape(2.dp),
                 modifier = Modifier.width(3.dp).fillMaxHeight()
             ) {}
             Spacer(modifier = Modifier.width(12.dp))
-            LinkAwareText(text = block.spans.buildAnnotated(linkColor, codeBackground),
-                color = color.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium,
+            LinkAwareText(text = block.spans.buildAnnotated(linkColor, codeBackground,inline),
+                color = look.ink("quote",color.copy(alpha = 0.85f)), style = MaterialTheme.typography.bodyMedium,
                 onLinkClick = onLinkClick, onLongPress = onLongPress, streaming = streaming,
                 fontStyle = if (onLinkClick == null) FontStyle.Italic else null)
         }
@@ -228,9 +232,12 @@ private fun MarkdownTableView(
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val style = MaterialTheme.typography.bodySmall
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val rows = remember(block, linkColor, codeBackground) {
+    val look=LocalLook.current
+    val grid=look.ink("grid",MaterialTheme.colorScheme.outlineVariant)
+    val inline=look.ink("inline",Color.Unspecified)
+    val rows = remember(block, linkColor, codeBackground,inline) {
         (listOf(block.headers) + block.rows).map { row ->
-            List(columns) { row.getOrNull(it).orEmpty().buildAnnotated(linkColor, codeBackground) }
+            List(columns) { row.getOrNull(it).orEmpty().buildAnnotated(linkColor, codeBackground,inline) }
         }
     }
     val widths = remember(rows, style, measurer, density) {
@@ -262,10 +269,11 @@ private fun MarkdownTableView(
                                 modifier = Modifier.width(widths[columnIndex]).fillMaxHeight().testTag("cell-$rowIndex-$columnIndex")
                             ) {
                                 val annotated = row[columnIndex]
+                                val cellInk = look.ink(if(rowIndex==0) "head" else "cell",color)
                                 if (onLinkClick != null) {
                                     LinkAwareText(
                                         text = annotated,
-                                        color = color,
+                                        color = cellInk,
                                         style = MaterialTheme.typography.bodySmall,
                                         onLinkClick = onLinkClick,
                                         onLongPress = onLongPress,
@@ -274,20 +282,20 @@ private fun MarkdownTableView(
                                 } else {
                                     Text(
                                         text = annotated,
-                                        color = color,
+                                        color = cellInk,
                                         style = MaterialTheme.typography.bodySmall,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                     )
                                 }
                             }
                             if (columnIndex < columns - 1) {
-                                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                VerticalDivider(color = grid)
                             }
                         }
                     }
                     if (rowIndex < rows.lastIndex) {
                         HorizontalDivider(Modifier.width(widths.fold(0.dp) { sum, width -> sum + width } + (columns - 1).dp),
-                            color = MaterialTheme.colorScheme.outlineVariant)
+                            color = grid)
                     }
                 }
             }
@@ -301,7 +309,7 @@ private fun CodeBlockView(block: MarkdownBlock.CodeBlock) {
 
     Surface(
         shape = com.afyzfur.afyzhub.ui.theme.AppShapeTokens.CodeBlock,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = LocalLook.current.ink("codeBg",MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = Modifier.fillMaxWidth().reserveHorizontalTouch()
     ) {
         Column {
@@ -325,8 +333,8 @@ private fun CodeBlockView(block: MarkdownBlock.CodeBlock) {
             // 代码不折行，横向滚动查看长行。
             Text(
                 text = block.code,
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                color = MaterialTheme.colorScheme.onSurface,
+                style = lookStyle("code",MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)),
+                color = LocalLook.current.ink("codeInk",MaterialTheme.colorScheme.onSurface),
                 softWrap = false,
                 modifier = Modifier
                     .testTag("markdown-code").horizontalScroll(rememberScrollState())
@@ -338,12 +346,13 @@ private fun CodeBlockView(block: MarkdownBlock.CodeBlock) {
 }
 
 
-private const val INK_DURATION = 144_000_000L
 private data class InkRun(val start: Int, val end: Int, val born: Long? = null)
 
 /** One clock for the active text block. Only the draw pass observes frame time. */
 @Composable
 private fun Modifier.fadeNewInk(text: String, layout: () -> TextLayoutResult?): Modifier {
+    val duration = LocalLook.current.n("duration") * 1_000_000L
+    val mask = 1f - LocalLook.current.fraction("visible")
     val seen = rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     var previous by remember { mutableStateOf(text.take(seen.intValue)) }
     var runs by remember { mutableStateOf(emptyList<InkRun>()) }
@@ -358,7 +367,7 @@ private fun Modifier.fadeNewInk(text: String, layout: () -> TextLayoutResult?): 
             seen.intValue = text.length
         }
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(duration) {
         while (true) {
             snapshotFlow { runs.isNotEmpty() }.first { it }
             while (runs.isNotEmpty()) {
@@ -368,8 +377,8 @@ private fun Modifier.fadeNewInk(text: String, layout: () -> TextLayoutResult?): 
                         runs = runs.map { if (it.born == null) it.copy(born = frame) else it }
                     }
                     val first = runs.firstOrNull()?.born
-                    if (first != null && frame - first >= INK_DURATION) {
-                        runs = runs.dropWhile { frame - (it.born ?: frame) >= INK_DURATION }
+                    if (first != null && frame - first >= duration) {
+                        runs = runs.dropWhile { frame - (it.born ?: frame) >= duration }
                     }
                 }
             }
@@ -389,9 +398,9 @@ private fun Modifier.fadeNewInk(text: String, layout: () -> TextLayoutResult?): 
                 canvas.saveLayer(bounds, paint)
                 drawContent()
                 for ((born, path) in masks) {
-                    val progress = if (born == null) 0f else ((now - born).toFloat() / INK_DURATION.toFloat()).coerceIn(0f, 1f)
+                    val progress = if (born == null) 0f else ((now - born).toFloat() / duration.toFloat()).coerceIn(0f, 1f)
                     val remaining = 1f - progress
-                    drawPath(path, Color.Black, alpha = 0.6f * remaining * remaining, blendMode = BlendMode.DstOut)
+                    drawPath(path, Color.Black, alpha = mask * remaining * remaining, blendMode = BlendMode.DstOut)
                 }
                 canvas.restore()
             }
@@ -459,7 +468,7 @@ private fun LinkAwareText(
  * [LinkAwareText] 的手势检测反查注释得到。不用 LinkAnnotation：
  * 该 API 在不同 Compose 小版本间签名变动过，标注法自 1.0 起稳定。
  */
-private fun List<InlineSpan>.buildAnnotated(linkColor: Color, codeBackground: Color): AnnotatedString {
+private fun List<InlineSpan>.buildAnnotated(linkColor: Color, codeBackground: Color, inlineInk:Color=Color.Unspecified): AnnotatedString {
 
     return buildAnnotatedString {
         this@buildAnnotated.forEach { span ->
@@ -468,7 +477,7 @@ private fun List<InlineSpan>.buildAnnotated(linkColor: Color, codeBackground: Co
                 fontStyle = if (InlineStyle.ITALIC in span.styles) FontStyle.Italic else null,
                 fontFamily = if (InlineStyle.CODE in span.styles) FontFamily.Monospace else null,
                 background = if (InlineStyle.CODE in span.styles) codeBackground else Color.Unspecified,
-                color = if (InlineStyle.LINK in span.styles) linkColor else Color.Unspecified,
+                color = when { InlineStyle.LINK in span.styles -> linkColor; InlineStyle.CODE in span.styles -> inlineInk; else -> Color.Unspecified },
                 textDecoration = when {
                     InlineStyle.STRIKETHROUGH in span.styles -> TextDecoration.LineThrough
                     InlineStyle.LINK in span.styles -> TextDecoration.Underline

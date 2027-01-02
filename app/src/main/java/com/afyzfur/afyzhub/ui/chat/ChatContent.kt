@@ -161,7 +161,12 @@ internal fun ChatContent(
 
     Box(modifier = Modifier.fillMaxSize()) {
         // 背景图铺满整个页面（含系统栏区域）。图片与效果的组合逻辑
-        // 收在 ChatBackgroundLayer 里，设置页的预览用的是同一个组件，
+    val look = com.afyzfur.afyzhub.ui.theme.LocalLook.current
+    val transparentCanvas = appearance.hasBackgroundImage || look[look.side+"bg"] !in listOf("跟随主题","图片")
+    val maxContent = look.n("maxWidth")
+    val extra = if(maxContent==0) 0.dp else ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp-maxContent)/2).coerceAtLeast(0).dp
+    val edge = maxOf(look.n("edge").dp,extra)
+    // 收在 ChatBackgroundLayer 里，设置页的预览用的是同一个组件，
         // 因此预览所见即此处所得
         ChatBackgroundLayer(
             appearance = appearance,
@@ -171,7 +176,7 @@ internal fun ChatContent(
         Scaffold(
             // 有背景图时容器透明，让下层的图片透出；
             // 顶栏与输入框自身的色阶仍然保留，否则文字会直接压在图上
-            containerColor = if (appearance.hasBackgroundImage) {
+            containerColor = if (transparentCanvas) {
                 Color.Transparent
             } else {
                 MaterialTheme.colorScheme.surfaceContainer
@@ -277,13 +282,12 @@ internal fun ChatContent(
                         // bottom edge move in one layout pass, not two drawn frames.
                         reverseLayout = true,
                         contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = topSpace + 12.dp,
-                            bottom = if (overlayInput) inputBarHeight + 24.dp else 24.dp
+                            start = edge,
+                            end = edge,
+                            top = topSpace + look.n("safeTop").dp,
+                            bottom = (if (overlayInput) inputBarHeight else 0.dp) + look.n("safeBottom").dp
                         ),
-                        // 间距比改版前放宽，助手消息取消容器后需要更多留白来分隔
-                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Top)
+                        verticalArrangement = Arrangement.spacedBy(look.n("gap").dp, Alignment.Top)
                     ) {
                         // A permanent first key keeps the bottom pinned even as new replies are inserted.
                         item(key = "bottom-anchor") { Spacer(Modifier.height(16.dp)) }

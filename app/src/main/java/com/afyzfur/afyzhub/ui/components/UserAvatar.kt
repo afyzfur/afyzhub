@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.components
 
+import com.afyzfur.afyzhub.ui.theme.avatar
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -33,8 +35,10 @@ fun UserAvatar(
     modifier: Modifier = Modifier,
     size: Dp = 32.dp
 ) {
+    val look = com.afyzfur.afyzhub.ui.theme.LocalLook.current
+    val shape = look.avatar("user")
     val path = appearance.userAvatarPath
-    val useCustom = appearance.avatarMode == AvatarMode.CUSTOM && !path.isNullOrBlank()
+    val useCustom = appearance.avatarMode == AvatarMode.CUSTOM && !path.isNullOrBlank() && androidx.compose.runtime.remember(path) { java.io.File(path).isFile }
 
     Box(
         contentAlignment = Alignment.Center,
@@ -42,21 +46,20 @@ fun UserAvatar(
             // requiredSize 而非 size：后者只是"建议"，父级约束更紧时会被压扁。
             // 消息行里头像与正文竞争宽度，正文占满后头像会被压成一条
             .requiredSize(size)
-            .clip(CircleShape)
+            .clip(shape)
     ) {
         if (useCustom) {
             LocalImage(
                 path = path.orEmpty(),
                 version = appearance.imageVersion,
                 contentDescription = null,
-                // 与设置页缩略图用同一个值，两处看到的效果才一致
-                blur = appearance.avatarBlur,
+                blur = if ("userBlur" in look.values) look.fraction("userBlur") else appearance.avatarBlur,
                 modifier = Modifier.size(size)
             )
         } else {
             Surface(
                 color = MaterialTheme.colorScheme.primaryContainer,
-                shape = CircleShape,
+                shape = shape,
                 modifier = Modifier.size(size)
             ) {
                 Box(contentAlignment = Alignment.Center) {

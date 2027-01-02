@@ -35,6 +35,7 @@ import com.afyzfur.afyzhub.data.settings.ColorMode
 import com.afyzfur.afyzhub.data.settings.SettingsRepository
 import com.afyzfur.afyzhub.ui.navigation.NavGraph
 import com.afyzfur.afyzhub.ui.theme.AfyzHubTheme
+import com.afyzfur.afyzhub.ui.theme.LookTheme
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
@@ -160,6 +161,7 @@ class MainActivity : ComponentActivity() {
                 dynamicColor = prefs.dynamicColor,
                 palette = prefs.palette
             ) {
+                LookTheme(prefs.look.copy(dark = darkTheme)) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.surfaceContainer
@@ -180,6 +182,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { NavGraph() }
+                    }
                     }
                 }
             }

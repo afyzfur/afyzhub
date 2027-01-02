@@ -51,11 +51,30 @@ class PersonalizationTest {
             }
         }
         for (section in AppearanceSection.entries) {
-            compose.onNodeWithText(text(section.subtitleRes)).performScrollTo().performClick()
+            compose.onNodeWithText(section.title).performScrollTo().performClick()
             compose.onNodeWithTag("section-destination").assertTextEquals(section.id)
             compose.onNodeWithContentDescription(text(R.string.ui_11d024154013)).performClick()
-            compose.onNodeWithText(text(section.subtitleRes)).assertExists()
+            compose.onNodeWithTag("studio-${section.id}",useUnmergedTree=true).assertExists()
         }
+    }
+
+    @Test fun fontImportValidationAndBundledRoundTrip() {
+        val ctx=InstrumentationRegistry.getInstrumentation().targetContext
+        val file=java.io.File("/system/fonts/Roboto-Regular.ttf")
+        val (path,name)=com.afyzfur.afyzhub.data.settings.importFont(ctx,android.net.Uri.fromFile(file))
+        try {
+            assertTrue(name.isNotBlank())
+            val raw=java.io.ByteArrayOutputStream()
+            com.afyzfur.afyzhub.data.settings.ThemeArchive.write(ctx.filesDir,raw,"测试",mapOf("aifont" to path,"aiSize" to "28"),setOf("fonts"))
+            val candidate=com.afyzfur.afyzhub.data.settings.ThemeArchive.read(ctx.cacheDir,raw.toByteArray().inputStream())
+            try {
+                assertEquals(name,candidate.fonts.values.single())
+                assertNotEquals(path,candidate.values["aifont"])
+                assertEquals("28",candidate.values["aiSize"])
+            } finally { candidate.folder.deleteRecursively() }
+            val bad=java.io.File.createTempFile("invalid",".otf",ctx.cacheDir)
+            try { assertTrue(runCatching { com.afyzfur.afyzhub.data.settings.fontName(bad) }.isFailure) } finally { bad.delete() }
+        } finally { java.io.File(path).delete() }
     }
 
     @Test fun backgroundSlidersPreviewWhilePressedAndSaveOnlyOnRelease() {

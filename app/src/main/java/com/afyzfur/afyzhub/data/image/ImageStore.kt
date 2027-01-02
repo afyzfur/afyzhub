@@ -63,7 +63,7 @@ class ImageStore(private val context: Context) {
             if (!dir.exists() && !dir.mkdirs()) {
                 return@withContext Result.Failure("无法创建图片目录")
             }
-            val target = File(dir, purpose.fileName)
+            val target = File(dir, "${java.util.UUID.randomUUID()}.jpg")
             FileOutputStream(target).use { out ->
                 // JPEG 而非 PNG：头像与背景都是照片类内容，
                 // PNG 无损压缩在这类图上体积可达数倍
@@ -98,9 +98,11 @@ class ImageStore(private val context: Context) {
         left: Float,
         top: Float,
         right: Float,
-        bottom: Float
+        bottom: Float,
+        sourcePath: String? = null
     ): Result = withContext(Dispatchers.IO) {
-        val file = File(imageDir, purpose.fileName)
+        val file = sourcePath?.let { File(it) } ?: File(imageDir, purpose.fileName)
+        val output = if (sourcePath == null) file else File(imageDir,"${java.util.UUID.randomUUID()}.jpg")
         if (!file.exists()) return@withContext Result.Failure("图片不存在")
 
         val source = try {
@@ -131,7 +133,7 @@ class ImageStore(private val context: Context) {
             // FileOutputStream 一打开就会把原文件清空，若随后压缩失败，
             // 用户的图片就永久没了——而裁剪本身是不可逆操作，
             // 至少不该在失败时连原图一起丢掉
-            val temp = File(file.parentFile, "${purpose.fileName}.tmp")
+            val temp = File(imageDir,"${output.name}.tmp")
             FileOutputStream(temp).use { out ->
                 val ok = cropped.compress(Bitmap.CompressFormat.JPEG, 90, out)
                 if (!ok) {
@@ -139,7 +141,7 @@ class ImageStore(private val context: Context) {
                     return@withContext Result.Failure("图片压缩失败")
                 }
             }
-            if (!temp.renameTo(file)) {
+            if (!temp.renameTo(output)) {
                 temp.delete()
                 return@withContext Result.Failure("无法写入图片文件")
             }
@@ -147,7 +149,7 @@ class ImageStore(private val context: Context) {
             // 入参，此时 cropped 就是 source，回收它会让 finally 里的
             // recycle 二次释放
             if (cropped !== source) cropped.recycle()
-            Result.Success(file.absolutePath)
+            Result.Success(output.absolutePath)
         } catch (e: Exception) {
             Result.Failure("裁剪失败：${e.message ?: e.javaClass.simpleName}")
         } finally {

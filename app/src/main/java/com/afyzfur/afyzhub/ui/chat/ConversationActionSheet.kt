@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import androidx.compose.material.icons.filled.Palette
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Row
@@ -73,6 +75,7 @@ fun ConversationActionSheet(
 ) {
     var dialog by remember { mutableStateOf<ActionDialog?>(null) }
 
+    val openLook = com.afyzfur.afyzhub.ui.settings.LocalOpenLook.current
     if (dialog == null) FloatingPanel(onDismiss = onDismiss, tag = "conversation-action-popup", contentPadding = 0.dp) {
         Column(
             modifier = Modifier
@@ -98,6 +101,7 @@ fun ConversationActionSheet(
                 }
             }
             HorizontalDivider(Modifier.testTag("conversation-header-divider"))
+            if (openLook != null) ActionRow(icon=Icons.Default.Palette,title="设置此会话外观",onClick={ onDismiss(); openLook(conversation.id) })
 
             ActionRow(
                 icon = Icons.Default.KeyboardArrowUp,

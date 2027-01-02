@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import com.afyzfur.afyzhub.ui.theme.*
+
 import com.afyzfur.afyzhub.data.image.ChatImages
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -277,7 +279,9 @@ fun ChatInputBar(
 
     // Transparency belongs to the backing plate, never to the editor/caret/placeholder.
     // Enhanced mode admits message sources while foreground and rim remain readable.
-    val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.let {
+    val look = LocalLook.current
+    val tick = look.on("inputTick")
+    val surfaceColor = look.ink("inputBg",MaterialTheme.colorScheme.surfaceContainerHigh).let {
         it.copy(alpha = alpha)
     }
     val glass = LocalGlassEnabled.current
@@ -291,41 +295,37 @@ fun ChatInputBar(
     val colors = MaterialTheme.colorScheme
     // Blend opaque foreground tones, not their alpha: moving over another part of the
     // wallpaper when the IME opens must not recolour the text or toolbar.
-    val base = colors.surfaceContainerHigh
-    val ink = lerp(lerp(colors.onSurface, colors.onSurfaceVariant, 0.42f), base, 0.035f)
-    val toolInk = lerp(ink, base, 0.08f)
-    val hintInk = lerp(ink, base, if (base.luminance() < 0.5f) 0.14f else 0.18f)
+    val base = look.ink("inputBg",colors.surfaceContainerHigh)
+    val ink = look.ink("editInk",lerp(lerp(colors.onSurface, colors.onSurfaceVariant, 0.42f), base, 0.035f))
+    val toolInk = look.ink("icon",lerp(ink, base, 0.08f))
+    val hintInk = look.ink("hint",lerp(ink, base, if (base.luminance() < 0.5f) 0.14f else 0.18f))
     val accentInk = lerp(toolInk, colors.primary, 0.18f)
-    val caret = lerp(colors.primary, toolInk, 0.32f)
-    val selection = remember(caret) {
-        TextSelectionColors(handleColor = caret, backgroundColor = caret.copy(alpha = 0.24f))
+    val caret = look.ink("cursor",lerp(colors.primary, toolInk, 0.32f))
+    val selection = remember(caret,look) {
+        TextSelectionColors(handleColor = look.ink("handle",caret), backgroundColor = look.ink("selection",caret.copy(alpha = 0.24f)))
     }
     val inputShadow = if (transmission <= 0.65f) Shadow.None else Shadow(
         color = colors.surface.copy(alpha = (transmission - 0.65f).coerceAtMost(0.35f) * 0.5f),
         blurRadius = with(density) { 1.5.dp.toPx() }
     )
-    val editorStyle = MaterialTheme.typography.bodyLarge.copy(
-        color = ink, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Normal, shadow = inputShadow
+    val editorStyle = lookStyle("edit",MaterialTheme.typography.bodyLarge).copy(
+        color = ink, fontWeight = FontWeight.Normal, shadow = inputShadow
     )
     val hint = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a274f5f3a0f0)
 
-    val containerShape = if (floating) {
-        AppShapeTokens.FloatingInputContainer
-    } else {
-        AppShapeTokens.InputContainer
-    }
+    val radius = look.n("inputRadius").takeIf { it>=0 } ?: if(floating) 24 else 28
+    val containerShape = if(floating) androidx.compose.foundation.shape.RoundedCornerShape(radius.dp)
+        else androidx.compose.foundation.shape.RoundedCornerShape(topStart=radius.dp,topEnd=radius.dp)
+    val margin = look.n("inputX").takeIf { it>=0 } ?: if(floating) 12 else 0
+    val bottomGap = look.n("inputY").takeIf { it>=0 } ?: if(floating) 8 else 0
     if (expanded && !previewOnly) {
         androidx.activity.compose.BackHandler(enabled = !WindowInsets.isImeVisible) { expanded = false }
     }
     LaunchedEffect(isLoading) { if (isLoading) expanded = false }
     // The outer box only sets the floating margins.
     Box(
-        modifier = modifier.fillMaxWidth().then(
-            if (floating) Modifier
-                .then(if (applyWindowInsets) Modifier.navigationBarsPadding() else Modifier)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-            else Modifier
-        )
+        modifier = modifier.fillMaxWidth().then(if(floating && applyWindowInsets) Modifier.navigationBarsPadding() else Modifier)
+            .padding(start=margin.dp,end=margin.dp,top=if(floating) 8.dp else 0.dp,bottom=bottomGap.dp)
     ) {
         GlassPlate(
             shape = containerShape,
@@ -357,7 +357,7 @@ fun ChatInputBar(
             modifier = Modifier
                 .then(if (glass) Modifier.clip(containerShape) else Modifier)
                 .then(if (previewOnly) Modifier else Modifier.animateContentSize(tween(180)))
-                .then(if (expanded) Modifier.fillMaxHeight(0.70f) else Modifier)
+                .then(if (expanded) Modifier.fillMaxHeight(look.fraction("expanded")) else Modifier)
                 .padding(top = 4.dp)
                 // 只测量输入栏本体，不把悬浮式外部留白计入列表让位。
                 .onSizeChanged { size ->
@@ -383,12 +383,12 @@ fun ChatInputBar(
                         enabled = !isLoading && !previewOnly,
                         textStyle = editorStyle,
                         cursorBrush = SolidColor(caret),
-                        maxLines = if (expanded) Int.MAX_VALUE else 6,
+                        maxLines = if (expanded) Int.MAX_VALUE else look.n("lines"),
                         modifier = Modifier.weight(1f).then(if (expanded) Modifier.fillMaxHeight() else Modifier).testTag("chat-editor")
                             .focusRequester(focusRequester)
                             .onFocusChanged { hasFocus = it.isFocused }
                             .heightIn(min = 44.dp)
-                            .padding(start = 20.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                            .padding(start = look.n("inset").dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                         decorationBox = { inner ->
                             Box(propagateMinConstraints = true) {
                                 if (field.text.isEmpty()) Text(hint, Modifier.testTag("chat-editor-hint"),
@@ -403,7 +403,7 @@ fun ChatInputBar(
                         if (!plateDragged) expanded = !expanded
                     }, contentAlignment = Alignment.Center) {
                     Icon(if (expanded) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                        if (expanded) "收起输入栏" else "展开输入栏", Modifier.size(22.dp), tint = toolInk)
+                        if (expanded) "收起输入栏" else "展开输入栏", Modifier.size(22.dp*look.fraction("tool")), tint = look.ink("expand",toolInk))
                 }
             }
 
@@ -427,26 +427,26 @@ fun ChatInputBar(
                         .testTag("model-picker-button")
                         .semantics { contentDescription = "切换模型：${modelName.ifBlank { providerLabel }}" }
                         .inputAction(AppShapeTokens.CircleButton, !isLoading && !previewOnly) {
-                            if (!plateDragged) { feedbackView.selectionTick(); onPickModel() }
+                            if (!plateDragged) { if(tick) feedbackView.selectionTick(); onPickModel() }
                         }
                         .alpha(if (isLoading) 0.5f else 0.94f)
                 ) {
-                    ModelIcon(modelName = modelName, size = 20.dp, modifier = Modifier.testTag("model-button-content"), bare = true)
+                    ModelIcon(modelName = modelName, size = 20.dp*look.fraction("tool"), modifier = Modifier.testTag("model-button-content"), bare = true)
                 }
 
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(look.n("toolGap").dp))
 
                 ThinkingEffortButton(
                     enabled = !isLoading && !previewOnly,
                     thinkingEnabled = thinkingEnabled,
                     effort = thinkingEffort,
                     controlHeight = secondaryControlHeight,
-                    contentColor = (if (thinkingEnabled) accentInk else hintInk).copy(alpha = if (isLoading) 0.5f else 1f),
+                    contentColor = look.ink("effort",if (thinkingEnabled) accentInk else hintInk).copy(alpha = if (isLoading) 0.5f else 1f),
                     textShadow = inputShadow,
-                    onClick = { if (!plateDragged) { feedbackView.selectionTick(); onOpenThinkingSettings() } }
+                    onClick = { if (!plateDragged) { if(tick) feedbackView.selectionTick(); onOpenThinkingSettings() } }
                 )
 
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(look.n("toolGap").dp))
 
                 Box(Modifier.weight(1f)) {
                     if (statusLabel.isNotEmpty()) Text(
@@ -465,13 +465,13 @@ fun ChatInputBar(
                         modifier = Modifier.size(40.dp).testTag("attach-menu-button")
                             .inputAction(AppShapeTokens.CircleButton, canAttach && !previewOnly) {
                                 if (!plateDragged) {
-                                    feedbackView.selectionTick()
+                                    if(tick) feedbackView.selectionTick()
                                     attachmentMenu = true
                                 }
                             }
                             .alpha(if (canAttach) 1f else 0.38f)
                     ) {
-                        Icon(Icons.Default.Add, "添加附件", Modifier.size(24.dp).testTag("attach-button-content"), tint = toolInk)
+                        Icon(Icons.Default.Add, "添加附件", Modifier.size(24.dp*look.fraction("tool")).testTag("attach-button-content"), tint = look.ink("plus",toolInk))
                     }
                     DropdownMenu(
                         expanded = attachmentMenu,
@@ -562,7 +562,7 @@ private fun ThinkingEffortButton(
             Icon(
                 imageVector = IconThinking,
                 contentDescription = null,
-                modifier = Modifier.size(if (glass) 16.dp else 18.dp)
+                modifier = Modifier.size((if (glass) 16.dp else 18.dp)*LocalLook.current.fraction("tool"))
             )
             // 档名始终显示，包括关闭时。此前关闭态只有一个图标，
             // 既看不出当前是什么状态，点击区域也小得容易点偏
@@ -597,14 +597,15 @@ private fun SendButton(
     // Keep the action surface opaque even at full transmission. Preview disables clicks,
     // not the visual state of a populated draft.
     val colors = MaterialTheme.colorScheme
+    val look=LocalLook.current
     val container = when {
-        isLoading -> colors.error
-        canSend -> lerp(colors.primaryContainer, colors.primary, 0.16f)
+        isLoading -> look.ink("stop",colors.error)
+        canSend -> look.ink("send",lerp(colors.primaryContainer, colors.primary, 0.16f))
         else -> lerp(colors.surfaceContainerHigh, toolInk, 0.12f)
     }
     val content = when {
         isLoading -> colors.onError
-        canSend -> lerp(colors.onPrimaryContainer, toolInk, 0.55f)
+        canSend -> look.ink("arrow",lerp(colors.onPrimaryContainer, toolInk, 0.55f))
         else -> lerp(toolInk, container, 0.32f)
     }
 
@@ -628,7 +629,7 @@ private fun SendButton(
                     Icons.AutoMirrored.Filled.Send,
                     contentDescription = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_1214d633a448),
                     tint = content,
-                    modifier = Modifier.testTag("send-button-content").size(if (glass) 19.dp else 20.dp)
+                    modifier = Modifier.testTag("send-button-content").size((if (glass) 19.dp else 20.dp)*look.fraction("tool"))
                 )
             }
     }

@@ -36,10 +36,43 @@ enum class ThemePalette(
     BLUE("blue", "静蓝", 185f, Color(0xFF3C9CFC)),
     GREEN("green", "松绿", 105f, Color(0xFF4CAF50)),
     PURPLE("purple", "藤紫", 240f, Color(0xFF9C7CF4)),
-    ROSE("rose", "玫红", 310f, Color(0xFFF45C8C));
+    ROSE("rose", "玫红", 310f, Color(0xFFF45C8C)),
+    SKY("sky", "晴空蓝", 172f, Color(0xFF459EEA)),
+    SEA("sea", "深海蓝", 193f, Color(0xFF305CA6)),
+    ICE("ice", "冰川蓝", 162f, Color(0xFF60C3D8)),
+    INK("ink", "墨水蓝", 202f, Color(0xFF4857AC)),
+    MINT("mint", "薄荷青", 133f, Color(0xFF51CDAA)),
+    JADE("jade", "翡翠绿", 121f, Color(0xFF289963)),
+    TEAL("teal", "孔雀青", 149f, Color(0xFF159C9D)),
+    FOREST("forest", "森林绿", 94f, Color(0xFF498553)),
+    LILAC("lilac", "薰衣草", 232f, Color(0xFF9984DD)),
+    NEBULA("nebula", "星云紫", 222f, Color(0xFF7165DA)),
+    DUSK("dusk", "暮光紫", 251f, Color(0xFF9C60CA)),
+    GRAPE("grape", "葡萄紫", 264f, Color(0xFFAD43B4)),
+    PEACH("peach", "蜜桃橙", -12f, Color(0xFFEF9168)),
+    AMBER("amber", "琥珀金", 11f, Color(0xFFE2AA26)),
+    CORAL("coral", "珊瑚红", -28f, Color(0xFFEA6563)),
+    SUNSET("sunset", "落日橙", -18f, Color(0xFFF57645)),
+    SAKURA("sakura", "樱花粉", 319f, Color(0xFFEC95AF)),
+    PINK("pink", "蔷薇粉", 301f, Color(0xFFDB538F)),
+    BERRY("berry", "莓果红", 325f, Color(0xFFB23657)),
+    BLUSH("blush", "烟粉", 314f, Color(0xFFC28F9F)),
+    FOG("fog", "雾霾蓝", 179f, Color(0xFF7592B1)),
+    SAGE("sage", "鼠尾草", 77f, Color(0xFF8EA788)),
+    LATTE("latte", "奶咖", -5f, Color(0xFFBD9274)),
+    MOON("moon", "月岩灰", 199f, Color(0xFF858895));
 
-    open fun light(): ColorScheme = LightColors.shiftHue(hueShift)
-    open fun dark(): ColorScheme = DarkColors.shiftHue(hueShift)
+    private fun scheme(base: ColorScheme): ColorScheme {
+        val saturation = when (this) {
+            MOON -> .16f
+            FOG, SAGE, BLUSH -> .38f
+            LATTE, FOREST, INK, SAKURA, LILAC, ICE, PEACH -> .65f
+            else -> 1f
+        }
+        return base.shiftHue(hueShift, saturation)
+    }
+    open fun light(): ColorScheme = scheme(LightColors)
+    open fun dark(): ColorScheme = scheme(DarkColors)
 
     companion object {
         /**
@@ -62,9 +95,14 @@ enum class ThemePalette(
  * error 系不参与旋转——错误状态必须始终是红色，这是跨应用的通用约定，
  * 把它转成绿色会造成误解。
  */
-private fun ColorScheme.shiftHue(degrees: Float): ColorScheme {
+private fun ColorScheme.shiftHue(degrees: Float, saturation: Float = 1f): ColorScheme {
     if (degrees == 0f) return this
-    fun Color.s() = shiftColorHue(this, degrees)
+    fun Color.s(): Color {
+        val shifted = shiftColorHue(this, degrees)
+        if (saturation == 1f) return shifted
+        val gray = shifted.red * .299f + shifted.green * .587f + shifted.blue * .114f
+        return androidx.compose.ui.graphics.lerp(Color(gray, gray, gray, alpha), shifted, saturation)
+    }
     return copy(
         primary = primary.s(),
         onPrimary = onPrimary.s(),

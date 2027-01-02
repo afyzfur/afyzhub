@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import com.afyzfur.afyzhub.ui.theme.*
+
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -95,7 +97,7 @@ internal class ReplySpeech(private val context: Context) {
 /** Keep the version switch intact at the right edge, even when it needs its own line. */
 @Composable
 private fun ReplyControls(content: @Composable () -> Unit) {
-    Layout(content = content, modifier = Modifier.fillMaxWidth().padding(top = 2.dp).testTag("reply-actions")) { children, constraints ->
+    Layout(content = content, modifier = Modifier.fillMaxWidth().padding(top = LocalLook.current.n("actionsGap").dp).testTag("reply-actions")) { children, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val buttons = children.first().measure(loose)
         val versions = children.getOrNull(1)?.measure(loose)
@@ -125,12 +127,16 @@ internal fun ReplyActions(message: Message, options: MessageDisplayOptions, busy
     var error by remember(message.id) { mutableStateOf<String?>(null) }
     val playing = speech.speaking == message.id
     val colors = MaterialTheme.colorScheme
+    val look = LocalLook.current
+    val actionColor = look.ink(if(message.isFromUser) "userAction" else "action",colors.onSurfaceVariant)
+    var overflow by remember(message.id) { mutableStateOf(false) }
+    val hidden = listOf("copy","retry","speech","translate").any { !look.on(it) }
     @Composable fun action(icon: ImageVector, label: String, enabled: Boolean = true, active: Boolean = false, click: () -> Unit) {
         IconButton(onClick = click, enabled = enabled, modifier = Modifier.size(40.dp)) {
             Icon(icon, label, Modifier.size(20.dp), tint = when {
                 !enabled -> colors.onSurfaceVariant.copy(alpha = 0.38f)
                 active -> colors.primary
-                else -> colors.onSurfaceVariant
+                else -> actionColor
             })
         }
     }
@@ -141,13 +147,13 @@ internal fun ReplyActions(message: Message, options: MessageDisplayOptions, busy
         return
     }
     ReplyControls {
-        FlowRow(Modifier.testTag("reply-buttons")) {
-            action(Icons.Outlined.ContentCopy, "复制正文", body.isNotBlank()) { clipboard.setText(AnnotatedString(body)) }
-            action(Icons.Outlined.Refresh, "重新生成", !busy && message.parentId != null) { speech.stop(); regenerate(message.id) }
-            action(if (playing) Icons.Outlined.Stop else Icons.Outlined.VolumeUp, if (playing) "停止朗读" else "朗读", body.isNotBlank(), playing) {
+        FlowRow(Modifier.testTag("reply-buttons"),horizontalArrangement=Arrangement.spacedBy(look.n("actionGap").dp)) {
+            if(look.on("copy") || overflow) action(Icons.Outlined.ContentCopy, "复制正文", body.isNotBlank()) { clipboard.setText(AnnotatedString(body)) }
+            if(look.on("retry") || overflow) action(Icons.Outlined.Refresh, "重新生成", !busy && message.parentId != null) { speech.stop(); regenerate(message.id) }
+            if(look.on("speech") || overflow) action(if (playing) Icons.Outlined.Stop else Icons.Outlined.VolumeUp, if (playing) "停止朗读" else "朗读", body.isNotBlank(), playing) {
                 speech.toggle(message.id, body)
             }
-            action(Icons.Outlined.Translate, "翻译", !translating && body.isNotBlank(), visible) {
+            if(look.on("translate") || overflow) action(Icons.Outlined.Translate, "翻译", !translating && body.isNotBlank(), visible) {
                 if (result != null) visible = !visible else {
                     error = null
                     translating = true
@@ -159,7 +165,10 @@ internal fun ReplyActions(message: Message, options: MessageDisplayOptions, busy
                     }
                 }
             }
-            action(Icons.Outlined.MoreHoriz, "更多操作", !busy) { more(message) }
+            action(Icons.Outlined.MoreHoriz, "更多操作", !busy) {
+                if(hidden && !overflow) overflow=true else { overflow=false; more(message) }
+            }
+            if (overflow) TextButton(onClick={ overflow=false }) { Text("收起") }
         }
         val versions = message.versions
         val index = versions.indexOf(message.id)

@@ -295,6 +295,7 @@ private fun ConversationRow(
 ) {
     var showSheet by remember { mutableStateOf(false) }
     var reading by remember { mutableStateOf(false) }
+    val look = com.afyzfur.afyzhub.ui.theme.LocalLook.current
     val fullSummary = conversation.note?.takeIf { it.isNotBlank() }
         ?: conversation.summary?.takeIf { it.isNotBlank() } ?: conversation.lastMessage.orEmpty()
     if (reading) ConversationTextDialog(conversation.title, previewOf(fullSummary), onDismiss = { reading = false })
@@ -302,8 +303,8 @@ private fun ConversationRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(AppShapeTokens.DrawerRow)
+            .padding(horizontal = 16.dp, vertical = (look.n("drawerGap")/2f).dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(look.n("drawerCorner").dp))
             .background(
                 if (selected) MaterialTheme.colorScheme.secondaryContainer
                 else MaterialTheme.colorScheme.surfaceContainerLowest
@@ -314,7 +315,7 @@ private fun ConversationRow(
                 onLongClick = { showSheet = true }
             )
             .heightIn(min = 48.dp)
-            .padding(horizontal = 17.dp, vertical = 11.dp)
+            .padding(horizontal = look.n("drawerX").dp, vertical = look.n("drawerY").dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (conversation.pinned) {
@@ -328,7 +329,7 @@ private fun ConversationRow(
             Text(
                 text = com.afyzfur.afyzhub.domain.usecase.limitConversationText(conversation.title, 15),
                 style = MaterialTheme.typography.titleMedium,
-                fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                fontSize = look.n("drawerTitle").sp, lineHeight = (look.n("drawerTitle")+8).sp, fontWeight = FontWeight.SemiBold,
                 color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                 maxLines = if (selected) Int.MAX_VALUE else 1,
                 softWrap = selected,
@@ -339,12 +340,12 @@ private fun ConversationRow(
         val previewSource = conversation.note?.takeIf { it.isNotBlank() }
             ?: conversation.summary?.takeIf { it.isNotBlank() }
             ?: conversation.lastMessage
-        previewSource?.let { raw ->
+        previewSource?.takeIf { look.on("drawerSummary") }?.let { raw ->
             val summary = remember(raw) { com.afyzfur.afyzhub.domain.usecase.limitConversationText(previewOf(raw), 30) }
             Spacer(Modifier.height(3.dp))
             Text(
                 text = summary,
-                style = MaterialTheme.typography.bodySmall, fontSize = 13.sp,
+                style = MaterialTheme.typography.bodySmall, fontSize = look.n("drawerNote").sp,lineHeight=(look.n("drawerNote")+7).sp,
                 color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = if (selected) Int.MAX_VALUE else 1,
                 softWrap = selected,

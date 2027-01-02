@@ -77,7 +77,7 @@ internal fun AnimatedThinkingEffortSelector(
     val view = LocalView.current
     val state = remember { ThinkingEffortControlState(current) }
     val onChange by rememberUpdatedState(onEffortChange)
-    val canTick by rememberUpdatedState(feedbackEnabled)
+    val canTick by rememberUpdatedState(feedbackEnabled && com.afyzfur.afyzhub.ui.theme.LocalLook.current.on("thinkTick"))
     val grip = androidx.compose.animation.core.animateFloatAsState(
         if (enabled && state.followingDrag) 1f else 0f,
         androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 620f), label = "effort-grip")

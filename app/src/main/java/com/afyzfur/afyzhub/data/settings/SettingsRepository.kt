@@ -43,6 +43,17 @@ class SettingsRepository(
     scope: CoroutineScope
 ) : SettingsProvider, UiSettingsAccess by UiSettingsStore(dataStore, scope),
     ParameterGroupsAccess by ParameterGroupsStore(dataStore) {
+    fun editStudioAsync(change: (Studio) -> Studio) {
+        studioScope.launch { editStudio(change) }
+    }
+    private val studioScope = scope
+
+    internal suspend fun editStudio(change: (Studio) -> Studio) {
+        dataStore.edit { prefs ->
+            prefs[studioKey] = change(readStudio(prefs[studioKey])).encode()
+        }
+    }
+
     val credentialsUnavailable: StateFlow<Boolean> =
         (dataStore as? EncryptedPreferencesStore)?.credentialsUnavailable
             ?: kotlinx.coroutines.flow.MutableStateFlow(false)

@@ -123,6 +123,7 @@ class ChatHostViewModel(
     fun deleteConversation(conversationId: Long) {
         viewModelScope.launch {
             repository.deleteConversation(conversationId)
+            settingsRepository.editStudio { it.copy(sessions = it.sessions - conversationId) }
             // 删掉的正是当前会话时退回空白新会话，避免停留在已不存在的会话上
             if (_currentConversationId.value == conversationId) {
                 _currentConversationId.value = null

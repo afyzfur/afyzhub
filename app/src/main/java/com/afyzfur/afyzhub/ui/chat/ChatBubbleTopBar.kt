@@ -1,5 +1,8 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import com.afyzfur.afyzhub.ui.theme.*
+import androidx.compose.ui.unit.sp
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -46,17 +49,22 @@ internal fun ChatBubbleTopBar(
     val glass = LocalGlassEnabled.current
     val colors = MaterialTheme.colorScheme
     val backdropLimit = if (transparent) 2f else 1f
-    val description = remember(summary) {
-        summary?.takeIf { it.isNotBlank() }?.let { previewOf(it) }
+    val look = LocalLook.current
+    val see = if(transparent) look.fraction("topSee") else 0f
+    val cover = if(transparent) .82f * (1f-see)/.51f else 1f
+    val description = remember(summary,look.on("summary")) {
+        summary?.takeIf { look.on("summary") && it.isNotBlank() }?.let { previewOf(it) }
             ?.takeUnless { it.isBlank() || it == THINKING_PREVIEW }
     }
-    val titleStyle = if (description == null) MaterialTheme.typography.titleMedium
-        else MaterialTheme.typography.titleSmall
-    val summaryStyle = MaterialTheme.typography.bodySmall
+    val titleBase = if (description == null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
+    val titleSize = look.n("titleSize")
+    val titleStyle = if (titleSize==0) titleBase else titleBase.copy(fontSize=titleSize.coerceAtLeast(10).sp,lineHeight=(titleSize.coerceAtLeast(10)+6).sp)
+    val summaryStyle = MaterialTheme.typography.bodySmall.copy(fontSize=look.n("summarySize").sp,lineHeight=(look.n("summarySize")+7).sp)
+    val gap = look.n("titleGap").dp
     val height = with(LocalDensity.current) {
         val lines = titleStyle.lineHeight.toDp() + if (description == null) 16.dp
-            else summaryStyle.lineHeight.toDp() + 12.dp
-        maxOf(48.dp, lines)
+            else summaryStyle.lineHeight.toDp() + 12.dp + gap
+        maxOf(look.n("topSize").dp, lines)
     }
     Box(
         modifier.fillMaxWidth()
@@ -66,18 +74,18 @@ internal fun ChatBubbleTopBar(
         Row(
             Modifier.fillMaxWidth()
                 .testTag("chat-top-bubbles")
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = look.n("topX").dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(look.n("topGap").dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
         var drawerDragged by remember { mutableStateOf(false) }
         GlassPlate(
-            shape = AppShapeTokens.CircleButton, transparency = if (transparent) 0.49f else 0f,
+            shape = AppShapeTokens.CircleButton, transparency = see,
             modifier = Modifier.size(height).testTag("chat-drawer-bubble"),
             compactTop = true, sourceLimit = backdropLimit, interactionEnabled = !previewOnly, dragLimit = 8.dp,
             onContactChange = { if (it) drawerDragged = false }, onDrag = { drawerDragged = true },
             action = Modifier.then(if (glass) Modifier else Modifier.clip(AppShapeTokens.CircleButton)
-                .background(colors.surfaceContainerHigh.copy(alpha = if (transparent) 0.82f else 1f)))
+                .background(colors.surfaceContainerHigh.copy(alpha = cover.coerceAtMost(1f))))
                 .clickable(interactionSource = remember { MutableInteractionSource() },
                     indication = if (glass) null else ripple(), enabled = !previewOnly,
                     role = Role.Button) { if (!glass || !drawerDragged) onOpenDrawer() }
@@ -87,12 +95,12 @@ internal fun ChatBubbleTopBar(
         }
         var titleDragged by remember { mutableStateOf(false) }
         GlassPlate(
-            shape = AppShapeTokens.Pill, transparency = if (transparent) 0.49f else 0f,
+            shape = AppShapeTokens.Pill, transparency = see,
             modifier = Modifier.weight(1f).height(height).testTag("chat-title-bubble"),
             compactTop = true, sourceLimit = backdropLimit, interactionEnabled = !previewOnly, dragLimit = 8.dp,
             onContactChange = { if (it) titleDragged = false }, onDrag = { titleDragged = true },
             action = Modifier.then(if (glass) Modifier else Modifier.clip(AppShapeTokens.Pill)
-                .background(colors.surfaceContainerHigh.copy(alpha = if (transparent) 0.82f else 1f)))
+                .background(colors.surfaceContainerHigh.copy(alpha = cover.coerceAtMost(1f))))
                 .clickable(interactionSource = remember { MutableInteractionSource() },
                     indication = if (glass) null else ripple(), enabled = !previewOnly && (!title.isNullOrBlank() || description != null),
                     role = Role.Button) { if (!glass || !titleDragged) onReadTitle() }
@@ -104,13 +112,14 @@ internal fun ChatBubbleTopBar(
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 key(conversationId, title) {
                     Text(title?.takeIf { it.isNotBlank() } ?: "AfyzHub",
-                        style = titleStyle, fontWeight = FontWeight.SemiBold, color = colors.onSurface,
+                        style = titleStyle, fontWeight = FontWeight.SemiBold, color = look.ink("titleInk",colors.onSurface),
                         maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
                         modifier = Modifier.testTag("chat-top-title").horizontalScroll(rememberScrollState()))
                 }
                 if (description != null) {
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(gap))
                     key(conversationId, description) {
-                        Text(description, style = summaryStyle, color = colors.onSurfaceVariant,
+                        Text(description, style = summaryStyle, color = look.ink("summaryInk",colors.onSurfaceVariant),
                             maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
                             modifier = Modifier.testTag("chat-top-summary").horizontalScroll(rememberScrollState()))
                     }

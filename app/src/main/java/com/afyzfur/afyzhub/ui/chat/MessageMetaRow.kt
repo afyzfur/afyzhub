@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import com.afyzfur.afyzhub.ui.theme.*
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,12 +22,25 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-internal fun MessageTime(createdAt: Long, modifier: Modifier) {
-    val time = remember(createdAt) {
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(createdAt))
+internal fun MessageTime(createdAt: Long, modifier: Modifier, user:Boolean=false) {
+    val look = LocalLook.current
+    val format = look["date"]
+    if (format=="隐藏") return
+    val today = java.time.LocalDate.now()
+    val time = remember(createdAt,format,today) {
+        val day = java.time.Instant.ofEpochMilli(createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        val pattern = when(format) {
+            "完整无秒" -> "yyyy-MM-dd HH:mm"
+            "月日时分" -> "MM-dd HH:mm"
+            "时分" -> "HH:mm"
+            "时分秒" -> "HH:mm:ss"
+            "智能" -> when(day) { today -> "'今天' HH:mm"; today.minusDays(1) -> "'昨天' HH:mm"; else -> "yyyy-MM-dd HH:mm" }
+            else -> "yyyy-MM-dd HH:mm:ss"
+        }
+        SimpleDateFormat(pattern, Locale.getDefault()).format(Date(createdAt))
     }
-    Text(time, modifier, fontSize = 12.sp, lineHeight = 16.sp,
-        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(time, modifier, fontSize = look.n("timeSize").sp, lineHeight = (look.n("timeSize")+4).sp,
+        style = MaterialTheme.typography.labelSmall, color = look.ink(if(user) "userTime" else "aiTime",MaterialTheme.colorScheme.onSurfaceVariant))
 }
 
 private fun decimal(n: Double) = String.format(Locale.ROOT, "%.1f", n).removeSuffix(".0")
@@ -45,25 +60,31 @@ private fun formatReplyLatency(millis: Long): String = when {
 
 @Composable
 internal fun ReplyStats(message: Message, options: MessageDisplayOptions, modifier: Modifier = Modifier) {
-    val metrics = remember(message, options) {
+    val look = LocalLook.current
+    val metrics = remember(message, options,look) {
+        fun count(value:Int) = if(look.on("compact")) compactCount(value) else value.toString()
         buildList {
             if (options.showTokenUsage) {
-                message.promptTokens?.takeIf { it >= 0 }?.let { add("↑${compactCount(it)}") }
-                message.completionTokens?.takeIf { it >= 0 }?.let { add("↓${compactCount(it)}") }
+                if(look.on("prompt")) message.promptTokens?.takeIf { it >= 0 }?.let { add("↑${count(it)}") }
+                if(look.on("output")) message.completionTokens?.takeIf { it >= 0 }?.let { add("↓${count(it)}") }
             }
             if (options.showSpeed) message.tokensPerSecond?.let { add("${decimal(it)} tok/s") }
             if (options.showLatency) message.latencyMs?.takeIf { it >= 0 }?.let { add(formatReplyLatency(it)) }
-            if (options.showTokenUsage) addAll(cacheReadings(message.cachedTokens, message.promptTokens))
+            if (options.showTokenUsage) {
+                val cache = cacheReadings(message.cachedTokens,message.promptTokens)
+                if(look.on("cache")) add(message.cachedTokens?.takeIf { it>=0 }?.let { "缓存 ${count(it)}" } ?: cache.first())
+                if(look.on("hit")) add(cache.last())
+            }
         }
     }
     if (metrics.isEmpty()) return
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    val ink = look.ink("stats",MaterialTheme.colorScheme.onSurfaceVariant)
     // Match the left ink edge of the 20 dp icon inside its 40 dp tap target.
     Layout(modifier = modifier.fillMaxWidth().padding(horizontal = 10.dp).testTag("reply-stats"), content = {
         metrics.forEachIndexed { i, item ->
             if (i > 0) Canvas(Modifier.size(10.dp, 2.dp)) { drawCircle(ink.copy(alpha = 0.48f)) }
             Text(item, color = ink.copy(alpha = 0.84f), style = MaterialTheme.typography.labelSmall,
-                fontSize = 11.sp, lineHeight = 15.sp, softWrap = false)
+                fontSize = look.n("statsSize").sp, lineHeight = (look.n("statsSize")+4).sp, softWrap = false)
         }
     }) { children, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)

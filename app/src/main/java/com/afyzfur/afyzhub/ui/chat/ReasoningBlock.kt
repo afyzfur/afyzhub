@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import com.afyzfur.afyzhub.ui.theme.*
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
@@ -63,7 +65,7 @@ fun ReasoningBlock(
         color = if (bubbleStyle == BubbleStyle.PLAIN) {
             androidx.compose.ui.graphics.Color.Transparent
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = opacity.coerceIn(0f, 1f))
+            LocalLook.current.ink("thinkBg",MaterialTheme.colorScheme.surfaceContainerHigh).copy(alpha = opacity.coerceIn(0f, 1f))
         },
         shape = if (bubbleStyle == BubbleStyle.PLAIN) {
             RectangleShape
@@ -112,9 +114,9 @@ fun ReasoningBlock(
             AnimatedVisibility(visible = expanded) {
                 Text(
                     text = reasoning,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = lookStyle("think",MaterialTheme.typography.bodySmall),
                     // 思考过程用弱化的颜色，与正式回答区分主次
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = LocalLook.current.ink("thinkInk",MaterialTheme.colorScheme.onSurfaceVariant),
                     modifier = Modifier.padding(
                         start = 16.dp,
                         end = 16.dp,

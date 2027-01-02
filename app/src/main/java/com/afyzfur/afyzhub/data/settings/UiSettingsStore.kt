@@ -136,7 +136,7 @@ internal class UiSettingsStore(private val dataStore: DataStore<Preferences>, sc
                 infoOpacity = (prefs[infoOpacityKey] ?: 1f).coerceIn(0f, 1f),
                 imageVersion = prefs[imageVersionKey] ?: 0L
             )
-        )
+        ).withStudio(readStudio(prefs[studioKey]))
     }
 
     /**
@@ -151,7 +151,10 @@ internal class UiSettingsStore(private val dataStore: DataStore<Preferences>, sc
     )
 
     override suspend fun setColorMode(mode: ColorMode) {
-        dataStore.edit { it[colorModeKey] = mode.id }
+        dataStore.edit { prefs ->
+            prefs[colorModeKey] = mode.id
+            prefs[studioKey]?.let { raw -> prefs[studioKey] = readStudio(raw).change(null,remove=setOf("mode")).encode() }
+        }
     }
 
     override suspend fun setDynamicColor(enabled: Boolean) {

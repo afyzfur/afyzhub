@@ -333,7 +333,9 @@ data class UiPreferences(
      * 关闭时按配置顺序取前若干条，行为可预期；开启时同一份配置
      * 每次展示不同组合，适合候选池较大的情况。
      */
-    val shufflePrompts: Boolean = true
+    val shufflePrompts: Boolean = true,
+    val studio: Studio = Studio(),
+    val look: Look = Look()
 )
 
 /**

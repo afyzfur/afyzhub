@@ -1,0 +1,274 @@
+package com.afyzfur.afyzhub.ui.settings
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.afyzfur.afyzhub.data.image.ImageStore
+import com.afyzfur.afyzhub.data.repository.ChatRepository
+import com.afyzfur.afyzhub.data.settings.*
+import com.afyzfur.afyzhub.domain.model.ConversationItem
+import com.afyzfur.afyzhub.ui.theme.*
+import kotlinx.coroutines.*
+import kotlin.math.roundToInt
+
+@Composable
+internal fun conversationList():List<ConversationItem> {
+    val flow=remember { org.koin.java.KoinJavaComponent.get<ChatRepository>(ChatRepository::class.java).getConversationItems() }
+    return flow.collectAsState(initial=emptyList()).value
+}
+
+@Composable
+internal fun SessionLook(id:Long,repo:SettingsRepository,prefs:UiPreferences,back:()->Unit) {
+    val name=conversationList().firstOrNull { it.id==id }?.title ?: "会话 $id"
+    var page by rememberSaveable(id) { mutableStateOf<String?>(null) }
+    BackHandler(page!=null) { page=null }
+    if(page==null) AppearanceHomeScreen(back,{ page=it.id },prefs,id,name)
+    else StudioPage(AppearanceSection.fromId(page),repo,prefs,id,{},name) { page=null }
+}
+
+@Composable
+internal fun Options(items:List<String>,selected:String="",label:(String)->String={it},choose:(String)->Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        items.forEach { item -> FilterChip(item==selected,{choose(item)},label={Text(label(item))},shape=RoundedCornerShape(16.dp)) }
+    }
+}
+
+@Composable
+internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:UiPreferences,id:Long?,open:(Long)->Unit,name:String?=null,back:()->Unit) {
+    val scope=rememberCoroutineScope()
+    val context=LocalContext.current
+    val actualDark=LocalLook.current.dark
+    var dark by rememberSaveable { mutableStateOf(actualDark) }
+    var forced by rememberSaveable { mutableStateOf(false) }
+    val previewDark=if(forced) dark else actualDark
+    val side=if(previewDark) "dark." else "light."
+    val stored=remember(prefs,id,previewDark) { prefs.resolve(id,previewDark) }
+    var draft by remember { mutableStateOf<Fields>(emptyMap()) }
+    var target by remember { mutableStateOf(section.id) }
+    val sample=remember(stored,draft) { prefs.resolve(id,previewDark,draft) }
+    var color by remember { mutableStateOf<Field?>(null) }
+    var shown by rememberSaveable { mutableStateOf(true) }
+    var notice by remember { mutableStateOf("") }
+    var replay by remember { mutableIntStateOf(0) }
+    val state=prefs.studio
+    val group=section.id
+    val local=id!=null
+    val controls=fields.filter { it.group==group && (!local || it.local) }
+    fun commit(add:Fields,remove:Set<String> = emptySet()) {
+        val allowed=add.filterKeys { !local || schema[it]?.local==true }
+        repo.editStudioAsync { it.change(id,allowed,remove) }
+        draft=emptyMap()
+    }
+    fun reset(keys:Set<String>) {
+        if(local) commit(emptyMap(),keys) else commit(defaults.filterKeys { it in keys })
+    }
+    fun set(key:String,value:String) {
+        val updates=mutableMapOf(key to value)
+        if(key.endsWith(".palette")) updates[side+"dynamic"]="0"
+        if(key=="mode") forced=false
+        if(key=="clear" && value=="0") updates["deep"]="0"
+        if(key=="deep" && value=="1") updates["clear"]="1"
+        commit(updates)
+    }
+    var imageKey by rememberSaveable { mutableStateOf("") }
+    var crop by remember { mutableStateOf(false) }
+    fun purpose()=when(imageKey) { "userImage" -> ImageStore.Purpose.USER_AVATAR; "aiImage" -> ImageStore.Purpose.ASSISTANT_AVATAR; else -> ImageStore.Purpose.CHAT_BACKGROUND }
+    fun image(result:ImageStore.Result) {
+        when(result) {
+            is ImageStore.Result.Failure -> notice=result.reason
+            is ImageStore.Result.Success -> commit(if(imageKey.endsWith("wall")) mapOf(imageKey to result.path,imageKey.replace("wall","bg") to "图片") else mapOf(imageKey to result.path))
+        }
+    }
+    val pickImage=rememberLauncherForActivityResult(GetContent()) { uri -> if(uri!=null) scope.launch { image(ImageStore(context).save(uri,purpose())) } }
+    if(crop) ImageCropDialog(stored.look[imageKey],0L,{a,b,c,d ->
+        crop=false;scope.launch { image(ImageStore(context).crop(purpose(),a,b,c,d,stored.look[imageKey])) }
+    },{crop=false})
+    val pickFont=rememberLauncherForActivityResult(OpenDocument()) { uri -> if(uri!=null) scope.launch {
+        try {
+            val font=withContext(Dispatchers.IO) { importFont(context,uri) }
+            repo.editStudio { it.copy(fonts=it.fonts+font) }; notice="已导入 ${font.second}，请在对应区域选择"
+        } catch(e:Exception) { notice="字体未导入：${e.message}" }
+    } }
+    val action=if(local) "跟随全局" else "恢复默认"
+    var confirm by remember { mutableStateOf<String?>(null) }
+    confirm?.let { operation ->
+        val used=state.uses(operation)
+        AlertDialog(onDismissRequest={confirm=null},title={Text(when(operation) {
+            "reset" -> if(local) "此会话全部跟随全局？" else "重置全部全局外观？"
+            "group" -> "${section.title} · $action？"
+            else -> if(used) "字体仍被引用，不能删除" else "删除 ${state.fonts[operation]}？"
+        })},text={ Text(if(used) "请先更换全局、独立会话及已保存方案中的字体。" else "不会修改聊天、模型或已存主题方案。") },confirmButton={
+            if(!used) TextButton(onClick={
+                confirm=null
+                when(operation) {
+                    "reset" -> reset(schema.keys)
+                    "group" -> reset(controls.map { it.key }.toSet())
+                    else -> scope.launch {
+                        repo.editStudio { check(!it.uses(operation));it.copy(fonts=it.fonts-operation) }
+                        withContext(Dispatchers.IO) { java.io.File(operation).delete() }
+                    }
+                }
+            }) { Text("确认") }
+        },dismissButton={TextButton(onClick={confirm=null}) { Text("取消") }})
+    }
+    Surface(color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            SettingsPageHeader(if(local) "$name · ${section.title}" else section.title,back)
+            if(local) Text("仅此会话 · 未单独设置的项目跟随全局",Modifier.padding(horizontal=20.dp),style=MaterialTheme.typography.bodySmall)
+            if(controls.isNotEmpty()) {
+                if(shown) StudioPreview(sample,target)
+                Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                    TextButton(onClick={shown=!shown}) { Text(if(shown) "收起预览" else "展开预览") }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick={confirm="group"}) { Text("本类$action") }
+                }
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                if(notice.isNotEmpty()) Text(notice,color=MaterialTheme.colorScheme.primary)
+                when(group) {
+                    "sessions" -> {
+                        val list=conversationList().sortedByDescending { it.id in state.sessions }
+                        if(list.isEmpty()) Text("暂无会话")
+                        for(item in list) ListItem(headlineContent={Text(item.title)},supportingContent={ Text(state.sessions[item.id]?.let { "独立 ${it.size} 项" } ?: "跟随全局") },modifier=Modifier.clickable { open(item.id) })
+                    }
+                    "plans","transfer" -> PlanPanel(group,repo,stored,id)
+                    "reset" -> Button(onClick={confirm="reset"}) { Text(if(local) "此会话全部跟随全局" else "恢复全部全局外观") }
+                    "colors","inks","background" -> {
+                        Options(listOf("浅色","深色"),if(previewDark) "深色" else "浅色") { dark=it=="深色";forced=true }
+                        if(group=="colors") {
+                            Text("区域自选颜色优先，其次为 Android 12+ 动态色，最后为内置配色。选择配色自动关闭该侧动态色。",style=MaterialTheme.typography.bodySmall)
+                            TextButton(onClick={
+                                val other=if(previewDark) "light." else "dark."
+                                commit(fields.filter { it.key.startsWith(side) && it.group in setOf("colors","inks") }.associate { other+it.key.removePrefix(side) to stored.look[it.key] })
+                            }) { Text("复制此侧配色到另一侧") }
+                        }
+                        if(group=="background") {
+                            val gradients=if(previewDark) listOf("#FF171B2F" to "#FF392C43","#FF102D2F" to "#FF182625","#FF322421" to "#FF201F26") else listOf("#FFE8F0FF" to "#FFFFEDF6","#FFEDFAEB" to "#FFE1F4F9","#FFFFEADD" to "#FFF4F3FE")
+                            val labels=listOf("暮光","青岚","暖霞")
+                            Options(labels) { val pair=gradients[labels.indexOf(it)];commit(mapOf(side+"bg" to "线性渐变",side+"start" to pair.first,side+"end" to pair.second,side+"middle" to "")) }
+                            if(previewDark) Options(listOf("纯黑","近黑","深灰","柔灰")) { commit(mapOf("black" to mapOf("纯黑" to "0","近黑" to "10","深灰" to "24","柔灰" to "38").getValue(it),"dark.page" to "")) }
+                        }
+                    }
+                    "type" -> {
+                        Options(readingStyles.keys.toList()) { commit(readingStyles.getValue(it)) }
+                        TextButton(onClick={pickFont.launch(arrayOf("*/*"))}) { Text("导入 TTF / OTF · 最大 24 MB") }
+                        Text("中文缺字由系统回退。选择字体即可在上方预览。",style=MaterialTheme.typography.bodySmall)
+                        state.fonts.forEach { (path,label) ->
+                            Row(verticalAlignment=Alignment.CenterVertically) {
+                                LookTheme(stored.look.copy(values=stored.look.values+("font" to path))) {
+                                    Text("$label · 中文 Aa 0123，。",Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+                                }
+                                TextButton(onClick={confirm=path}) { Text("删除") }
+                            }
+                        }
+                    }
+                    "messages" -> for(prefix in listOf("user","ai")) {
+                        Text(if(prefix=="user") "用户气泡" else "AI 气泡")
+                        val shapes=listOf("默认圆润","小圆角","大圆角","轻直角","非对称","纯文字")
+                        Options(shapes) {
+                            commit(mapOf(prefix+"Bubble" to if(it=="纯文字") "0" else "1",prefix+"Mirror" to if(it=="非对称") "1" else "0",prefix+"Corner" to listOf(20,10,30,3,20,20)[shapes.indexOf(it)].toString()))
+                        }
+                    }
+                    "layout" -> Options(densities.keys.toList(),densities.entries.firstOrNull { e -> e.value.all { stored.look[it.key]==it.value } }?.key ?: "自定义") { commit(densities.getValue(it)) }
+                    "motion" -> {
+                        Options(listOf("快速","标准","舒缓")) { set("speed",when(it){"快速"->"145";"标准"->"100";else->"70"}) }
+                        TextButton(onClick={replay++}) { Text("重播示例") }
+                        key(replay) { MotionSample(sample.look) }
+                    }
+                }
+                val shared=when(group) {
+                    "messages" -> listOf("userInk","userPlate","aiInk","aiPlate","userAlpha","aiAlpha")
+                    "input" -> listOf("titleInk","summaryInk","editInk","hint","cursor","handle","selection","effort","plus","expand","send","arrow","stop","inputBg")
+                    else -> emptyList()
+                }.map { schema.getValue(if(it.endsWith("Alpha")) it else side+it) }
+                for(field in controls+shared) key(field.key) {
+                    val k=field.key
+                    if((k.contains('.') && !k.startsWith(side)) || (k=="black" && !previewDark)) return@key
+                    if(group=="inks") when(k.removePrefix(side)) {
+                        "page" -> SettingsCategoryTitle("基础界面")
+                        "userInk" -> SettingsCategoryTitle("消息与信息")
+                        "heading" -> SettingsCategoryTitle("Markdown 与内容")
+                        "editInk" -> SettingsCategoryTitle("顶栏与输入")
+                    }
+                    val value=sample.look[k]
+                    val own=k in state.overrides(id)
+                    val customized=if(local) own else value!=field.initial
+                    Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainerLowest,modifier=Modifier.fillMaxWidth().testTag("look-$k")) {
+                        Column(Modifier.padding(horizontal=14.dp,vertical=6.dp)) {
+                            Row(verticalAlignment=Alignment.CenterVertically) {
+                                Text(field.title+(if(field.range!=null) " · $value" else "")+if(local && own) " · 独立" else "",Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
+                                if(customized) TextButton(onClick={reset(setOf(k))}) { Text(if(local) "跟随" else "重置") }
+                                if(field.kind=="flag") Switch(value=="1",{set(k,if(it) "1" else "0")})
+                                if(field.kind=="color") TextButton(onClick={color=field}) {
+                                    hexColor(value)?.let { Swatch(it) {color=field} };Text(value.ifBlank { "跟随主题" })
+                                }
+                            }
+                            when(field.kind) {
+                                "number" -> {
+                                    val r=checkNotNull(field.range)
+                                    Slider(value.toFloat(),{ raw ->
+                                        val number=raw.roundToInt().let { if(k.endsWith("Width") && k!="drawerWidth" && it in 1..159) (if(it<80) 0 else 160) else if(k=="titleSize" && it in 1..9) (if(it<5) 0 else 10) else it }
+                                        target=k;draft=mapOf(k to number.toString())
+                                    },valueRange=r.first.toFloat()..r.last.toFloat(),onValueChangeFinished={draft[k]?.let {set(k,it)}})
+                                }
+                                "pick" -> Options(field.choices,value,{ labels[it] ?: it }) { set(k,it) }
+                                "palette" -> for(row in ThemePalette.entries.chunked(3)) Row(Modifier.fillMaxWidth()) {
+                                    row.forEach { p -> Column(Modifier.weight(1f).clickable {set(k,p.id)}.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                                        Swatch(p.swatch) { set(k,p.id) }; Text(p.label,style=if(p.id==value) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodySmall,color=if(p.id==value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    } }
+                                }
+                                "image" -> Row {
+                                    TextButton(onClick={imageKey=k;pickImage.launch("image/*")}) { Text(if(value.isEmpty()) "选择图片" else "更换") }
+                                    if(value.isNotEmpty()) {
+                                        TextButton(onClick={imageKey=k;crop=true}) { Text("裁剪副本") }
+                                        TextButton(onClick={set(k,"")}) { Text("移除") }
+                                    }
+                                }
+                                "font" -> Options(familyNames.filter { k!="font" || it!="跟随" } + state.fonts.keys,value,{ state.fonts[it] ?: it }) {set(k,it)}
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(28.dp))
+            }
+        }
+    }
+    color?.let { field ->
+        fun close() { color=null;draft=emptyMap() }
+        LookTheme(sample.look) {
+                ColorPanel(field,stored,{draft=mapOf(field.key to it)},{value,star ->
+                repo.editStudioAsync { old -> old.change(id,mapOf(field.key to value)).copy(
+                    recent=(listOf(value)+old.recent).distinct().take(16),stars=if(star) (old.stars+value).distinct() else old.stars-value) }
+                close()
+            },{reset(setOf(field.key));close()},::close)
+        }
+    }
+}
+private val labels=mapOf("dim" to "遮罩","blur" to "模糊","both" to "模糊与遮罩","system" to "跟随系统","light" to "浅色","dark" to "深色","fade" to "渐隐","slide" to "滑入","zoom" to "缩放淡入","none" to "无动画")
+
+@Composable
+private fun MotionSample(look:Look) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(80);visible=true }
+    val ms=(320/ look.fraction("speed")).toInt()
+    val enter=when(look["animation"]) {
+        "none" -> androidx.compose.animation.EnterTransition.None
+        "slide" -> androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(ms)) { it }
+        "zoom" -> androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(ms),initialScale=.96f)+androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms))
+        else -> androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms))
+    }
+    androidx.compose.animation.AnimatedVisibility(visible,enter=enter) {
+        LookTheme(look) { com.afyzfur.afyzhub.ui.components.MarkdownText("新的文字正在出现…",MaterialTheme.colorScheme.onSurface,streaming=look.on("fade")) }
+    }
+}

@@ -1,0 +1,174 @@
+package com.afyzfur.afyzhub.ui.settings
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.afyzfur.afyzhub.data.settings.*
+import kotlinx.coroutines.*
+import java.io.File
+
+@Composable
+private fun ToggleLine(title:String,value:Boolean,toggle:()->Unit) {
+    Row(Modifier.fillMaxWidth().clickable { toggle() },verticalAlignment=Alignment.CenterVertically) {
+        Checkbox(value,{ toggle() });Text(title,style=MaterialTheme.typography.bodyMedium)
+    }
+}
+private fun Set<String>.toggle(key:String) = if(key in this) this-key else this+key
+
+@Composable
+internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,id:Long?) {
+    val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    val state=prefs.studio
+    val current=defaults+prefs.look.values
+    val all=builtInPlans+state.plans
+    var selection by remember { mutableStateOf<String?>(null) }
+    var imported by remember { mutableStateOf<Candidate?>(null) }
+    val pending=imported
+    DisposableEffect(pending) { onDispose { pending?.folder?.let { folder -> java.util.concurrent.ForkJoinPool.commonPool().execute { folder.deleteRecursively() } } } }
+    val chosen=selection
+    val data=pending?.values ?: chosen?.let { all[it] } ?: current
+    val title=pending?.name ?: chosen ?: "当前外观"
+    var status by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var writing by remember { mutableStateOf("") }
+    var label by remember { mutableStateOf("") }
+    var resources by remember { mutableStateOf(emptySet<String>()) }
+    var export by remember { mutableStateOf(false) }
+    var destination by remember { mutableStateOf(id) }
+    var applying by remember { mutableStateOf(false) }
+    val docs=remember { fields.map { it.group }.distinct() }
+    var categories by remember { mutableStateOf(docs.toSet()) }
+    var images by remember { mutableStateOf(false) }
+    fun runTask(task:suspend ()->String) {
+        if(busy) return
+        busy=true;status="处理中…"
+        scope.launch {
+            try { status=task() } catch(e:CancellationException) { throw e }
+            catch(e:Exception) { status="操作未完成，请检查文件、版本及可用空间。${e.message.orEmpty().take(80)}" }
+            finally { busy=false }
+        }
+    }
+    fun persist(values:Fields,plan:String?) {
+        runTask {
+            withContext(Dispatchers.IO+NonCancellable) {
+                val created=mutableListOf<File>()
+                try {
+                    val (installed,fonts)=pending?.install(context,values,created) ?: (values to emptyMap<String,String>())
+                    repo.editStudio { s ->
+                        val base=s.copy(fonts=s.fonts+fonts)
+                        if(plan==null) base.change(destination,installed) else {
+                            require(plan !in s.plans && plan !in builtInPlans)
+                            base.copy(plans=s.plans+(plan to installed))
+                        }
+                    }
+                } catch(e:Exception) { created.forEach { it.delete() };throw e }
+            }
+            selection=plan;imported=null;applying=false;writing=""
+            if(plan==null) "已应用所选分类" else "已保存为 $plan"
+        }
+    }
+    val save=rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { uri -> if(uri!=null) runTask {
+        withContext(Dispatchers.IO) {
+            requireNotNull(context.contentResolver.openOutputStream(uri,"wt")).use { ThemeArchive.write(context.filesDir,it,title,data,resources) }
+        };export=false;resources=emptySet();"主题已导出"
+    } }
+    val load=rememberLauncherForActivityResult(OpenDocument()) { uri -> if(uri!=null) runTask {
+        imported=withContext(Dispatchers.IO) { requireNotNull(context.contentResolver.openInputStream(uri)).use { ThemeArchive.read(context.cacheDir,it) } }
+        selection=null;"已验证，请预览并确认"
+    } }
+    if(status.isNotEmpty()) Text(status,color=MaterialTheme.colorScheme.primary)
+    if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    fun ask(action:String,initial:String="") { writing=action;label=initial }
+    if(pending==null && chosen==null) {
+        if(group=="transfer") {
+            Text("只交换外观参数，不含凭据、聊天、会话信息或提示词。")
+            Button(onClick={load.launch(arrayOf("*/*"))},enabled=!busy) {Text("导入 .afyztheme")}
+            TextButton(onClick={export=true}) {Text("导出当前外观")}
+        } else TextButton(onClick={ask("保存")}) { Text("保存当前外观为新方案") }
+        for((key,plan) in all) {
+            if(key==builtInPlans.keys.first()) SettingsCategoryTitle("内置方案")
+            if(key==state.plans.keys.firstOrNull()) SettingsCategoryTitle("个人方案")
+            Surface(onClick={selection=key;status=""},enabled=!busy,shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainerLowest) {
+                Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.size(20.dp).background(Look(plan,prefs.look.dark).palette.swatch,RoundedCornerShape(10.dp)))
+                    Text(key,Modifier.weight(1f).padding(horizontal=12.dp));Text("预览",color=MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    } else {
+        Text(title,style=MaterialTheme.typography.titleMedium)
+        val previewDark=when(data["mode"]) { "dark"->true;"light"->false;else->prefs.look.dark }
+        StudioPreview(prefs.resolve(null,previewDark,data))
+        if(pending!=null && pending.missing.isNotEmpty()) Text("未附带或缺失：${pending.missing.joinToString()}。应用时保留原值。")
+        Button(enabled=!busy,onClick={applying=true;destination=id;images=false}) {Text("选择应用范围")}
+        TextButton(enabled=!busy,onClick={ask("保存",if(pending==null) "$title 副本" else title)}) {Text(if(pending==null) "复制为个人方案" else "保存为新方案")}
+        if(pending==null) TextButton(onClick={export=true}) { Text("导出此方案") }
+        if(chosen!=null && chosen in state.plans) {
+            Options(listOf("重命名","用当前外观更新","删除")) { ask(it,chosen) }
+        }
+        TextButton(enabled=!busy,onClick={selection=null;imported=null;status=""}) {Text("返回列表")}
+    }
+    if(writing.isNotEmpty()) {
+        val naming=writing=="保存" || writing=="重命名"
+        val unique=label.trim().isNotEmpty() && label.trim() !in all
+        AlertDialog(onDismissRequest={writing=""},title={Text(writing)},text={
+            if(naming) TextField(label,{label=it.take(48)},label={Text("不重复的方案名")},singleLine=true)
+            else Text("确认对个人方案「$title」执行此操作？")
+        },confirmButton={ TextButton(enabled=!busy && (!naming || unique),onClick={
+            val newName=label.trim()
+            if(writing=="保存") persist(data,newName) else {
+                val op=writing
+                runTask {
+                    val key=requireNotNull(chosen)
+                    repo.editStudio { s ->
+                        val plans=when(op) {
+                            "删除" -> s.plans-key
+                            "重命名" -> (s.plans-key)+(newName to s.plans.getValue(key))
+                            else -> s.plans+(key to current)
+                        }
+                        s.copy(plans=plans)
+                    }
+                    selection=null;writing="";"已$op"
+                }
+            }
+        }) {Text("确认")} },dismissButton={TextButton(onClick={writing=""}) {Text("取消")}})
+    }
+    if(export) AlertDialog(onDismissRequest={export=false;resources=emptySet()},title={Text("导出 · $title")},text={
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text("默认只包含参数。请确认所选文件可以分享。")
+            for((key,text) in mapOf("wall" to "浅色与深色壁纸","userImage" to "用户头像","aiImage" to "AI 头像","fonts" to "本地字体（我有分享权限）")) {
+                ToggleLine(text,key in resources) {resources=resources.toggle(key)}
+            }
+        }
+    },confirmButton={TextButton(onClick={save.launch("AfyzHub.afyztheme")},enabled=!busy){Text("选择文件")}},dismissButton={TextButton(onClick={export=false;resources=emptySet()}){Text("取消")}})
+    if(applying) {
+        val list=conversationList()
+        val selected=data.filter { (k,v) ->
+            val f=schema.getValue(k)
+            f.group in categories && (destination==null || f.local) && (f.kind!="image" || (images && v.isNotEmpty())) &&
+                !(k.endsWith(".bg") && v=="图片" && (!images || data[k.replace(".bg",".wall")].isNullOrEmpty()))
+        }
+        AlertDialog(onDismissRequest={applying=false},title={Text("应用 · $title")},text={
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("目标："+if(destination==null) "全局" else list.firstOrNull { it.id==destination }?.title.orEmpty())
+                if(id==null) {
+                    TextButton(onClick={destination=null}) { Text("全局") }
+                    Row(Modifier.horizontalScroll(rememberScrollState())) { for(c in list) TextButton(onClick={destination=c.id}) {Text(c.title)} }
+                }
+                Options(listOf("全部","仅配色","仅排版")) { categories=when(it){"仅配色"->setOf("colors","inks");"仅排版"->setOf("type");else->fields.map { f->f.group }.toSet()} }
+                docs.forEach { k -> ToggleLine(AppearanceSection.fromId(k).title,k in categories) {categories=categories.toggle(k)} }
+                ToggleLine("替换方案中附带的头像和壁纸",images){images=!images}
+                Text("仅更改所选分类的 ${selected.size} 项。未附带的图片文件保持不变；背景类型会随背景分类变化。")
+            }
+        },confirmButton={TextButton(enabled=!busy && selected.isNotEmpty() && (destination==null || list.any { it.id==destination }),onClick={persist(selected,null)}) {Text("确认应用")}},dismissButton={TextButton(onClick={applying=false}){Text("取消")}})
+    }
+}

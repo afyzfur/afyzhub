@@ -1,55 +1,46 @@
 package com.afyzfur.afyzhub.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import com.afyzfur.afyzhub.data.settings.ChatAppearance
+import com.afyzfur.afyzhub.ui.theme.*
 
-/**
- * 聊天背景层：图片 + 按所选效果叠加的处理。
- *
- * 抽成组件而不是在聊天页与设置页各写一份，是为了让预览与实际效果
- * 必然一致。两处各自实现的话，加一种新效果就要改两个地方，漏掉
- * 一处就出现"预览里是这样、进聊天页是那样"——而预览的全部价值
- * 就在于它可信。
- *
- * 遮罩用主题的 surface 色而非纯黑：浅色主题下压黑会让整体发灰，
- * 而用 surface 叠加相当于"往主题底色靠拢"，浅色与深色都合理。
- */
 @Composable
-fun ChatBackgroundLayer(
-    appearance: ChatAppearance,
-    modifier: Modifier = Modifier
-) {
+fun ChatBackgroundLayer(appearance: ChatAppearance, modifier: Modifier = Modifier) {
+    val l = LocalLook.current
+    val c = MaterialTheme.colorScheme
+    val mode = l[l.side+"bg"]
+    if(mode !in listOf("图片","跟随主题")) {
+        val start = l.ink("start",c.surfaceContainer)
+        val colors = listOfNotNull(start,hexColor(l[l.side+"middle"]),l.ink("end",c.primaryContainer))
+        val fill = when(mode) {
+            "纯色" -> modifier.background(start)
+            "径向渐变" -> modifier.background(Brush.radialGradient(colors))
+            else -> modifier.background(when(l["direction"]) {
+                "横向" -> Brush.horizontalGradient(colors)
+                "左上至右下" -> Brush.linearGradient(colors)
+                "右上至左下" -> Brush.linearGradient(colors, Offset(Float.POSITIVE_INFINITY,0f),Offset(0f,Float.POSITIVE_INFINITY))
+                else -> Brush.verticalGradient(colors)
+            })
+        }
+        Box(fill)
+        return
+    }
     if (!appearance.hasBackgroundImage) return
     val effect = appearance.backgroundEffect
-
-    // 外层裁剪：LocalImage 在 API 31+ 用 Unbounded 边缘处理，模糊会
-    // 溢出到容器之外，不裁的话会盖住相邻内容
-    Box(modifier = modifier.clipToBounds()) {
-        LocalImage(
-            path = appearance.backgroundPath.orEmpty(),
-            version = appearance.imageVersion,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            // 效果不含模糊时传 0，避免白白做一次变换
-            blur = if (effect.usesBlur) appearance.backgroundBlur else 0f,
-            modifier = Modifier.fillMaxSize()
-        )
-        if (effect.usesDim) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        MaterialTheme.colorScheme.surface
-                            .copy(alpha = appearance.backgroundDim)
-                    )
-            )
-        }
+    Box(modifier.clipToBounds().background(c.surfaceContainer)) {
+        LocalImage(path = appearance.backgroundPath.orEmpty(), version = appearance.imageVersion, contentDescription = null,
+            contentScale = when(l["fit"]) { "适应" -> ContentScale.Fit; "拉伸" -> ContentScale.FillBounds; else -> ContentScale.Crop },
+            alignment = when(l["position"]) { "上" -> Alignment.TopCenter; "下" -> Alignment.BottomCenter; "左" -> Alignment.CenterStart; "右" -> Alignment.CenterEnd; else -> Alignment.Center },
+            blur = if(effect.usesBlur) appearance.backgroundBlur else 0f, modifier = Modifier.fillMaxSize())
+        if (effect.usesDim) Box(Modifier.fillMaxSize().background(l.ink("mask",c.surface).copy(alpha=appearance.backgroundDim)))
     }
 }

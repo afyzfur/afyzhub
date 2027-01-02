@@ -15,8 +15,8 @@ android {
         applicationId = "com.afyzhub.chat"
         minSdk = 26
         targetSdk = 35
-        versionCode = 32
-        versionName = "0.4.0-dev"
+        versionCode = 33
+        versionName = "0.4.1-dev"
         val revision = providers.environmentVariable("GITHUB_SHA").orNull
             ?.takeIf { it.matches(Regex("[0-9a-f]{40}")) }.orEmpty()
         buildConfigField("String", "SOURCE_REVISION", "\"$revision\"")

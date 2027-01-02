@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.settings
 
+import com.afyzfur.afyzhub.ui.theme.ink
+
 import com.afyzfur.afyzhub.ui.components.keepEditorVisible
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.testTag
@@ -577,7 +579,7 @@ private fun SettingsRowBase(
         Icon(
             icon,
             contentDescription = null,
-            tint = if (enabled) accent ?: secondary else disabled,
+            tint = if (enabled) accent ?: com.afyzfur.afyzhub.ui.theme.LocalLook.current.ink("icon",secondary) else disabled,
             modifier = Modifier.size(20.dp)
         )
 

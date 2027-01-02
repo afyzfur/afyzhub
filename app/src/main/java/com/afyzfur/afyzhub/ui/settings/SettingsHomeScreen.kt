@@ -97,7 +97,7 @@ fun SettingsHomeScreen(
                     SettingsNavItem(
                         icon = IconPalette,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_cd4994e50397),
-                        subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_7f2600022639),
+                        subtitle = "主题与字体、聊天外观、界面效果和独立会话",
                         onClick = onNavigateToAppearance
                     )
                 }
@@ -139,12 +139,6 @@ fun SettingsHomeScreen(
 
                 SettingsCategoryTitle(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_00d4cbafeabc))
                 SettingsGroup {
-                    SettingsNavItem(
-                        icon = IconTextLines,
-                        title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_76598035e91b),
-                        subtitle = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a50e255aa5c0),
-                        onClick = onNavigateToMessageDisplay
-                    )
                     SettingsNavItem(
                         icon = Icons.Default.Search,
                         title = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_2e345cfee36f),

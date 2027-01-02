@@ -33,7 +33,8 @@ fun LocalImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     /** 模糊强度 0..1，0 表示不模糊 */
-    blur: Float = 0f
+    blur: Float = 0f,
+    alignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.Center
 ) {
     val context = LocalContext.current
     // 能否用绘制层模糊只取决于系统版本，与当前强度无关。
@@ -69,6 +70,7 @@ fun LocalImage(
         model = request,
         contentDescription = contentDescription,
         contentScale = contentScale,
+        alignment = alignment,
         // 支持绘制层模糊的系统上恒定套一层 blur，半径为 0 时无视觉
         // 效果。不按强度切换 modifier 链的结构：链一变就要重建绘制
         // 节点，0% 与 1% 之间来回切时同样会闪

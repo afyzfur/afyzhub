@@ -105,39 +105,32 @@ fun NavGraph() {
     // AnimatedContent remembers transforms for existing entries. Reading a new mode
     // alone cannot clear the old alpha/offset tracks on the first pop. Recreate only
     // the animation host, not the NavController/back stack, when the mode changes.
-    val pageAnimation = uiPreferences.chatAppearance.animation
+    val pageAnimation = uiPreferences.look["animation"]
+    val duration = (320 / uiPreferences.look.fraction("speed")).toInt()
+    val slide = (300 / uiPreferences.look.fraction("speed")).toInt()
+    fun enter(sign:Int) = when(pageAnimation) {
+        "none" -> androidx.compose.animation.EnterTransition.None
+        "zoom" -> fadeIn(tween(duration)) + androidx.compose.animation.scaleIn(tween(duration),initialScale=.96f)
+        "slide" -> slideInHorizontally(initialOffsetX = { it*sign }, animationSpec=tween(slide))
+        else -> fadeIn(tween(duration))
+    }
+    fun exit(sign:Int) = when(pageAnimation) {
+        "none" -> androidx.compose.animation.ExitTransition.None
+        "zoom" -> fadeOut(tween(duration)) + androidx.compose.animation.scaleOut(tween(duration),targetScale=.96f)
+        "slide" -> slideOutHorizontally(targetOffsetX = { it*sign }, animationSpec=tween(slide))
+        else -> fadeOut(tween(duration))
+    }
     key(pageAnimation) {
     NavHost(
         navController = navController,
         startDestination = Screen.Chat.route,
-        enterTransition = {
-            when (pageAnimation) {
-                ChatAnimation.FADE -> fadeIn(tween(320))
-                ChatAnimation.SLIDE -> slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300))
-            }
-        },
-        exitTransition = {
-            when (pageAnimation) {
-                ChatAnimation.FADE -> fadeOut(tween(320))
-                ChatAnimation.SLIDE -> slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(300))
-            }
-        },
-        popEnterTransition = {
-            when (pageAnimation) {
-                ChatAnimation.FADE -> fadeIn(tween(320))
-                ChatAnimation.SLIDE -> slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(300))
-            }
-        },
-        popExitTransition = {
-            when (pageAnimation) {
-                ChatAnimation.FADE -> fadeOut(tween(320))
-                ChatAnimation.SLIDE -> slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300))
-            }
-        }
+        enterTransition = { enter(1) }, exitTransition = { exit(-1) },
+        popEnterTransition = { enter(-1) }, popExitTransition = { exit(1) }
 
     ) {
         composable(Screen.Chat.route) {
             val ctx = androidx.compose.ui.platform.LocalContext.current
+            androidx.compose.runtime.CompositionLocalProvider(com.afyzfur.afyzhub.ui.settings.LocalOpenLook provides { id: Long -> navController.navigate("conversation-look/$id") }) {
             ChatScreen(
                 onNavigateToSettings = {
                     navController.navigate(Screen.Settings.route)
@@ -158,6 +151,7 @@ fun NavGraph() {
                     }
                 }
             )
+            }
         }
 
         composable(Screen.Settings.route) {
@@ -242,23 +236,22 @@ fun NavGraph() {
             )
         }
 
+        composable(Screen.ChatAppearanceSettings.route) {
+            AppearanceHomeScreen({ navController.popBackStack() }, { navController.navigate(Screen.AppearanceDetail.routeFor(it)) },uiPreferences)
+        }
         composable(Screen.AppearanceSettings.route) {
-            AppearanceHomeScreen(
-                onNavigateBack = { navController.popBackStack() },
-                onOpenSection = { navController.navigate(Screen.AppearanceDetail.routeFor(it)) }
-            )
+            AppearanceHomeScreen({ navController.popBackStack() }, { navController.navigate(Screen.AppearanceDetail.routeFor(it)) },uiPreferences)
+        }
+        composable("conversation-look/{id}") { entry ->
+            val id = requireNotNull(entry.arguments?.getString("id")).toLong()
+            com.afyzfur.afyzhub.ui.settings.SessionLook(id,settingsRepo,uiPreferences) { navController.popBackStack() }
         }
         composable(Screen.AppearanceDetail.route) { entry ->
             val section = AppearanceSection.fromId(entry.arguments?.getString("section"))
-            if (section == AppearanceSection.OPACITY) {
-                ContentOpacitySettingsScreen(onNavigateBack = { navController.popBackStack() })
-            } else {
-                AppearanceSectionSettingsScreen(section = section, onNavigateBack = { navController.popBackStack() })
-            }
+            com.afyzfur.afyzhub.ui.settings.StudioPage(section,settingsRepo,uiPreferences,null,{ navController.navigate("conversation-look/$it") }) { navController.popBackStack() }
         }
-
         composable(Screen.MessageDisplaySettings.route) {
-            MessageDisplaySettingsScreen(onNavigateBack = { navController.popBackStack() })
+            com.afyzfur.afyzhub.ui.settings.StudioPage(AppearanceSection.INFO,settingsRepo,uiPreferences,null,{}) { navController.popBackStack() }
         }
         composable(Screen.BrowserSettings.route) {
             BrowserSettingsScreen(onNavigateBack = { navController.popBackStack() })
