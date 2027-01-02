@@ -58,7 +58,9 @@ class InformationDisplayTest {
             assertEquals(1f, s.color.alpha, 0f)
             val a = s.color.luminance()
             val b = scheme.surfaceContainerHigh.luminance()
-            assertTrue("Readable on the themed plate", (maxOf(a,b) + 0.05f) / (minOf(a,b) + 0.05f) >= 4.5f)
+            val contrast = (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
+            val minimum = if (s == hintStyle) 5f else 7.5f
+            assertTrue("Editor contrast $contrast below $minimum (dark=$dark)", contrast >= minimum)
         }
         assertEquals(hint.firstBaseline, initial.firstBaseline, 1f)
         val body = style.color.luminance()

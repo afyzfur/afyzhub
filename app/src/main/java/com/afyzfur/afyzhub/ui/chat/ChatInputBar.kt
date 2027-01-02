@@ -292,9 +292,9 @@ fun ChatInputBar(
     // Blend opaque foreground tones, not their alpha: moving over another part of the
     // wallpaper when the IME opens must not recolour the text or toolbar.
     val base = colors.surfaceContainerHigh
-    val ink = lerp(lerp(colors.onSurface, colors.onSurfaceVariant, 0.54f), base, 0.055f)
-    val toolInk = lerp(ink, base, 0.10f)
-    val hintInk = lerp(ink, base, if (base.luminance() < 0.5f) 0.16f else 0.20f)
+    val ink = lerp(lerp(colors.onSurface, colors.onSurfaceVariant, 0.42f), base, 0.035f)
+    val toolInk = lerp(ink, base, 0.08f)
+    val hintInk = lerp(ink, base, if (base.luminance() < 0.5f) 0.14f else 0.18f)
     val accentInk = lerp(toolInk, colors.primary, 0.18f)
     val caret = lerp(colors.primary, toolInk, 0.32f)
     val selection = remember(caret) {
