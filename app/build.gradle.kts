@@ -9,12 +9,12 @@ plugins {
 
 android {
     namespace = "com.afyzhub.chat"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.afyzhub.chat"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 37
         versionCode = 33
         versionName = "0.4.1-dev"
         val revision = providers.environmentVariable("GITHUB_SHA").orNull

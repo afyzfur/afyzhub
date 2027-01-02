@@ -106,12 +106,15 @@ fun ApiProfileModelsScreen(
                         placeholder = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.model_default_hint, profile.provider.fallbackModel)
                     )
                     SettingsItemDivider()
+                    val connect = com.afyzfur.afyzhub.ui.rememberNetworkAction(profile.baseUrl,profileId)
                     ModelFetchRow(
                         loading = loading,
                         hasModels = profile.cachedModels.isNotEmpty(),
                         onRefresh = {
-                            modelsViewModel.fetchModels(profile) { models ->
-                                viewModel.updateProfileLatest(profileId) { it.copy(cachedModels = models) }
+                            connect {
+                                modelsViewModel.fetchModels(profile) { models ->
+                                    viewModel.updateProfileLatest(profileId) { it.copy(cachedModels = models) }
+                                }
                             }
                         }
                     )

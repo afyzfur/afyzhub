@@ -318,13 +318,12 @@ fun ChatInputBar(
         else androidx.compose.foundation.shape.RoundedCornerShape(topStart=radius.dp,topEnd=radius.dp)
     val margin = look.n("inputX").takeIf { it>=0 } ?: if(floating) 12 else 0
     val bottomGap = look.n("inputY").takeIf { it>=0 } ?: if(floating) 8 else 0
-    if (expanded && !previewOnly) {
-        androidx.activity.compose.BackHandler(enabled = !WindowInsets.isImeVisible) { expanded = false }
-    }
+    val editorBack = com.afyzfur.afyzhub.ui.localBack(expanded && !previewOnly && !WindowInsets.isImeVisible) { expanded = false }
+    val resizeMillis = com.afyzfur.afyzhub.ui.motionMillis(190)
     LaunchedEffect(isLoading) { if (isLoading) expanded = false }
     // The outer box only sets the floating margins.
     Box(
-        modifier = modifier.fillMaxWidth().then(if(floating && applyWindowInsets) Modifier.navigationBarsPadding() else Modifier)
+        modifier = modifier.fillMaxWidth().then(editorBack).then(if(floating && applyWindowInsets) Modifier.navigationBarsPadding() else Modifier)
             .padding(start=margin.dp,end=margin.dp,top=if(floating) 8.dp else 0.dp,bottom=bottomGap.dp)
     ) {
         GlassPlate(
@@ -356,7 +355,7 @@ fun ChatInputBar(
         Column(
             modifier = Modifier
                 .then(if (glass) Modifier.clip(containerShape) else Modifier)
-                .then(if (previewOnly) Modifier else Modifier.animateContentSize(tween(180)))
+                .then(if (previewOnly) Modifier else Modifier.animateContentSize(tween(resizeMillis),alignment=Alignment.BottomCenter))
                 .then(if (expanded) Modifier.fillMaxHeight(look.fraction("expanded")) else Modifier)
                 .padding(top = 4.dp)
                 // 只测量输入栏本体，不把悬浮式外部留白计入列表让位。
@@ -640,13 +639,14 @@ private fun SendButton(
 private fun Modifier.inputAction(shape: Shape, enabled: Boolean, onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, tween(95), label = "input-press")
+    val scale by animateFloatAsState(if (pressed) 0.955f else 1f,
+        tween(com.afyzfur.afyzhub.ui.motionMillis(if (pressed) 85 else 135)), label = "input-press")
     val feedback = MaterialTheme.colorScheme.onSurface
     return graphicsLayer { scaleX = scale; scaleY = scale }
         .clip(shape)
         .drawWithContent {
             drawContent()
-            drawRect(feedback, alpha = (1f - scale) * 1.5f)
+            drawRect(feedback, alpha = (1f - scale) * .85f)
         }
         .clickable(interactionSource = source, indication = null,
             enabled = enabled, role = Role.Button, onClick = onClick)

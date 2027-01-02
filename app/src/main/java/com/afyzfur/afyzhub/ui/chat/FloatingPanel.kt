@@ -1,5 +1,6 @@
 package com.afyzfur.afyzhub.ui.chat
 
+import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.ui.window.DialogWindowProvider
@@ -83,22 +84,44 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
         else -> 0.35f
     }
     val progress = remember { mutableFloatStateOf(0f) }
+    // The explicit frame clock keeps panel and scrim in lockstep. Compose-driven
+    // transitions already apply the system duration scale themselves.
+    val resolver=androidx.compose.ui.platform.LocalContext.current.contentResolver
+    val systemScale=remember(resolver) { android.provider.Settings.Global.getFloat(resolver,
+        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f) }
+    val enterMs = (com.afyzfur.afyzhub.ui.motionMillis(240)*systemScale).toInt()
+    val exitMs = (com.afyzfur.afyzhub.ui.motionMillis(180)*systemScale).toInt()
     GlassPanelWindow(provider, dismiss, glass, bottom, progress) {
         var placed by remember { mutableStateOf(false) }
         var opacity by progress
-        LaunchedEffect(placed, closing) {
-            if (!placed) return@LaunchedEffect
+        var navigating by remember { mutableStateOf(false) }
+        if(bottom) androidx.activity.compose.PredictiveBackHandler(enabled = !closing) { events ->
+            val start=opacity
+            navigating=true
+            try {
+                events.collect { if(exitMs>0) opacity=start*(1f-it.progress.coerceIn(0f,1f)) }
+                dismiss()
+            } finally { navigating=false }
+        }
+        LaunchedEffect(placed, closing, navigating) {
+            if (!placed || navigating) return@LaunchedEffect
             val exiting = closing
             val from = opacity
             val target = if (exiting) 0f else 1f
             // Leave one placed, transparent frame before the first visible change.
             val started = withFrameNanos { it }
             val distance = kotlin.math.abs(target - from)
-            val duration = ((if (closing) 180L else 240L) * distance).toLong().coerceAtLeast(48L) * 1_000_000L
+            val millis = if (closing) exitMs else enterMs
+            if (millis == 0 || distance < .001f) {
+                opacity = target
+                if (exiting) latestDismiss()
+                return@LaunchedEffect
+            }
+            val duration = (millis * distance).toLong().coerceAtLeast(32L) * 1_000_000L
             do {
                 val fraction = withFrameNanos { ((it - started).toFloat() / duration).coerceIn(0f, 1f) }
                 // A new close request can arrive before effect cancellation is dispatched.
-                if (closing != exiting) return@LaunchedEffect
+                if (closing != exiting || navigating) return@LaunchedEffect
                 val eased = fraction * fraction * (3f - 2f * fraction)
                 opacity = from + (target - from) * eased
             } while (fraction < 1f)
@@ -158,7 +181,10 @@ private fun GlassPanelWindow(provider: PopupPositionProvider, dismiss: () -> Uni
         else androidx.compose.ui.window.Dialog(dismiss, properties, dialogContent)
     } else {
         Popup(popupPositionProvider = provider, onDismissRequest = dismiss,
-            properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)) { content() }
+            properties = PopupProperties(focusable = true, dismissOnBackPress = android.os.Build.VERSION.SDK_INT < 34, dismissOnClickOutside = true)) {
+            if (android.os.Build.VERSION.SDK_INT >= 34) PopupBack(progress, dismiss)
+            content()
+        }
     }
 }
 
@@ -236,5 +262,33 @@ internal fun InputPanelLaunchEffect(pending: String?, imeVisible: Boolean,
             withFrameNanos { }
             ready(target)
         }
+    }
+}
+
+/** A focusable Popup owns a separate window, not the activity's back dispatcher. */
+@androidx.annotation.RequiresApi(34)
+@Composable
+private fun PopupBack(progress: MutableFloatState, dismiss:()->Unit) {
+    val view=androidx.compose.ui.platform.LocalView.current
+    val latest by rememberUpdatedState(dismiss)
+    val ms=com.afyzfur.afyzhub.ui.motionMillis(145)
+    val scope=rememberCoroutineScope()
+    DisposableEffect(view,ms) {
+        val dispatcher=view.findOnBackInvokedDispatcher()
+        var restore:kotlinx.coroutines.Job?=null
+        val callback=object:android.window.OnBackAnimationCallback {
+            override fun onBackStarted(backEvent:android.window.BackEvent) { restore?.cancel() }
+            override fun onBackProgressed(backEvent:android.window.BackEvent) {
+                if(ms>0) progress.floatValue=1f-backEvent.progress.coerceIn(0f,1f)
+            }
+            override fun onBackCancelled() {
+                restore=scope.launch {
+                    androidx.compose.animation.core.animate(progress.floatValue,1f,animationSpec=androidx.compose.animation.core.tween(ms)) { value,_ -> progress.floatValue=value }
+                }
+            }
+            override fun onBackInvoked() { restore?.cancel(); latest() }
+        }
+        dispatcher?.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,callback)
+        onDispose { restore?.cancel(); dispatcher?.unregisterOnBackInvokedCallback(callback) }
     }
 }

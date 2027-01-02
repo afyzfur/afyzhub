@@ -1,6 +1,14 @@
 package com.afyzfur.afyzhub.ui.settings
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.style.TextOverflow
+import com.afyzfur.afyzhub.ui.motionMillis
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.*
@@ -29,12 +37,10 @@ internal fun conversationList():List<ConversationItem> {
 }
 
 @Composable
-internal fun SessionLook(id:Long,repo:SettingsRepository,prefs:UiPreferences,back:()->Unit) {
+internal fun SessionLook(id:Long,repo:SettingsRepository,prefs:UiPreferences,section:String?,open:(String)->Unit,back:()->Unit) {
     val name=conversationList().firstOrNull { it.id==id }?.title ?: "会话 $id"
-    var page by rememberSaveable(id) { mutableStateOf<String?>(null) }
-    BackHandler(page!=null) { page=null }
-    if(page==null) AppearanceHomeScreen(back,{ page=it.id },prefs,id,name)
-    else StudioPage(AppearanceSection.fromId(page),repo,prefs,id,{},name) { page=null }
+    if(section==null) AppearanceHomeScreen(back,{ open(it.id) },prefs,id,name)
+    else StudioPage(AppearanceSection.fromId(section),repo,prefs,id,{},name,back)
 }
 
 @Composable
@@ -53,27 +59,53 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
     var forced by rememberSaveable { mutableStateOf(false) }
     val previewDark=if(forced) dark else actualDark
     val side=if(previewDark) "dark." else "light."
-    val stored=remember(prefs,id,previewDark) { prefs.resolve(id,previewDark) }
+    val writes = remember(id) { mutableStateListOf<PendingLook>() }
+    val state=prefs.studio
+    val pending = writes.filter { it.revision > state.revision }
+    val optimistic = remember(prefs,id,pending) {
+        val values = prefs.look.values.toMutableMap()
+        var changes = state.overrides(id)
+        for (edit in pending) changes = changes - edit.remove + edit.add
+        if (id == null) prefs.copy(look=prefs.look.copy(values=values+changes),studio=state.copy(global=changes))
+        else prefs.copy(studio=state.copy(sessions=state.sessions+(id to changes)))
+    }
+    val stored=remember(optimistic,id,previewDark) { optimistic.resolve(id,previewDark) }
     var draft by remember { mutableStateOf<Fields>(emptyMap()) }
     var target by remember { mutableStateOf(section.id) }
-    val sample=remember(stored,draft) { prefs.resolve(id,previewDark,draft) }
+    val sample=remember(stored,draft) { if(draft.isEmpty()) stored else optimistic.resolve(id,previewDark,draft) }
     var color by remember { mutableStateOf<Field?>(null) }
     var shown by rememberSaveable { mutableStateOf(true) }
     var notice by remember { mutableStateOf("") }
     var replay by remember { mutableIntStateOf(0) }
-    val state=prefs.studio
     val group=section.id
     val local=id!=null
-    val controls=fields.filter { it.group==group && (!local || it.local) }
-    fun commit(add:Fields,remove:Set<String> = emptySet()) {
+    val controls=remember(group,local) { fields.filter { it.group==group && (!local || it.local) } }
+    LaunchedEffect(state.revision,writes.toList()) { writes.removeAll { it.revision <= state.revision } }
+    fun commit(add:Fields,remove:Set<String> = emptySet(),decorate:(Studio)->Studio={it}) {
+        val visible=optimistic.studio.overrides(id)
         val allowed=add.filterKeys { !local || schema[it]?.local==true }
-        repo.editStudioAsync { it.change(id,allowed,remove) }
+        if(remove.isEmpty() && allowed.isNotEmpty() && allowed.all { visible[it.key]==it.value } && color==null) {
+            draft=emptyMap()
+            return
+        }
+        val edit=PendingLook(allowed,remove)
+        writes.add(edit)
+        val result=repo.saveStudio { decorate(it.change(id,allowed,remove)) }
         draft=emptyMap()
+        scope.launch {
+            try {
+                val revision=result.await()
+                val index=writes.indexOf(edit)
+                if(index>=0) writes[index]=PendingLook(allowed,remove,revision)
+            } catch(cancel:CancellationException) { throw cancel }
+            catch(_:Exception) { writes.remove(edit);notice="外观保存失败，已恢复上次保存的设置" }
+        }
     }
     fun reset(keys:Set<String>) {
         if(local) commit(emptyMap(),keys) else commit(defaults.filterKeys { it in keys })
     }
     fun set(key:String,value:String) {
+        target=previewTarget(group,key)
         val updates=mutableMapOf(key to value)
         if(key.endsWith(".palette")) updates[side+"dynamic"]="0"
         if(key=="black" && previewDark && stored.look["dark.page"].isNotEmpty()) updates["dark.page"]=""
@@ -128,20 +160,20 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
             SettingsPageHeader(if(local) "$name · ${section.title}" else section.title,back)
             if(local) Text("仅此会话 · 未单独设置的项目跟随全局",Modifier.padding(horizontal=20.dp),style=MaterialTheme.typography.bodySmall)
             if(controls.isNotEmpty()) {
-                if(shown) StudioPreview(sample,target)
-                Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
-                    TextButton(onClick={shown=!shown}) { Text(if(shown) "收起预览" else "展开预览") }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick={confirm="group"}) { Text("本类$action") }
-                }
+                CollapsiblePreview(sample,target,shown,{shown=!shown},action) { confirm="group" }
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                if(notice.isNotEmpty()) Text(notice,color=MaterialTheme.colorScheme.primary)
+            val noticeMs=motionMillis(165)
+            Column(Modifier.weight(1f).clipToBounds().verticalScroll(rememberScrollState()).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                AnimatedVisibility(notice.isNotEmpty(),enter=fadeIn(tween(noticeMs))+expandVertically(tween(noticeMs)),exit=fadeOut(tween(noticeMs))+shrinkVertically(tween(noticeMs))) {
+                    Text(notice,color=MaterialTheme.colorScheme.primary)
+                }
                 when(group) {
                     "sessions" -> {
                         val list=conversationList().sortedByDescending { it.id in state.sessions }
                         if(list.isEmpty()) Text("暂无会话")
-                        for(item in list) ListItem(headlineContent={Text(item.title)},supportingContent={ Text(state.sessions[item.id]?.let { "独立 ${it.size} 项" } ?: "跟随全局") },modifier=Modifier.clickable { open(item.id) })
+                        for(item in list) key(item.id) {
+                            SessionCard(item.id,item.title,state.sessions[item.id]?.size ?: 0,open)
+                        }
                     }
                     "plans","transfer" -> PlanPanel(group,repo,stored,id)
                     "reset" -> Button(onClick={confirm="reset"}) { Text(if(local) "此会话全部跟随全局" else "恢复全部全局外观") }
@@ -166,7 +198,7 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
                         TextButton(onClick={pickFont.launch(arrayOf("*/*"))}) { Text("导入 TTF / OTF · 最大 24 MB") }
                         Text("中文缺字由系统回退。选择字体即可在上方预览。",style=MaterialTheme.typography.bodySmall)
                         state.fonts.forEach { (path,label) ->
-                            Row(verticalAlignment=Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().clip(AppShapeTokens.SettingsGroup).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal=16.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
                                 LookTheme(stored.look.copy(values=stored.look.values+("font" to path))) {
                                     Text("$label · 中文 Aa 0123，。",Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
                                 }
@@ -206,31 +238,35 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
                         "editInk" -> SettingsCategoryTitle("顶栏与输入")
                     }
                     val value=sample.look[k]
-                    val own=k in state.overrides(id)
+                    val own=k in optimistic.studio.overrides(id)
                     val customized=if(local) own else value!=field.initial
                     Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainerLowest,modifier=Modifier.fillMaxWidth().testTag("look-$k")) {
                         Column(Modifier.padding(horizontal=14.dp,vertical=6.dp)) {
-                            Row(verticalAlignment=Alignment.CenterVertically) {
-                                Text(field.title+(if(field.range!=null) " · $value" else "")+if(local && own) " · 独立" else "",Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
-                                if(customized) TextButton(onClick={reset(setOf(k))}) { Text(if(local) "跟随" else "重置") }
+                            Row(Modifier.heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Text(field.title+if(local && own) " · 独立" else "",Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
+                                if(field.range!=null) Text(value,Modifier.width(54.dp),style=MaterialTheme.typography.labelLarge,
+                                    textAlign=androidx.compose.ui.text.style.TextAlign.End,maxLines=1)
+                                Box(Modifier.width(62.dp)) {
+                                    if(customized) TextButton(onClick={reset(setOf(k))},contentPadding=PaddingValues(4.dp)) { Text(if(local) "跟随" else "重置") }
+                                }
                                 if(field.kind=="flag") Switch(value=="1",{set(k,if(it) "1" else "0")})
-                                if(field.kind=="color") TextButton(onClick={color=field}) {
-                                    hexColor(value)?.let { Swatch(it) {color=field} };Text(value.ifBlank { "跟随主题" })
+                                if(field.kind=="color") TextButton(onClick={target=previewTarget(group,k);color=field}) {
+                                    hexColor(value)?.let { Box(Modifier.padding(end=6.dp).size(18.dp).background(it,androidx.compose.foundation.shape.CircleShape)) };Text(value.ifBlank { "跟随主题" })
                                 }
                             }
                             when(field.kind) {
-                                "number" -> {
-                                    val r=checkNotNull(field.range)
-                                    Slider(value.toFloat(),{ raw ->
-                                        val number=raw.roundToInt().let { if(k.endsWith("Width") && k!="drawerWidth" && it in 1..159) (if(it<80) 0 else 160) else if(k=="titleSize" && it in 1..9) (if(it<5) 0 else 10) else it }
-                                        target=k;draft=mapOf(k to number.toString())
-                                    },valueRange=r.first.toFloat()..r.last.toFloat(),onValueChangeFinished={draft[k]?.let {set(k,it)}})
-                                }
+                                "number" -> StudioSlider(field,value,{ number ->
+                                    target=previewTarget(group,k);draft=mapOf(k to number.toString())
+                                },{ draft[k]?.let {set(k,it)} },{draft=emptyMap()})
                                 "pick" -> Options(field.choices,value,{ labels[it] ?: it }) { set(k,it) }
                                 "palette" -> for(row in ThemePalette.entries.chunked(3)) Row(Modifier.fillMaxWidth()) {
-                                    row.forEach { p -> Column(Modifier.weight(1f).clickable {set(k,p.id)}.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                                        Swatch(p.swatch) { set(k,p.id) }; Text(p.label,style=if(p.id==value) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodySmall,color=if(p.id==value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                                    } }
+                                    row.forEach { p ->
+                                        val fill by animateColorAsState(if(p.id==value) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,tween(motionMillis(165)),label="palette-selection")
+                                        Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(fill).clickable {set(k,p.id)}.padding(vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                                            Box(Modifier.padding(4.dp).size(30.dp).background(p.swatch,androidx.compose.foundation.shape.CircleShape))
+                                            Text(p.label,style=MaterialTheme.typography.labelLarge,color=if(p.id==value) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
                                 }
                                 "image" -> Row {
                                     TextButton(onClick={imageKey=k;pickImage.launch("image/*")}) { Text(if(value.isEmpty()) "选择图片" else "更换") }
@@ -252,7 +288,7 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
         fun close() { color=null;draft=emptyMap() }
         LookTheme(sample.look) {
                 ColorPanel(field,stored,{draft=mapOf(field.key to it)},{value,star ->
-                repo.editStudioAsync { old -> old.change(id,mapOf(field.key to value)).copy(
+                commit(mapOf(field.key to value)) { old -> old.copy(
                     recent=(listOf(value)+old.recent).distinct().take(16),stars=if(star) (old.stars+value).distinct() else old.stars-value) }
                 close()
             },{reset(setOf(field.key));close()},::close)
@@ -275,4 +311,84 @@ private fun MotionSample(look:Look) {
     androidx.compose.animation.AnimatedVisibility(visible,enter=enter) {
         LookTheme(look) { com.afyzfur.afyzhub.ui.components.MarkdownText("新的文字正在出现…",MaterialTheme.colorScheme.onSurface,streaming=look.on("fade")) }
     }
+}
+
+private class PendingLook(val add:Fields,val remove:Set<String>,val revision:Long=Long.MAX_VALUE)
+
+internal fun previewTarget(group:String,key:String):String = when(val field=key.substringAfter('.')) {
+    "modelSee","thinkSee","hint","stop" -> field
+    "userfont","userSize","userInk","userPlate","userAlpha","userTime" -> "user"
+    "editfont","editSize","editInk","inputBg","inputSee","effort","plus","send","arrow","expand","cursor","handle","selection","titleInk","summaryInk","topSee","clear","deep" -> "input"
+    "codefont","codeSize","inline","inlineBg","heading","codeBg","codeInk" -> "code"
+    "thinkfont","thinkSize","thought","thinkBg","thinkInk" -> "think"
+    "search","searchInk","searchBg" -> "search"
+    "link","rule","quote" -> "quote"
+    "cell","head","grid" -> "table"
+    "aiAlpha","aiPlate","aiInk" -> "messages"
+    "stats","action","aiTime","statsSize","timeSize","modelSize","modelInk" -> "info"
+    "accent","selected","page","card","text","sub","icon" -> "colors"
+    else -> group
+}
+
+@Composable
+internal fun CollapsiblePreview(sample:UiPreferences,target:String,shown:Boolean,toggle:()->Unit,action:String,reset:()->Unit) {
+    val fade=motionMillis(160)
+    val grow=motionMillis(260)
+    val shrink=motionMillis(220)
+    val rotation by animateFloatAsState(if(shown) 180f else 0f,tween(shrink),label="preview-toggle")
+    AnimatedVisibility(visible=shown,enter=expandVertically(tween(grow),expandFrom=Alignment.Top)+fadeIn(tween(fade)),
+        exit=shrinkVertically(tween(shrink),shrinkTowards=Alignment.Top)+fadeOut(tween(fade))) {
+        StudioPreview(sample,target)
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+        TextButton(onClick=toggle,modifier=Modifier.testTag("studio-toggle")) {
+            Icon(Icons.Default.KeyboardArrowDown,null,Modifier.size(18.dp).rotate(rotation))
+            Text(if(shown) "收起预览" else "展开预览")
+        }
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick=reset) { Text("本类$action") }
+    }
+}
+
+@Composable
+internal fun SessionCard(id:Long,title:String,count:Int,open:(Long)->Unit) {
+    Surface(onClick={open(id)},shape=AppShapeTokens.SettingsGroup,color=MaterialTheme.colorScheme.surfaceContainerLowest,
+        modifier=Modifier.fillMaxWidth().testTag("appearance-session-$id")) {
+        Column(Modifier.padding(horizontal=16.dp,vertical=13.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+            Text(title,style=MaterialTheme.typography.titleSmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+            Text(if(count>0) "独立 $count 项" else "跟随全局",style=MaterialTheme.typography.bodySmall,
+                color=if(count>0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+internal fun StudioSlider(field:Field,value:String,preview:(Int)->Unit,commit:()->Unit,cancel:()->Unit) {
+    val range=checkNotNull(field.range)
+    val source=remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    var dragging by remember { mutableStateOf(false) }
+    val onCancel by rememberUpdatedState(cancel)
+    val onCommit by rememberUpdatedState(commit)
+    var cancelled by remember { mutableStateOf(false) }
+    LaunchedEffect(source) {
+        source.interactions.collect { interaction ->
+            when(interaction) {
+                is androidx.compose.foundation.interaction.DragInteraction.Start -> { dragging=true;cancelled=false }
+                is androidx.compose.foundation.interaction.DragInteraction.Stop -> dragging=false
+                is androidx.compose.foundation.interaction.DragInteraction.Cancel -> { dragging=false;cancelled=true;onCancel() }
+                is androidx.compose.foundation.interaction.PressInteraction.Press -> cancelled=false
+            }
+        }
+    }
+    val animated by animateFloatAsState(value.toFloat(),tween(if(dragging) 0 else motionMillis(110)),label="slider-tap")
+    Slider(if(dragging) value.toFloat() else animated,{ raw ->
+        val k=field.key
+        val number=raw.roundToInt().let {
+            if(k.endsWith("Width") && k!="drawerWidth" && it in 1..159) (if(it<80) 0 else 160)
+            else if(k=="titleSize" && it in 1..9) (if(it<5) 0 else 10) else it
+        }
+        preview(number)
+    },interactionSource=source,valueRange=range.first.toFloat()..range.last.toFloat(),onValueChangeFinished={
+        if(!cancelled) onCommit()
+    })
 }

@@ -17,7 +17,9 @@ data class Studio(
     val plans: Map<String, Fields> = emptyMap(),
     val fonts: Map<String, String> = emptyMap(),
     val recent: List<String> = emptyList(),
-    val stars: List<String> = emptyList()
+    val stars: List<String> = emptyList(),
+    // Acknowledge optimistic UI changes only once the matching DataStore emission is visible.
+    val revision: Long = 0L
 ) {
     fun encode() = Json.encodeToString(this)
     fun overrides(id: Long?) = if (id == null) global else sessions[id].orEmpty()

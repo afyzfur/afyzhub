@@ -157,9 +157,9 @@ fun PromptAdvancedScreen(profileId: String, onNavigateBack: () -> Unit, viewMode
             editingId = null
         }
     }
-    BackHandler(enabled = editingId != null) { back() }
+    val editorBack = com.afyzfur.afyzhub.ui.localBack(editingId != null) { back() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.flushPromptText() }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxSize()) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxSize().then(editorBack)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             SettingsPageHeader(stringResource(if (editingId == null) R.string.ui_7f362bad0c29 else R.string.prompt_preset_edit), ::back)
             if (profile == null) {

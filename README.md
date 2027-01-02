@@ -81,7 +81,7 @@ API Key 与长期记忆内容使用 Android Keystore 支持的 AES-GCM 加密后
 
 ## 开发与构建
 
-需要 **Python 3、JDK 17、Android SDK 35**。
+需要 **Python 3、JDK 17、Android SDK 37**。编译与目标平台为 Android 17，最低支持 Android 8.0。Android 17 上连接局域网模型地址时需要允许访问本地网络，普通公网服务无需此授权。
 
 ```bash
 git clone https://github.com/afyzfur/afyzhub.git
@@ -105,7 +105,7 @@ Windows PowerShell 使用 `./gradlew.bat assembleDebug`。APK 产物位于 `app/
 
 - **checks**：Debug 构建、单元测试、Android Lint、Detekt 与日志脚本测试。
 - **migrations**：Android 10 全量设备测试，包含 Room 历史迁移与数据保留。
-- **startup**：Android 15 启动、主题、凝光及独立窗口交互回归。
+- **startup**：Android 15 启动、主题、凝光及独立窗口交互回归，Android 17 启动、预览及预测性返回回归。
 - **build**：main 的验证任务成功后构建签名 APK，并以仓库所有者身份发布。
 
 PR 不读取签名凭据。安装标识与 namespace 保持 `com.afyzhub.chat`，以保留升级路径。

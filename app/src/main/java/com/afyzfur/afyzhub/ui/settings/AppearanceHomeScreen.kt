@@ -32,7 +32,8 @@ enum class AppearanceSection(val id:String,val title:String,val icon:ImageVector
 
 @Composable
 fun AppearanceHomeScreen(onNavigateBack:()->Unit,onOpenSection:(AppearanceSection)->Unit,prefs:UiPreferences=UiPreferences(),session:Long?=null,name:String?=null) {
-    val resolved = prefs.resolve(session,LocalLook.current.dark)
+    val dark=LocalLook.current.dark
+    val resolved=remember(prefs,session,dark) { prefs.resolve(session,dark) }
     val l = resolved.look
     val state = prefs.studio
     val groups = listOf("主题与色彩" to 0..2,"聊天外观" to 3..6,"界面与效果" to 7..10,"方案与管理" to 11..14)

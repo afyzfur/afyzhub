@@ -131,7 +131,7 @@ private fun ImagePreview(id: String, close: () -> Unit) {
                 scale = (scale * zoom).coerceIn(1f, 5f)
                 offset = if (scale == 1f) Offset.Zero else offset + pan
             }
-            Box(Modifier.fillMaxSize().background(Color.Black).transformable(transform)) {
+            Box(Modifier.fillMaxSize().then(com.afyzfur.afyzhub.ui.localBack(onBack=close)).background(Color.Black).transformable(transform)) {
                 SubcomposeAsyncImage(model = ChatImages.file(id), contentDescription = "图片附件，可双指缩放",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize().graphicsLayer {

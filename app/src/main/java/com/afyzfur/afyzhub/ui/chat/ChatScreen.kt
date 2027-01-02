@@ -192,6 +192,7 @@ fun ChatScreen(
         remember { hostViewModel.settingsFor(currentConversationId) }.collectAsState(initial = null)
     }
     val settings = resolved ?: com.afyzfur.afyzhub.data.settings.AppSettings(model = "请选择模型")
+    val connect = com.afyzfur.afyzhub.ui.rememberNetworkAction(settings.baseUrl,currentConversationId)
 
     val memorySnapshot by hostViewModel.memorySnapshot.collectAsState()
     // Input and streamed tokens must not rescan history or allocate a memory list.
@@ -215,6 +216,8 @@ fun ChatScreen(
     val drawerFillColor = MaterialTheme.colorScheme.surfaceContainer
     val rootScreenOrigin = remember { mutableStateOf(Offset.Zero) }
 
+    val drawerMotion = com.afyzfur.afyzhub.ui.motionMillis(200)
+    val drawerSpeed = uiPreferences.look.fraction("speed")
     fun animateDrawer(open: Boolean, after: () -> Unit = {}) {
         drawerAnimation?.cancel()
         drawerTargetOpen = open
@@ -224,7 +227,7 @@ fun ChatScreen(
         val start = drawerDragX.coerceIn(-drawerWidthPx, 0f)
         val end = if (open) 0f else -drawerWidthPx
         drawerAnimation = scope.launch {
-            animate(start, end, animationSpec = spring<Float>(dampingRatio = 0.82f, stiffness = 520f)) { x, _ ->
+            if (drawerMotion > 0) animate(start, end, animationSpec = spring<Float>(dampingRatio = 0.82f, stiffness = 520f*drawerSpeed*drawerSpeed)) { x, _ ->
                 drawerDragX = x
             }
             drawerDragX = end
@@ -248,7 +251,19 @@ fun ChatScreen(
     fun drawerX(): Float = drawerDragX.coerceAtLeast(-drawerWidthPx)
     fun drawerProgress(): Float =
         if (drawerWidthPx > 0f) ((drawerX() + drawerWidthPx) / drawerWidthPx).coerceIn(0f, 1f) else 0f
-    BackHandler(enabled = drawerInteractive) { animateDrawer(false) }
+    androidx.activity.compose.PredictiveBackHandler(enabled = drawerInteractive) { events ->
+        drawerAnimation?.cancel()
+        val start = drawerX().coerceAtMost(0f)
+        try {
+            events.collect { event ->
+                drawerDragX = start - (drawerWidthPx + start) * event.progress.coerceIn(0f,1f)
+            }
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            animateDrawer(true)
+            throw cancel
+        }
+        animateDrawer(false)
+    }
     Box(
         Modifier
             .fillMaxSize()
@@ -375,7 +390,8 @@ fun ChatScreen(
             onSend = {
                 val text = inputText
                 if (resolved == null) showModelPicker = true
-                else if (text.isNotBlank() && viewModel.canSubmitMessage()) {
+                else if (text.isNotBlank() && viewModel.canSubmitMessage()) connect {
+                    if (inputText != text || !viewModel.canSubmitMessage()) return@connect
                     inputText = ""
                     val editing = editingMessageId
                     editingMessageId = null
@@ -400,9 +416,9 @@ fun ChatScreen(
             onUndoRemoval = { viewModel.undoRemoval() },
             onDismissUndo = { viewModel.dismissUndo() },
             onLongPress = { message -> actionTarget = message },
-            onRetry = { messageId -> viewModel.retryMessage(messageId) },
+            onRetry = { messageId -> connect { viewModel.retryMessage(messageId) } },
             onClearError = { hostViewModel.clearSelectionError(); viewModel.clearError() },
-            onRegenerate = viewModel::regenerate,
+            onRegenerate = { messageId -> connect { viewModel.regenerate(messageId) } },
             onVersion = { editingMessageId = null; viewModel.selectVersion(it) },
             translate = viewModel::translate
         )
@@ -509,7 +525,7 @@ onSettingsClick = { animateDrawer(false) { onNavigateToSettings() } },
                 infoTarget = target
             },
             onRegenerate = {
-                viewModel.regenerate(target.id)
+                connect { viewModel.regenerate(target.id) }
                 dismiss()
             },
             onEditResend = {

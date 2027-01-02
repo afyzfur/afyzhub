@@ -1,5 +1,7 @@
 package com.afyzfur.afyzhub.ui.settings
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.animation.togetherWith
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.*
@@ -17,7 +19,7 @@ import java.io.File
 
 @Composable
 private fun ToggleLine(title:String,value:Boolean,toggle:()->Unit) {
-    Row(Modifier.fillMaxWidth().clickable { toggle() },verticalAlignment=Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { toggle() },verticalAlignment=Alignment.CenterVertically) {
         Checkbox(value,{ toggle() });Text(title,style=MaterialTheme.typography.bodyMedium)
     }
 }
@@ -88,7 +90,19 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
     if(status.isNotEmpty()) Text(status,color=MaterialTheme.colorScheme.primary)
     if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     fun ask(action:String,initial:String="") { writing=action;label=initial }
-    if(pending==null && chosen==null) {
+    val showingDetail=pending!=null || chosen!=null
+    fun returnToList() { selection=null;imported=null;status="" }
+    val detailBack = com.afyzfur.afyzhub.ui.localBack(showingDetail && !busy,::returnToList)
+    val ms=com.afyzfur.afyzhub.ui.motionMillis(205)
+    androidx.compose.animation.AnimatedContent(targetState=showingDetail,modifier=detailBack.fillMaxWidth(),transitionSpec={
+        val direction=if(targetState) 1 else -1
+        (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(ms)) { direction*it/6 } +
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms))) togetherWith
+            (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(ms)) { -direction*it/6 } +
+                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(ms)))
+    },label="plan-detail") { detail ->
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    if(!detail) {
         if(group=="transfer") {
             Text("只交换外观参数，不含凭据、聊天、会话信息或提示词。")
             Button(onClick={load.launch(arrayOf("*/*"))},enabled=!busy) {Text("导入 .afyztheme")}
@@ -97,7 +111,7 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
         for((key,plan) in all) {
             if(key==builtInPlans.keys.first()) SettingsCategoryTitle("内置方案")
             if(key==state.plans.keys.firstOrNull()) SettingsCategoryTitle("个人方案")
-            Surface(onClick={selection=key;status=""},enabled=!busy,shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainerLowest) {
+            Surface(onClick={selection=key;status=""},enabled=!busy,shape=com.afyzfur.afyzhub.ui.theme.AppShapeTokens.SettingsGroup,color=MaterialTheme.colorScheme.surfaceContainerLowest) {
                 Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
                     Box(Modifier.size(20.dp).background(Look(plan,prefs.look.dark).palette.swatch,RoundedCornerShape(10.dp)))
                     Text(key,Modifier.weight(1f).padding(horizontal=12.dp));Text("预览",color=MaterialTheme.colorScheme.primary)
@@ -107,7 +121,8 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
     } else {
         Text(title,style=MaterialTheme.typography.titleMedium)
         val previewDark=when(data["mode"]) { "dark"->true;"light"->false;else->prefs.look.dark }
-        StudioPreview(prefs.resolve(null,previewDark,data))
+        val preview=remember(detail) { prefs.resolve(null,previewDark,data) }
+        StudioPreview(preview,"plan")
         if(pending!=null && pending.missing.isNotEmpty()) Text("未附带或缺失：${pending.missing.joinToString()}。应用时保留原值。")
         Button(enabled=!busy,onClick={applying=true;destination=id;images=false}) {Text("选择应用范围")}
         TextButton(enabled=!busy,onClick={ask("保存",if(pending==null) "$title 副本" else title)}) {Text(if(pending==null) "复制为个人方案" else "保存为新方案")}
@@ -115,7 +130,9 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
         if(chosen!=null && chosen in state.plans) {
             Options(listOf("重命名","用当前外观更新","删除")) { ask(it,chosen) }
         }
-        TextButton(enabled=!busy,onClick={selection=null;imported=null;status=""}) {Text("返回列表")}
+        TextButton(enabled=!busy,onClick=::returnToList) {Text("返回列表")}
+    }
+    }
     }
     if(writing.isNotEmpty()) {
         val naming=writing=="保存" || writing=="重命名"

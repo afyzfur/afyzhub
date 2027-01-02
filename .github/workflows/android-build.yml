@@ -73,6 +73,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - suite: android17
+            classes: com.afyzfur.afyzhub.StartupLaunchTest,com.afyzfur.afyzhub.ui.settings.StudioInteractionTest
           - suite: startup
             classes: com.afyzfur.afyzhub.StartupThemeTest,com.afyzfur.afyzhub.StartupLaunchTest,com.afyzfur.afyzhub.StartupLoadingViewTest
           - suite: glass
@@ -108,6 +110,7 @@ jobs:
           echo 'LIBGL_ALWAYS_SOFTWARE=1' >> "$GITHUB_ENV"
           echo 'ANDROID_EMULATOR_USE_SYSTEM_LIBS=1' >> "$GITHUB_ENV"
       - name: Android 12+ startup and theme regressions
+        if: matrix.suite != 'android17'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -123,6 +126,17 @@ jobs:
             mkdir -p verification-reports
             adb logcat -v threadtime AndroidRuntime:E TestRunner:I ActivityManager:W libc:F '*:S' > verification-reports/test-runner.log 2>&1 &
             ./gradlew connectedDebugAndroidTest --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2048m -Dfile.encoding=UTF-8" -Pandroid.testInstrumentationRunnerArguments.class=${{ matrix.classes }} --stacktrace
+      - name: Android 17 launch and predictive back
+        if: matrix.suite == 'android17'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 37
+          target: google_apis
+          arch: x86_64
+          ram-size: 3072
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim
+          disable-animations: false
+          script: ./gradlew connectedDebugAndroidTest --max-workers=2 -Pandroid.testInstrumentationRunnerArguments.class=${{ matrix.classes }} --stacktrace
       - name: Upload startup reports
         if: always()
         uses: actions/upload-artifact@v4

@@ -72,7 +72,7 @@ fun ImageCropDialog(
         onDismissRequest = onDismiss,
         title = { Text(com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_6cfb3364d206)) },
         text = {
-            Column {
+            Column(com.afyzfur.afyzhub.ui.localBack(onBack=onDismiss)) {
                 Text(
                     text = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_ce2680eba019),
                     style = MaterialTheme.typography.bodySmall,

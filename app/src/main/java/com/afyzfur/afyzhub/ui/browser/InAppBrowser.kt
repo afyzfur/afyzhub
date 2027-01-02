@@ -179,11 +179,11 @@ fun InAppBrowserScreen(
     }
 
     // 系统返回键优先走页面历史, 走完才退出浏览器
-    BackHandler { goBackInPage() }
+    val historyBack = com.afyzfur.afyzhub.ui.localBack(canGoBack) { goBackInPage() }
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize().then(historyBack)
     ) {
         Column(
             modifier = Modifier

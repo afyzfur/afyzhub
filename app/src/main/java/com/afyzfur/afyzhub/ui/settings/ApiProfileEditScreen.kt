@@ -108,6 +108,7 @@ fun ApiProfileEditScreen(
         return
     }
 
+    val connect = com.afyzfur.afyzhub.ui.rememberNetworkAction(profile.baseUrl,profileId)
     val testing by modelsViewModel.testing.collectAsState()
     var testSeconds by remember(profileId, testing) { mutableIntStateOf(0) }
     LaunchedEffect(profileId, testing) {
@@ -227,7 +228,7 @@ fun ApiProfileEditScreen(
                         title = if (testing) stringResource(R.string.profile_test_running, testSeconds)
                             else stringResource(R.string.ui_27fc3c44360f),
                         subtitle = if (testing) null else stringResource(R.string.ui_6e995a7133c9),
-                        onClick = { modelsViewModel.testConnection(profile) }
+                        onClick = { connect { modelsViewModel.testConnection(profile) } }
                     )
                     if (testing) {
                         androidx.compose.material3.LinearProgressIndicator(

@@ -19,7 +19,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-val LocalLook = staticCompositionLocalOf { Look() }
+val LocalLook = compositionLocalOf { Look() }
 private val LocalScaleBase = staticCompositionLocalOf<Density?> { null }
 private val LocalFonts = staticCompositionLocalOf<Map<String,FontFamily>> { emptyMap() }
 private val fontCache by lazy { android.util.LruCache<String,FontFamily>(12) }
@@ -81,7 +81,9 @@ fun LookTheme(look: Look, content: @Composable ()->Unit) {
             titleMedium=titleMedium.f(),titleSmall=titleSmall.f(),headlineSmall=headlineSmall.f(),headlineMedium=headlineMedium.f(),
             headlineLarge=headlineLarge.f(),displayLarge=displayLarge.f(),displaySmall=displaySmall.f(),displayMedium=displayMedium.f()) }
     }
-    val scheme = remember(look,context) {
+    // Typography, geometry and panel sliders must not invalidate the platform palette.
+    val paletteKey = listOf("dynamic","palette","page","card","text","sub","accent","selected").map { look[look.side+it] }
+    val scheme = remember(look.dark,look.n("black"),paletteKey,context) {
         val original = when {
             Build.VERSION.SDK_INT>=31 && look.dynamic -> if (look.dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             look.dark -> look.palette.dark()

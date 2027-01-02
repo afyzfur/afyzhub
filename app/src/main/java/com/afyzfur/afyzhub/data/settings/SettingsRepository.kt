@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -43,15 +44,21 @@ class SettingsRepository(
     scope: CoroutineScope
 ) : SettingsProvider, UiSettingsAccess by UiSettingsStore(dataStore, scope),
     ParameterGroupsAccess by ParameterGroupsStore(dataStore) {
-    fun editStudioAsync(change: (Studio) -> Studio) {
-        studioScope.launch { editStudio(change) }
-    }
     private val studioScope = scope
+    private val studioWrites = kotlinx.coroutines.sync.Mutex()
 
-    internal suspend fun editStudio(change: (Studio) -> Studio) {
+    internal fun saveStudio(change: (Studio) -> Studio) = studioScope.async(start=kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+        editStudio(change)
+    }
+
+    internal suspend fun editStudio(change: (Studio) -> Studio): Long = studioWrites.withLock {
+        var revision = 0L
         dataStore.edit { prefs ->
-            prefs[studioKey] = change(readStudio(prefs[studioKey])).encode()
+            val previous = readStudio(prefs[studioKey])
+            revision = previous.revision + 1
+            prefs[studioKey] = change(previous).copy(revision=revision).encode()
         }
+        revision
     }
 
     val credentialsUnavailable: StateFlow<Boolean> =

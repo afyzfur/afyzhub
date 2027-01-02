@@ -1,6 +1,7 @@
 package com.afyzfur.afyzhub.ui.settings
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
@@ -19,7 +20,10 @@ internal fun Color.hex() = "#%08X".format(java.util.Locale.ROOT,toArgb())
 
 @Composable
 internal fun Swatch(color:Color,onClick:()->Unit) {
-    Box(Modifier.size(38.dp).clip(CircleShape).clickable(onClick=onClick).padding(4.dp).background(color,CircleShape)
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val held by press.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(if(held) .94f else 1f,androidx.compose.animation.core.tween(com.afyzfur.afyzhub.ui.motionMillis(120)),label="color-press")
+    Box(Modifier.size(38.dp).clip(CircleShape).clickable(interactionSource=press,indication=null,onClick=onClick).padding(4.dp).graphicsLayer { scaleX=scale;scaleY=scale }.background(color,CircleShape)
         .border(1.dp,MaterialTheme.colorScheme.outlineVariant,CircleShape))
 }
 
@@ -72,7 +76,11 @@ internal fun ColorPanel(field:Field,prefs:UiPreferences,preview:(String)->Unit,s
         else -> colors.onSurface
     },current.compositeOver(background)) else contrast(current,background)
     AlertDialog(onDismissRequest=cancel,title={ Text(field.title) },text={
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        val pressedDuration = com.afyzfur.afyzhub.ui.motionMillis(130)
+        var opened by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { opened=true }
+        val show by androidx.compose.animation.core.animateFloatAsState(if(opened) 1f else 0f,androidx.compose.animation.core.tween(pressedDuration),label="picker-content")
+        Column(com.afyzfur.afyzhub.ui.localBack(onBack=cancel).graphicsLayer { this.alpha=show }.verticalScroll(rememberScrollState())) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Swatch(initial) { select(initial) }; Swatch(current) {}
                 Text("示例 Aa 123",Modifier.background(if(plate) current else background,RoundedCornerShape(10.dp)).padding(8.dp),color=if(plate) colors.onSurface else current)

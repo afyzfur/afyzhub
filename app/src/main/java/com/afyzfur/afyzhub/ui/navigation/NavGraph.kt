@@ -102,25 +102,28 @@ fun NavGraph() {
         settingsRepo.settingsFlow.map { it.inAppBrowserEnabled }.distinctUntilChanged()
     }.collectAsState(initial = true)
     val uiPreferences by settingsRepo.uiPreferences.collectAsState()
-    // AnimatedContent remembers transforms for existing entries. Reading a new mode
-    // alone cannot clear the old alpha/offset tracks on the first pop. Recreate only
-    // the animation host, not the NavController/back stack, when the mode changes.
-    val pageAnimation = uiPreferences.look["animation"]
-    val duration = (320 / uiPreferences.look.fraction("speed")).toInt()
-    val slide = (300 / uiPreferences.look.fraction("speed")).toInt()
-    fun enter(sign:Int) = when(pageAnimation) {
-        "none" -> androidx.compose.animation.EnterTransition.None
-        "zoom" -> fadeIn(tween(duration)) + androidx.compose.animation.scaleIn(tween(duration),initialScale=.96f)
-        "slide" -> slideInHorizontally(initialOffsetX = { it*sign }, animationSpec=tween(slide))
-        else -> fadeIn(tween(duration))
+    // Keep the host and its predictive transition state alive while changing preferences.
+    val currentLook by androidx.compose.runtime.rememberUpdatedState(uiPreferences.look)
+    fun enter(sign:Int): EnterTransition {
+        val duration = (320 / currentLook.fraction("speed")).toInt()
+        val slide = (300 / currentLook.fraction("speed")).toInt()
+        return when(currentLook["animation"]) {
+            "none" -> EnterTransition.None
+            "zoom" -> fadeIn(tween(duration)) + androidx.compose.animation.scaleIn(tween(duration),initialScale=.96f)
+            "slide" -> slideInHorizontally(initialOffsetX = { it*sign }, animationSpec=tween(slide))
+            else -> fadeIn(tween(duration))
+        }
     }
-    fun exit(sign:Int) = when(pageAnimation) {
-        "none" -> androidx.compose.animation.ExitTransition.None
-        "zoom" -> fadeOut(tween(duration)) + androidx.compose.animation.scaleOut(tween(duration),targetScale=.96f)
-        "slide" -> slideOutHorizontally(targetOffsetX = { it*sign }, animationSpec=tween(slide))
-        else -> fadeOut(tween(duration))
+    fun exit(sign:Int): ExitTransition {
+        val duration = (320 / currentLook.fraction("speed")).toInt()
+        val slide = (300 / currentLook.fraction("speed")).toInt()
+        return when(currentLook["animation"]) {
+            "none" -> ExitTransition.None
+            "zoom" -> fadeOut(tween(duration)) + androidx.compose.animation.scaleOut(tween(duration),targetScale=.96f)
+            "slide" -> slideOutHorizontally(targetOffsetX = { it*sign }, animationSpec=tween(slide))
+            else -> fadeOut(tween(duration))
+        }
     }
-    key(pageAnimation) {
     NavHost(
         navController = navController,
         startDestination = Screen.Chat.route,
@@ -244,7 +247,12 @@ fun NavGraph() {
         }
         composable("conversation-look/{id}") { entry ->
             val id = requireNotNull(entry.arguments?.getString("id")).toLong()
-            com.afyzfur.afyzhub.ui.settings.SessionLook(id,settingsRepo,uiPreferences) { navController.popBackStack() }
+            com.afyzfur.afyzhub.ui.settings.SessionLook(id,settingsRepo,uiPreferences,null,
+                { section -> navController.navigate("conversation-look/$id/$section") }) { navController.popBackStack() }
+        }
+        composable("conversation-look/{id}/{section}") { entry ->
+            val id = requireNotNull(entry.arguments?.getString("id")).toLong()
+            com.afyzfur.afyzhub.ui.settings.SessionLook(id,settingsRepo,uiPreferences,entry.arguments?.getString("section"),{}) { navController.popBackStack() }
         }
         composable(Screen.AppearanceDetail.route) { entry ->
             val section = AppearanceSection.fromId(entry.arguments?.getString("section"))
@@ -280,5 +288,4 @@ fun NavGraph() {
             ChangelogScreen(onNavigateBack = { navController.popBackStack() })
         }
     }
-    } // key(pageAnimation)
 }

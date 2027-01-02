@@ -91,10 +91,10 @@ fun RequestLogScreen(
 
     // 多选态下拦截返回：先退出多选而不是直接离开页面。
     // 否则辛苦选了十几条，误触返回就全没了
-    BackHandler(enabled = inSelection, onBack = viewModel::clearSelection)
+    val selectionBack = com.afyzfur.afyzhub.ui.localBack(inSelection,viewModel::clearSelection)
 
     Column(
-        modifier = Modifier
+        modifier = Modifier.then(selectionBack)
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .statusBarsPadding()

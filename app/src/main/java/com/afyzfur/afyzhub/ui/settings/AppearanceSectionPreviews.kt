@@ -1,4 +1,10 @@
 package com.afyzfur.afyzhub.ui.settings
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.*
+import com.afyzfur.afyzhub.ui.theme.ink
+import com.afyzfur.afyzhub.ui.theme.lookStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
@@ -260,64 +266,142 @@ internal fun StudioPreview(prefs: com.afyzfur.afyzhub.data.settings.UiPreference
     var expanded by remember { mutableStateOf(false) }
     val appearance = prefs.chatAppearance
     val look = prefs.look
-    val scaleLimit = if(large) .95f else .78f
-    val cap = if(large) 640.dp else (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp*.29f).coerceIn(114f,240f).dp
-    if(expanded) androidx.compose.ui.window.Dialog(onDismissRequest={expanded=false},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
-        Surface(shape=AppShapeTokens.SettingsGroup,modifier=Modifier.fillMaxWidth(.97f)) {
-            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                StudioPreview(prefs,target,true)
-                androidx.compose.material3.TextButton(onClick={expanded=false}) { Text("关闭预览") }
+    val cap = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp*.36f).coerceIn(108f,320f).dp
+    val ms = com.afyzfur.afyzhub.ui.motionMillis(175)
+    val open = remember { androidx.compose.animation.core.MutableTransitionState(false) }
+    if(expanded || open.currentState) androidx.compose.ui.window.Dialog(onDismissRequest={expanded=false},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
+        open.targetState=expanded
+        val back = com.afyzfur.afyzhub.ui.localBack(onBack={ expanded=false })
+        androidx.compose.animation.AnimatedVisibility(visibleState=open,modifier=back,
+            enter=androidx.compose.animation.fadeIn(tween(ms))+androidx.compose.animation.scaleIn(tween(ms),initialScale=.96f),
+            exit=androidx.compose.animation.fadeOut(tween(ms))+androidx.compose.animation.scaleOut(tween(ms),targetScale=.96f)) {
+            Surface(shape=AppShapeTokens.SettingsGroup,modifier=Modifier.fillMaxWidth(.97f)) {
+                Column(Modifier.navigationBarsPadding().statusBarsPadding()) {
+                    Box(Modifier.weight(1f,fill=false).verticalScroll(androidx.compose.foundation.rememberScrollState())) { StudioPreview(prefs,target,true) }
+                    androidx.compose.material3.TextButton(onClick={expanded=false},modifier=Modifier.align(Alignment.CenterHorizontally)) { Text("关闭预览") }
+                }
             }
         }
     }
+    val scene = if(large) "full" else target
+    val previewScroll=androidx.compose.foundation.rememberScrollState()
+    LaunchedEffect(scene) { previewScroll.scrollTo(0) }
     com.afyzfur.afyzhub.ui.theme.LookTheme(look) {
-        if(target=="modelSee" || target=="thinkSee") {
-            FloatingPanelsPreview(appearance,initialThinking=target=="thinkSee",embedded=true)
-        } else if(target=="input" || target=="inputSee") {
-            InputPreview(appearance)
-        } else {
             val glass = remember { dev.chrisbanes.haze.HazeState() }
             CompositionLocalProvider(com.afyzfur.afyzhub.ui.components.LocalGlassState provides glass,
                 com.afyzfur.afyzhub.ui.components.LocalGlassEnabled provides appearance.condensedGlass,
                 com.afyzfur.afyzhub.ui.chat.LocalPanelAppearance provides appearance) {
-                Box(Modifier.fillMaxWidth().padding(horizontal=14.dp).clip(AppShapeTokens.SettingsGroup).background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
-                    Layout(content={
-                        Box(Modifier.fillMaxWidth()) {
-                            Box(Modifier.matchParentSize().glassSource(0f).background(MaterialTheme.colorScheme.surfaceContainer)) {
-                                ChatBackgroundLayer(appearance,Modifier.fillMaxSize())
-                            }
-                            Column(Modifier.fillMaxWidth()) {
-                                com.afyzfur.afyzhub.ui.chat.ChatBubbleTopBar(title="AfyzHub",summary="本地外观预览",transparent=appearance.transparentTopBar,
-                                    onOpenDrawer={},onReadTitle={},applyWindowInsets=false,previewOnly=true)
-                                val example = when(target) {
-                                    "type" -> "# 阅读 Aa 123，。\n中文与 English · `val x = 1`\n```kt\nfun demo() = 42\n```"
-                                    "info" -> "**消息信息** · 本地示例"
-                                    else -> "**你好**，这是 `Markdown` 示例。"
-                                }
-                                val assistant = remember(example) { Message(1,1,example,Constants.ROLE_ASSISTANT,createdAt=1700000000000L,promptTokens=180,completionTokens=56,cachedTokens=90) }
-                                val user = remember { Message(2,1,"试试新的配色吧！",Constants.ROLE_USER,createdAt=1700000000000L) }
-                                val options = if(target=="info" || large) prefs.messageDisplay else prefs.messageDisplay.copy(showTokenUsage=false,showSpeed=false,showLatency=false)
-                                Column(Modifier.fillMaxWidth().padding(horizontal=look.n("edge").dp), verticalArrangement=Arrangement.spacedBy(look.n("gap").dp)) {
-                                    MessageBlock(assistant,options,appearance,"Gemini",conversationModel="Gemini")
-                                    MessageBlock(user,options,appearance,"Gemini")
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                ChatInputBar(value="输入消息…",onValueChange={},onSend={},onStop={},providerLabel="",modelName="gpt-4o",isLoading=false,
-                                    thinkingEnabled=true,floating=appearance.inputBarFloating,transparent=appearance.transparentInputBar,
-                                    seeThrough=appearance.inputBarSeeThrough,deepSeeThrough=appearance.inputBarDeepSeeThrough,previewOnly=true,applyWindowInsets=false)
-                            }
+                val inset = if (large || target=="plan") 0.dp else 16.dp
+                Box(Modifier.fillMaxWidth().padding(horizontal=inset).clip(AppShapeTokens.SettingsGroup)
+                    .background(MaterialTheme.colorScheme.surfaceContainer).testTag("studio-preview")) {
+                    Box(Modifier.matchParentSize().glassSource(0f).testTag("studio-wallpaper")) {
+                        ChatBackgroundLayer(appearance,Modifier.fillMaxSize())
+                    }
+                    val limit=if(large) Modifier else Modifier.heightIn(max=cap).verticalScroll(previewScroll)
+                    Box(Modifier.fillMaxWidth().animateContentSize(tween(ms)).then(limit)) {
+                    androidx.compose.animation.Crossfade(scene,modifier=Modifier.fillMaxWidth(),
+                        animationSpec=tween(ms),label="preview-scene") { current ->
+                        val baseScale=when(current) {
+                            "full" -> 1f
+                            "", "plan" -> .58f
+                            "type", "code" -> .87f
+                            "info", "input", "modelSee", "thinkSee" -> .78f
+                            else -> .74f
                         }
-                    },modifier=Modifier.fillMaxWidth().testTag("studio-preview")) { children,c ->
-                        val w = (c.maxWidth/scaleLimit).roundToInt()
-                        val p = children.single().measure(Constraints.fixedWidth(w))
-                        val factor = minOf(scaleLimit,cap.toPx()/p.height.coerceAtLeast(1))
-                        layout(c.maxWidth,(p.height*factor).roundToInt()) {
-                            p.placeWithLayer(((c.maxWidth-p.width*factor)/2).roundToInt(),0) { scaleX=factor; scaleY=factor; transformOrigin=TransformOrigin(0f,0f) }
+                        val scale=if(large) 1f else baseScale / LocalDensity.current.fontScale.coerceAtLeast(1f)
+                        // Width is the only scale constraint. The viewport scrolls on short screens.
+                        Layout(content={
+                            PreviewScene(prefs,current,large)
+                        },modifier=Modifier.fillMaxWidth()) { children,c ->
+                            val width=(c.maxWidth/scale).roundToInt().coerceAtLeast(1)
+                            val p=children.single().measure(Constraints.fixedWidth(width))
+                            val factor=c.maxWidth.toFloat()/width
+                            layout(c.maxWidth,(p.height*factor).roundToInt()) {
+                                p.placeWithLayer(0,0) { scaleX=factor; scaleY=factor; transformOrigin=TransformOrigin(0f,0f) }
+                            }
                         }
                     }
-                    if(!large) Box(Modifier.matchParentSize().clickable { expanded=true })
+                    if(!large) Box(Modifier.matchParentSize().clickable(onClickLabel="放大预览") { expanded=true })
+                    else Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while(true) awaitPointerEvent() } })
+                    }
                 }
             }
+    }
+}
+
+
+@Composable
+private fun PreviewScene(prefs:com.afyzfur.afyzhub.data.settings.UiPreferences, scene:String, large:Boolean) {
+    val look=prefs.look
+    val appearance=prefs.chatAppearance
+    val full=scene in listOf("","full","plan")
+    val colors=MaterialTheme.colorScheme
+    val input=scene=="input" || scene=="stop" || scene=="hint"
+    val info=scene=="info" || large
+    val top=full || input || scene=="colors" || scene=="opacity"
+    val assistant=remember { Message(1,1,"**你好**，这是 `Markdown` 示例。",Constants.ROLE_ASSISTANT,createdAt=1700000000000L,
+        promptTokens=180,completionTokens=56,cachedTokens=90,latencyMs=1400) }
+    val user=remember { Message(2,1,"试试新的配色吧！",Constants.ROLE_USER,createdAt=1700000000000L) }
+    val options=if(info) prefs.messageDisplay else prefs.messageDisplay.copy(showTokenUsage=false,showSpeed=false,showLatency=false)
+    Column(Modifier.fillMaxWidth().testTag("studio-scene")) {
+        if(top) com.afyzfur.afyzhub.ui.chat.ChatBubbleTopBar(title="AfyzHub",summary="本地外观预览",transparent=appearance.transparentTopBar,
+            onOpenDrawer={},onReadTitle={},applyWindowInsets=false,previewOnly=true)
+        when(scene) {
+            "modelSee", "thinkSee" -> {
+                val thinking=scene=="thinkSee"
+                val strength=if(thinking) appearance.thinkingPanelSeeThrough else appearance.modelPanelSeeThrough
+                val shadow=com.afyzfur.afyzhub.ui.chat.chatTextShadow(strength)
+                Box(Modifier.padding(14.dp)) {
+                    com.afyzfur.afyzhub.ui.chat.FloatingPanelPlate(appearance.condensedGlass,strength,Modifier.fillMaxWidth().testTag("preview-floating-plate"),selector=true) {
+                        if(thinking) {
+                            Box(Modifier.padding(horizontal=20.dp)) { ChatSelectorHeader(IconThinking,stringResource(R.string.thinking_mode),shadow) }
+                            Box(Modifier.padding(horizontal=20.dp)) { com.afyzfur.afyzhub.ui.chat.AnimatedThinkingEffortSelector(com.afyzfur.afyzhub.domain.model.ThinkingEffort.HIGH,true,feedbackEnabled=false) {} }
+                        } else {
+                            ModelPickerHeader(shadow,enabled=false,onImageSettings={},onManageProfiles={})
+                            ModelPickerRow("GPT-4o",true,shadow)
+                            ModelPickerRow("Claude Sonnet",false,shadow)
+                        }
+                    }
+                }
+            }
+            "type", "code", "quote", "table" -> {
+                Surface(Modifier.fillMaxWidth().padding(12.dp),color=look.ink("aiPlate",colors.surfaceContainerHigh).copy(alpha=look.fraction("aiAlpha")),shape=AppShapeTokens.AssistantMessage) {
+                    val text=when(scene) {
+                        "quote" -> "[阅读示例](https://example.invalid)\n\n> 让每一行文字都清晰易读。"
+                        "table" -> "| 名称 | 数值 |\n| --- | --- |\n| 字符 | 123 |"
+                        else -> "### 阅读 Aa 123，。\n中文与 English · `val x = 1`\n```kt\nfun demo() = 42\n```"
+                    }
+                    com.afyzfur.afyzhub.ui.components.MarkdownText(text,look.ink("aiInk",colors.onSurface),Modifier.padding(14.dp))
+                }
+            }
+            "think" -> com.afyzfur.afyzhub.ui.chat.ReasoningBlock("梳理思路，再组织回答。",true,opacity=appearance.thinkingOpacity,modifier=Modifier.padding(14.dp))
+            "search" -> Surface(Modifier.fillMaxWidth().padding(14.dp),shape=AppShapeTokens.AssistantMessage,color=look.ink("searchBg",colors.surfaceContainerHigh).copy(alpha=appearance.searchOpacity)) {
+                Text("搜索结果 · 本地预览",Modifier.padding(18.dp),color=look.ink("searchInk",colors.onSurface))
+            }
+            "colors" -> Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                Text("主题色",color=colors.primary,style=MaterialTheme.typography.titleMedium)
+                androidx.compose.material3.Switch(checked=true,onCheckedChange=null)
+            }
+        }
+        if(full || scene in listOf("colors","messages","inks","avatars","layout","background","info","user","motion")) {
+            Column(Modifier.fillMaxWidth().padding(horizontal=look.n("edge").dp,vertical=if(scene=="background") 38.dp else 9.dp),verticalArrangement=Arrangement.spacedBy(look.n("gap").dp)) {
+                if(scene!="user") {
+                    if(info) {
+                        val context=androidx.compose.ui.platform.LocalContext.current.applicationContext
+                        val speech=remember { com.afyzfur.afyzhub.ui.chat.ReplySpeech(context) }
+                        MessageBlock(assistant,options,appearance,"Gemini",conversationModel="Gemini",footer={
+                            com.afyzfur.afyzhub.ui.chat.ReplyActions(assistant,options,false,speech,{},{},{""},{})
+                        })
+                    } else MessageBlock(assistant,options,appearance,"Gemini",conversationModel="Gemini")
+                }
+                if(scene!="info" && scene!="colors" && scene!="background") MessageBlock(user,options,appearance,"Gemini")
+            }
+        }
+        if(full || input || scene=="opacity") {
+            Spacer(Modifier.height(8.dp))
+            ChatInputBar(value=if(scene=="hint") "" else "输入消息…",onValueChange={},onSend={},onStop={},providerLabel="",modelName="gpt-4o",isLoading=scene=="stop",
+                thinkingEnabled=true,floating=appearance.inputBarFloating,transparent=appearance.transparentInputBar,
+                seeThrough=appearance.inputBarSeeThrough,deepSeeThrough=appearance.inputBarDeepSeeThrough,previewOnly=true,applyWindowInsets=false)
         }
     }
 }
