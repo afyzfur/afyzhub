@@ -161,7 +161,7 @@ fun ChatInputBar(
     imageGenerationMode: Boolean = false
 ) {
     val reportBounds = LocalInputSurfaceBounds.current
-    if (!previewOnly) androidx.compose.runtime.DisposableEffect(reportBounds) { onDispose { reportBounds(null) } }
+    androidx.compose.runtime.DisposableEffect(reportBounds) { onDispose { reportBounds(null) } }
     val density = LocalDensity.current
     val feedbackView = androidx.compose.ui.platform.LocalView.current
     val focusRequester = remember { FocusRequester() }
@@ -337,7 +337,7 @@ fun ChatInputBar(
             modifier = Modifier.fillMaxWidth()
                 .testTag("chat-input-surface")
                 .onGloballyPositioned { coordinates ->
-                    if (!previewOnly) reportBounds(androidx.compose.ui.geometry.Rect(coordinates.positionOnScreen(),
+                    reportBounds(androidx.compose.ui.geometry.Rect(coordinates.positionOnScreen(),
                         androidx.compose.ui.geometry.Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat())))
                     onSurfacePositioned(coordinates)
                 }
