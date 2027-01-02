@@ -161,12 +161,12 @@ internal fun ChatContent(
 
     Box(modifier = Modifier.fillMaxSize()) {
         // 背景图铺满整个页面（含系统栏区域）。图片与效果的组合逻辑
-    val look = com.afyzfur.afyzhub.ui.theme.LocalLook.current
-    val transparentCanvas = appearance.hasBackgroundImage || look[look.side+"bg"] !in listOf("跟随主题","图片")
-    val maxContent = look.n("maxWidth")
-    val extra = if(maxContent==0) 0.dp else ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp-maxContent)/2).coerceAtLeast(0).dp
-    val edge = maxOf(look.n("edge").dp,extra)
-    // 收在 ChatBackgroundLayer 里，设置页的预览用的是同一个组件，
+        val look = com.afyzfur.afyzhub.ui.theme.LocalLook.current
+        val transparentCanvas = appearance.hasBackgroundImage || look[look.side+"bg"] !in listOf("跟随主题","图片")
+        val maxContent = look.n("maxWidth")
+        val extra = if(maxContent==0) 0.dp else ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp-maxContent)/2).coerceAtLeast(0).dp
+        val edge = maxOf(look.n("edge").dp,extra)
+        // 收在 ChatBackgroundLayer 里，设置页的预览用的是同一个组件，
         // 因此预览所见即此处所得
         ChatBackgroundLayer(
             appearance = appearance,
