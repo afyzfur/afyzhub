@@ -62,7 +62,7 @@ class StudioInteractionTest {
             var active by remember { mutableStateOf(true) }
             Box(Modifier.size(160.dp).then(localBack(active) { exits++; active=false }).testTag("back-sample"))
         }
-        val dispatcher=compose.runOnIdle { compose.activity.onBackPressedDispatcher }
+        val dispatcher=compose.activity.onBackPressedDispatcher
         fun start(edge:Int) {
             compose.runOnIdle { dispatcher.dispatchOnBackStarted(BackEventCompat(1f,1f,0f,edge)) }
             compose.runOnIdle { dispatcher.dispatchOnBackProgressed(BackEventCompat(80f,1f,.7f,edge)) }

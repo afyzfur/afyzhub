@@ -86,11 +86,8 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
     val progress = remember { mutableFloatStateOf(0f) }
     // The explicit frame clock keeps panel and scrim in lockstep. Compose-driven
     // transitions already apply the system duration scale themselves.
-    val resolver=androidx.compose.ui.platform.LocalContext.current.contentResolver
-    val systemScale=remember(resolver) { android.provider.Settings.Global.getFloat(resolver,
-        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f) }
-    val enterMs = (com.afyzfur.afyzhub.ui.motionMillis(240)*systemScale).toInt()
-    val exitMs = (com.afyzfur.afyzhub.ui.motionMillis(180)*systemScale).toInt()
+    val enterMs = com.afyzfur.afyzhub.ui.motionMillis(240)
+    val exitMs = com.afyzfur.afyzhub.ui.motionMillis(180)
     GlassPanelWindow(provider, dismiss, glass, bottom, progress) {
         var placed by remember { mutableStateOf(false) }
         var opacity by progress
@@ -111,7 +108,8 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
             // Leave one placed, transparent frame before the first visible change.
             val started = withFrameNanos { it }
             val distance = kotlin.math.abs(target - from)
-            val millis = if (closing) exitMs else enterMs
+            val scale = coroutineContext[androidx.compose.ui.MotionDurationScale]?.scaleFactor ?: 1f
+            val millis = ((if (closing) exitMs else enterMs) * scale).toInt()
             if (millis == 0 || distance < .001f) {
                 opacity = target
                 if (exiting) latestDismiss()

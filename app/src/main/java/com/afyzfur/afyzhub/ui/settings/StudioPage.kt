@@ -63,7 +63,7 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
     val state=prefs.studio
     val pending = writes.filter { it.revision > state.revision }
     val optimistic = remember(prefs,id,pending) {
-        val values = prefs.look.values.toMutableMap()
+        val values = prefs.look.values
         var changes = state.overrides(id)
         for (edit in pending) changes = changes - edit.remove + edit.add
         if (id == null) prefs.copy(look=prefs.look.copy(values=values+changes),studio=state.copy(global=changes))
