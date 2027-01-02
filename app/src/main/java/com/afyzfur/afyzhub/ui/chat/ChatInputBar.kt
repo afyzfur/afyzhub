@@ -52,6 +52,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Icon
@@ -285,18 +289,25 @@ fun ChatInputBar(
         else -> 0f
     }
     val colors = MaterialTheme.colorScheme
-    val dark = colors.onSurface.luminance() > 0.5f
-    val ink = lerp(colors.onSurface, colors.onSurfaceVariant, 0.32f)
-    val inputShadow = if (transmission <= 0f) androidx.compose.ui.graphics.Shadow.None else
-        androidx.compose.ui.graphics.Shadow(
-            color = (if (dark) Color.Black else Color.White).copy(alpha = 0.22f + transmission.coerceIn(0f, 1f) * 0.56f),
-            blurRadius = with(density) { 1.dp.toPx() }
-        )
+    // Blend opaque foreground tones, not their alpha: moving over another part of the
+    // wallpaper when the IME opens must not recolour the text or toolbar.
+    val base = colors.surfaceContainerHigh
+    val ink = lerp(lerp(colors.onSurface, colors.onSurfaceVariant, 0.54f), base, 0.055f)
+    val toolInk = lerp(ink, base, 0.10f)
+    val hintInk = lerp(ink, base, if (base.luminance() < 0.5f) 0.16f else 0.20f)
+    val accentInk = lerp(toolInk, colors.primary, 0.18f)
+    val caret = lerp(colors.primary, toolInk, 0.32f)
+    val selection = remember(caret) {
+        TextSelectionColors(handleColor = caret, backgroundColor = caret.copy(alpha = 0.24f))
+    }
+    val inputShadow = if (transmission <= 0.65f) Shadow.None else Shadow(
+        color = colors.surface.copy(alpha = (transmission - 0.65f).coerceAtMost(0.35f) * 0.5f),
+        blurRadius = with(density) { 1.5.dp.toPx() }
+    )
     val editorStyle = MaterialTheme.typography.bodyLarge.copy(
-        color = ink, fontSize = 17.sp, fontWeight = FontWeight.Medium, shadow = inputShadow
+        color = ink, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Normal, shadow = inputShadow
     )
     val hint = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a274f5f3a0f0)
-    val cursor = SolidColor(lerp(colors.primary, ink, 0.45f))
 
     val containerShape = if (floating) {
         AppShapeTokens.FloatingInputContainer
@@ -365,31 +376,34 @@ fun ChatInputBar(
             // 上层：文本输入。用 BasicTextField 而非 TextField，
             // 后者自带的 label / indicator / 内边距无法与容器化布局对齐
             Row(Modifier.fillMaxWidth().then(if (expanded) Modifier.weight(1f) else Modifier).padding(end = 8.dp)) {
-                BasicTextField(
-                    value = field,
-                    onValueChange = ::edit,
-                    enabled = !isLoading && !previewOnly,
-                    textStyle = editorStyle,
-                    cursorBrush = cursor,
-                    maxLines = if (expanded) Int.MAX_VALUE else 6,
-                    modifier = Modifier.weight(1f).then(if (expanded) Modifier.fillMaxHeight() else Modifier).testTag("chat-editor")
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { hasFocus = it.isFocused }
-                        .heightIn(min = 44.dp)
-                        .padding(start = 20.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
-                    decorationBox = { inner ->
-                        if (field.text.isEmpty()) Text(hint, style = editorStyle.copy(
-                            color = lerp(colors.onSurfaceVariant, ink, 0.2f * transmission), fontSize = 16.sp,
-                            fontWeight = FontWeight.Normal))
-                        inner()
-                    }
-                )
+                CompositionLocalProvider(LocalTextSelectionColors provides selection) {
+                    BasicTextField(
+                        value = field,
+                        onValueChange = ::edit,
+                        enabled = !isLoading && !previewOnly,
+                        textStyle = editorStyle,
+                        cursorBrush = SolidColor(caret),
+                        maxLines = if (expanded) Int.MAX_VALUE else 6,
+                        modifier = Modifier.weight(1f).then(if (expanded) Modifier.fillMaxHeight() else Modifier).testTag("chat-editor")
+                            .focusRequester(focusRequester)
+                            .onFocusChanged { hasFocus = it.isFocused }
+                            .heightIn(min = 44.dp)
+                            .padding(start = 20.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                        decorationBox = { inner ->
+                            Box(propagateMinConstraints = true) {
+                                if (field.text.isEmpty()) Text(hint, Modifier.testTag("chat-editor-hint"),
+                                    style = editorStyle.copy(color = hintInk))
+                                inner()
+                            }
+                        }
+                    )
+                }
                 Box(Modifier.size(44.dp).testTag(if (expanded) "collapse-editor" else "expand-editor")
                     .inputAction(AppShapeTokens.CircleButton, !previewOnly && !isLoading) {
                         if (!plateDragged) expanded = !expanded
                     }, contentAlignment = Alignment.Center) {
                     Icon(if (expanded) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                        if (expanded) "收起输入栏" else "展开输入栏", Modifier.size(22.dp), tint = ink)
+                        if (expanded) "收起输入栏" else "展开输入栏", Modifier.size(22.dp), tint = toolInk)
                 }
             }
 
@@ -415,7 +429,7 @@ fun ChatInputBar(
                         .inputAction(AppShapeTokens.CircleButton, !isLoading && !previewOnly) {
                             if (!plateDragged) { feedbackView.selectionTick(); onPickModel() }
                         }
-                        .alpha(if (isLoading || previewOnly) 0.5f else 1f)
+                        .alpha(if (isLoading) 0.5f else 0.94f)
                 ) {
                     ModelIcon(modelName = modelName, size = 20.dp, modifier = Modifier.testTag("model-button-content"), bare = true)
                 }
@@ -427,6 +441,7 @@ fun ChatInputBar(
                     thinkingEnabled = thinkingEnabled,
                     effort = thinkingEffort,
                     controlHeight = secondaryControlHeight,
+                    contentColor = (if (thinkingEnabled) accentInk else hintInk).copy(alpha = if (isLoading) 0.5f else 1f),
                     textShadow = inputShadow,
                     onClick = { if (!plateDragged) { feedbackView.selectionTick(); onOpenThinkingSettings() } }
                 )
@@ -437,18 +452,18 @@ fun ChatInputBar(
                     if (statusLabel.isNotEmpty()) Text(
                         text = statusLabel,
                         style = MaterialTheme.typography.labelMedium.copy(shadow = inputShadow),
-                        color = lerp(colors.primary, ink, 0.6f),
+                        color = accentInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 6.dp)
                     )
                 }
                 Box {
-                    val canAttach = !isLoading && !importing && !previewOnly && attachments.size < 4
+                    val canAttach = !isLoading && !importing && attachments.size < 4
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.size(40.dp).testTag("attach-menu-button")
-                            .inputAction(AppShapeTokens.CircleButton, canAttach) {
+                            .inputAction(AppShapeTokens.CircleButton, canAttach && !previewOnly) {
                                 if (!plateDragged) {
                                     feedbackView.selectionTick()
                                     attachmentMenu = true
@@ -456,7 +471,7 @@ fun ChatInputBar(
                             }
                             .alpha(if (canAttach) 1f else 0.38f)
                     ) {
-                        Icon(Icons.Default.Add, "添加附件", Modifier.size(24.dp).testTag("attach-button-content"), tint = ink)
+                        Icon(Icons.Default.Add, "添加附件", Modifier.size(24.dp).testTag("attach-button-content"), tint = toolInk)
                     }
                     DropdownMenu(
                         expanded = attachmentMenu,
@@ -497,7 +512,8 @@ fun ChatInputBar(
                 }
                 Spacer(Modifier.width(4.dp))
                 SendButton(
-                    canSend = canSend && !previewOnly,
+                    canSend = canSend,
+                    toolInk = toolInk,
                     isLoading = isLoading,
                     feedbackEnabled = !previewOnly,
                     onSend = { if (!plateDragged) onSend() },
@@ -520,14 +536,13 @@ private fun ThinkingEffortButton(
     thinkingEnabled: Boolean,
     effort: ThinkingEffort,
     controlHeight: Dp,
-    textShadow: androidx.compose.ui.graphics.Shadow,
+    contentColor: Color,
+    textShadow: Shadow,
     onClick: () -> Unit
 ) {
     val glass = LocalGlassEnabled.current
     val activeContentColor by animateColorAsState(
-        lerp(MaterialTheme.colorScheme.onSurface,
-            if (thinkingEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, 0.36f),
-        animationSpec = tween(150), label = "thinking-content-color"
+        contentColor, animationSpec = tween(150), label = "thinking-content-color"
     )
     Surface(
         color = Color.Transparent,
@@ -537,7 +552,6 @@ private fun ThinkingEffortButton(
             .testTag("thinking-effort-button")
             .then(if (glass) Modifier.height(controlHeight) else Modifier.heightIn(min = controlHeight))
             .inputAction(AppShapeTokens.Pill, enabled, onClick)
-            .alpha(if (enabled) 1f else 0.5f)
     ) {
         // Let the shared control height centre the label, including enlarged font metrics.
         Row(
@@ -557,7 +571,7 @@ private fun ThinkingEffortButton(
                 animationSpec = tween(150), label = "thinking-label") { label ->
                 val style = if (glass) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge
                 Text(text = label, style = style.copy(shadow = textShadow),
-                    fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                    fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -574,20 +588,24 @@ private fun ThinkingEffortButton(
 @Composable
 private fun SendButton(
     canSend: Boolean,
+    toolInk: Color,
     isLoading: Boolean,
     feedbackEnabled: Boolean,
     onSend: () -> Unit,
     onStop: () -> Unit
 ) {
-    // 暂停用 error 色：它是一个中断性操作，与发送的正向语义相反，
-    // 用主色会让两种状态难以区分
+    // Keep the action surface opaque even at full transmission. Preview disables clicks,
+    // not the visual state of a populated draft.
+    val colors = MaterialTheme.colorScheme
     val container = when {
-        isLoading -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.primaryContainer
+        isLoading -> colors.error
+        canSend -> lerp(colors.primaryContainer, colors.primary, 0.16f)
+        else -> lerp(colors.surfaceContainerHigh, toolInk, 0.12f)
     }
     val content = when {
-        isLoading -> MaterialTheme.colorScheme.onError
-        else -> MaterialTheme.colorScheme.onPrimaryContainer
+        isLoading -> colors.onError
+        canSend -> lerp(colors.onPrimaryContainer, toolInk, 0.55f)
+        else -> lerp(toolInk, container, 0.32f)
     }
 
     val glass = LocalGlassEnabled.current

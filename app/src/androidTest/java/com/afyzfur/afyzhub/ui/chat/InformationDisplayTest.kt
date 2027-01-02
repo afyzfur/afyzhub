@@ -6,6 +6,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -17,6 +23,102 @@ import org.junit.Test
 
 class InformationDisplayTest {
     @get:Rule val compose = createComposeRule()
+
+    private fun layout(tag: String): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithTag(tag, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        return results.single()
+    }
+
+    @Test fun lightEditorKeepsTypographyAcrossFocusAndExpansion() = checkEditor(false)
+    @Test fun darkEditorKeepsTypographyAcrossFocusAndExpansion() = checkEditor(true)
+
+    private fun checkEditor(dark: Boolean) {
+        val scheme = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()
+        var value by mutableStateOf("")
+        var keyboardRequest by mutableStateOf(0)
+        compose.setContent { MaterialTheme(colorScheme = scheme) {
+            ChatInputBar(value, { value = it }, {}, {}, "test", false, thinkingEnabled = true,
+                thinkingEffort = ThinkingEffort.HIGH, transparent = true, seeThrough = 0.35f,
+                focusRequestToken = keyboardRequest, applyWindowInsets = false)
+        } }
+        val editor = compose.onNodeWithTag("chat-editor")
+        val hint = layout("chat-editor-hint")
+        val hintStyle = hint.layoutInput.style
+        val label = hint.layoutInput.text.text
+        compose.runOnIdle { value = label }
+        val initial = layout("chat-editor")
+        val style = initial.layoutInput.style
+        for (s in listOf(hintStyle, style)) {
+            assertEquals(16.sp, s.fontSize)
+            assertEquals(24.sp, s.lineHeight)
+            assertEquals(FontWeight.Normal, s.fontWeight)
+            assertTrue(s.shadow == null || s.shadow == Shadow.None)
+            assertEquals(1f, s.color.alpha, 0f)
+            val a = s.color.luminance()
+            val b = scheme.surfaceContainerHigh.luminance()
+            assertTrue("Readable on the themed plate", (maxOf(a,b) + 0.05f) / (minOf(a,b) + 0.05f) >= 4.5f)
+        }
+        assertEquals(hint.firstBaseline, initial.firstBaseline, 1f)
+        val body = style.color.luminance()
+        val muted = hintStyle.color.luminance()
+        assertTrue(if (dark) body > muted && body < 1f else body < muted && body > 0f)
+        fun assertStable() {
+            val current = layout("chat-editor")
+            assertEquals(style, current.layoutInput.style)
+            assertEquals(initial.firstBaseline, current.firstBaseline, 1f)
+        }
+        compose.runOnIdle { keyboardRequest = 1 }
+        compose.mainClock.advanceTimeBy(64)
+        editor.assertIsFocused()
+        assertStable()
+        editor.performTextInput("还是")
+        editor.performTextInput("ABC123")
+        editor.assertTextEquals("还是ABC123$label")
+        compose.runOnIdle { keyboardRequest = -2 }
+        editor.assertIsFocused()
+        assertStable()
+        compose.onNodeWithTag("expand-editor").performClick()
+        assertStable()
+        compose.onNodeWithTag("collapse-editor").performClick()
+        assertStable()
+    }
+
+    @Test fun previewMatchesLiveToolbarWhileRemainingNonInteractive() {
+        var preview by mutableStateOf(false)
+        var value by mutableStateOf("消息")
+        var loading by mutableStateOf(false)
+        var dark by mutableStateOf(false)
+        compose.setContent { MaterialTheme(colorScheme = if (dark) androidx.compose.material3.darkColorScheme()
+            else androidx.compose.material3.lightColorScheme()) {
+            ChatInputBar(value, {}, {}, {}, "test", loading, modelName = "claude", thinkingEnabled = true,
+                previewOnly = preview, applyWindowInsets = false)
+        } }
+        fun snapshot(tag: String): List<androidx.compose.ui.graphics.Color> {
+            val map = compose.onNodeWithTag(tag, useUnmergedTree = true).captureToImage().toPixelMap()
+            return buildList {
+                for (y in 2 until map.height - 2 step 3) for (x in 2 until map.width - 2 step 3) add(map[x,y])
+            }
+        }
+        val tags = listOf("model-picker-button", "thinking-effort-button", "attach-menu-button", "send-button")
+        for (night in listOf(false, true)) {
+            compose.runOnIdle { dark = night; preview = false; loading = false; value = "消息" }
+            val live = tags.associateWith { snapshot(it) }
+            compose.runOnIdle { preview = true }
+            tags.forEach {
+                compose.onNodeWithTag(it, useUnmergedTree = true).assertIsNotEnabled()
+                assertEquals(it, live.getValue(it), snapshot(it))
+            }
+            compose.runOnIdle { preview = false; value = "" }
+            compose.onNodeWithTag("send-button").assertIsNotEnabled()
+            val empty = snapshot("send-button")
+            assertNotEquals(live.getValue("send-button"), empty)
+            compose.runOnIdle { loading = true }
+            compose.onNodeWithTag("stop-button-content", useUnmergedTree = true).assertIsDisplayed()
+            assertNotEquals(empty, snapshot("send-button"))
+        }
+    }
 
     @Test fun controlsKeepTheirColorsWhenEnhancedTransparencyChanges() {
         var enhanced by mutableStateOf(false)
