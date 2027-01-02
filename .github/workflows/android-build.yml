@@ -25,8 +25,8 @@ jobs:
         name: Install Android 17 platform
         run: |
           chmod +x gradlew
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37'
-          test -s "$ANDROID_HOME/platforms/android-37/android.jar"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0'
+          test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
       - name: Validate concise release notes
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
@@ -135,7 +135,7 @@ jobs:
         if: matrix.suite == 'android17'
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 37
+          api-level: '37.0'
           target: google_apis
           arch: x86_64
           ram-size: 3072

@@ -1,7 +1,7 @@
 [versions]
-agp = "8.9.2"
-kotlin = "2.1.21"
-ksp = "2.1.21-2.0.1"
+agp = "9.2.1"
+kotlin = "2.3.10"
+ksp = "2.3.6"
 composeBom = "2025.05.01"
 coreKtx = "1.16.0"
 coreSplashscreen = "1.0.1"
@@ -69,7 +69,6 @@ androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 

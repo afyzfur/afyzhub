@@ -81,7 +81,7 @@ API Key 与长期记忆内容使用 Android Keystore 支持的 AES-GCM 加密后
 
 ## 开发与构建
 
-需要 **Python 3、JDK 17、Android SDK 37**。编译与目标平台为 Android 17，最低支持 Android 8.0。Android 17 上连接局域网模型地址时需要允许访问本地网络，普通公网服务无需此授权。
+需要 **Python 3、JDK 17、Android SDK 37.0**（`sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0'`）。编译与目标平台为 Android 17，最低支持 Android 8.0。Android 17 上连接局域网模型地址时需要允许访问本地网络，普通公网服务无需此授权。
 
 ```bash
 git clone https://github.com/afyzfur/afyzhub.git

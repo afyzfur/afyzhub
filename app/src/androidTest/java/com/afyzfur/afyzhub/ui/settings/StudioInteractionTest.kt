@@ -81,6 +81,39 @@ class StudioInteractionTest {
         compose.runOnIdle { assertEquals(1,exits) }
     }
 
+    @Test fun delayedWritesStayOrderedAndKeepLatestSliderValue() = kotlinx.coroutines.runBlocking {
+        val gate=kotlinx.coroutines.CompletableDeferred<Unit>()
+        val store=object:androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> {
+            override val data=kotlinx.coroutines.flow.MutableStateFlow(androidx.datastore.preferences.core.emptyPreferences())
+            override suspend fun updateData(transform:suspend (androidx.datastore.preferences.core.Preferences)->androidx.datastore.preferences.core.Preferences):androidx.datastore.preferences.core.Preferences {
+                val next=transform(data.value)
+                if(next[studioKey]!=null) gate.await()
+                data.value=next
+                return next
+            }
+        }
+        val job=kotlinx.coroutines.SupervisorJob()
+        try {
+            val repo=SettingsRepository(store,kotlinx.coroutines.CoroutineScope(job+kotlinx.coroutines.Dispatchers.Main.immediate))
+            compose.setContent {
+                val prefs by repo.uiPreferences.collectAsState()
+                MaterialTheme { StudioPage(AppearanceSection.LAYOUT,repo,prefs,null,{}) {} }
+            }
+            val slider=compose.onNode(hasAnyAncestor(hasTestTag("look-gap")) and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.SetProgress))
+            slider.performScrollTo()
+            fun change(n:Float) { slider.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(n) } }
+            change(27f)
+            compose.onNodeWithText("27").assertExists()
+            change(31f)
+            compose.onNodeWithText("31").assertExists()
+            assertNull(store.data.value[studioKey])
+            gate.complete(Unit)
+            compose.waitUntil(5000) { repo.uiPreferences.value.studio.revision>=2L }
+            compose.onNodeWithText("31").assertExists()
+            assertEquals("31",repo.uiPreferences.value.look["gap"])
+        } finally { gate.complete(Unit);job.cancel() }
+    }
+
     @Test fun localNetworkIsNotRequestedForPublicOrLoopbackHosts() {
         assertTrue(isLanEndpoint("https://192.168.1.5:8188/v1"))
         assertTrue(isLanEndpoint("https://model.local/api"))
