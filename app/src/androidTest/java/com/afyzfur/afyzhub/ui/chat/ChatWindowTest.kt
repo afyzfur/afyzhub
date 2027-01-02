@@ -108,7 +108,8 @@ class ChatWindowTest {
         compose.runOnIdle { window.addOnFrameMetricsAvailableListener(listener,android.os.Handler(android.os.Looper.getMainLooper())) }
         try {
             val samples=Array(2) { mutableListOf<Long>() }
-            for(i in 0..4) {
+            // Only fully rendered frames counted by Android, not synthetic Compose time.
+            for(i in 0..8) {
                 compose.runOnIdle { generation++;status="sending";chunk="内容" }
                 repeat(3) { compose.runOnIdle { chunk+="增量".repeat(18) } }
                 compose.runOnIdle { collected.clear() }

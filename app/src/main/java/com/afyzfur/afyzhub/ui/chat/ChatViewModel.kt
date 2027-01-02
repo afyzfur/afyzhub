@@ -8,6 +8,8 @@ import com.afyzfur.afyzhub.domain.usecase.GenerateTitleUseCase
 import com.afyzfur.afyzhub.domain.usecase.fallbackTitle
 import com.afyzfur.afyzhub.domain.usecase.SendMessageUseCase
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -77,9 +79,9 @@ class ChatViewModel(
         }
 
         messagesJob = viewModelScope.launch {
-            repository.getMessagesByConversationId(conversationId).collect { list ->
-                _messages.value = list
-            }
+            repository.getMessagesByConversationId(conversationId)
+                .conflate().flowOn(kotlinx.coroutines.Dispatchers.Default)
+                .collect { list -> _messages.value = list }
         }
     }
 

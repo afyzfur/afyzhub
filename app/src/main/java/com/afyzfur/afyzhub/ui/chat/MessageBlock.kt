@@ -109,6 +109,7 @@ fun MessageBlock(
     bodyOpacity: Float = appearance.bodyOpacity,
     modifier: Modifier = Modifier,
     conversationModel: String? = null,
+    prepareActions: Boolean = false,
     translationText: String? = null,
     hideTranslation: () -> Unit = {},
     footer: (@Composable () -> Unit)? = null
@@ -187,16 +188,18 @@ fun MessageBlock(
                 TranslationResult(translationText,hideTranslation,onLinkClick)
             }
         }
-        if (footer != null && !fromUser && message.isSending) {
-            // Reserve the primary controls' line from the first delta. The completion
-            // frame then adds only optional statistics or a wrapped version selector.
-            Spacer(Modifier.size((40+look.n("actionsGap")).dp))
+        if (!fromUser && message.isFailed && message.content.isNotBlank()) {
+            Text("回复中断，已保留收到的内容",style=MaterialTheme.typography.bodySmall,
+                color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=6.dp))
         }
-        if (!message.isSending) {
-            if (!fromUser && message.isFailed && message.content.isNotBlank()) {
-                Text("回复中断，已保留收到的内容",style=MaterialTheme.typography.bodySmall,
-                    color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=6.dp))
+        if (prepareActions && footer != null) {
+            // Measure the actual wrapped control row once while the model is working.
+            // Do not place it until success: no drawing, focus or taps on hidden controls.
+            androidx.compose.ui.layout.Layout(content={ Column { footer() } }) { children,c ->
+                val controls=children.single().measure(c)
+                layout(controls.width,controls.height) { if(!message.isSending) controls.place(0,0) }
             }
+        } else if (!message.isSending) {
             if (footer != null) footer()
             else if (!fromUser && !message.isFailed && displayOptions.anyUsageShown) {
                 ReplyStats(message, displayOptions, Modifier.padding(top = 6.dp))

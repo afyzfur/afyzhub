@@ -154,8 +154,8 @@ internal fun ReplyActions(message: Message, options: MessageDisplayOptions, busy
                           more: (Message) -> Unit, translation:ReplyTranslation?=null,
                           translationScope:kotlinx.coroutines.CoroutineScope?=null) {
     val clipboard = LocalClipboardManager.current
-    val body = remember(message.content) { lazy(LazyThreadSafetyMode.NONE) { message.plainAnswer() } }
-    val hasBody = remember(message.content) {
+    val body = remember(message.id,message.content) { lazy(LazyThreadSafetyMode.NONE) { message.plainAnswer() } }
+    val hasBody = !message.isSending && remember(message.content) {
         message.content.isNotBlank() && ("<" !in message.content && "![" !in message.content || body.value.isNotBlank())
     }
     val localScope = rememberCoroutineScope()
@@ -226,7 +226,7 @@ internal fun ReplyActions(message: Message, options: MessageDisplayOptions, busy
             }
         }
     }
-    if (!message.isFailed && options.anyUsageShown) ReplyStats(message, options)
+    if (!message.isSending && !message.isFailed && options.anyUsageShown) ReplyStats(message, options)
     if (translating) LinearProgressIndicator(Modifier.fillMaxWidth())
     error?.let { Text(it, color = colors.error, style = MaterialTheme.typography.bodySmall) }
     if (translation == null && visible && result != null) TranslationResult(result,{state.visible=false})

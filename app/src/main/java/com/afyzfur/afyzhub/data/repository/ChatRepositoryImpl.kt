@@ -79,8 +79,8 @@ class ChatRepositoryImpl(
             }
         }.conflate().flowOn(kotlinx.coroutines.Dispatchers.Default)
 
-    // Resolve on the worker dispatcher; conflate pending snapshots while the UI
-    // lays out a long reply. Reuse unchanged row instances across invalidations.
+    // Reuse unchanged rows. Only the long-lived UI subscription should conflate;
+    // callers awaiting the first delta must observe it in their own coroutine context.
     override fun getMessagesByConversationId(conversationId: Long): Flow<List<Message>> = kotlinx.coroutines.flow.flow {
         var previous=emptyList<Message>()
         messageDao.getMessagesByConversationId(conversationId).collect { rows ->
@@ -93,7 +93,7 @@ class ChatRepositoryImpl(
             }
             emit(previous)
         }
-    }.conflate().flowOn(kotlinx.coroutines.Dispatchers.Default)
+    }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     override fun conversationSettings(id: Long?): Flow<AppSettings?> {

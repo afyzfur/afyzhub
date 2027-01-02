@@ -380,7 +380,10 @@ fun ChatInputBar(
                         child.measure(limits).also { collapsed.intValue = it.height }
                     } else {
                         val from = collapsed.intValue.takeIf { it>0 } ?: 100.dp.roundToPx()
-                        val to = expandedHeight.roundToPx()
+                        // The toolbar and attachment strip share this budget. Expanding
+                        // must never make a multi-line editor smaller than it was.
+                        val line=editorStyle.lineHeight.roundToPx()
+                        val to = maxOf(expandedHeight.roundToPx(),from+line)
                         val h = limits.constrainHeight(androidx.compose.ui.util.lerp(from,to,fraction))
                         child.measure(limits.copy(minHeight=h,maxHeight=h))
                     }

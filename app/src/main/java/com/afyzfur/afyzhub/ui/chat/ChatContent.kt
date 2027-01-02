@@ -303,7 +303,11 @@ internal fun ChatContent(
                         item(key = "bottom-anchor") { Spacer(Modifier.height(16.dp)) }
                         items(messages.asReversed(), key = { it.id }, contentType = { it.isFromUser }) { message ->
                             val translation = if(message.isFromUser || message.isSending) null else translations.getOrPut(message.id) { ReplyTranslation() }
+                            val actionMessage = if(message.isSending && !message.isFromUser) remember(message.id,message.versions) {
+                                message.copy(content="")
+                            } else message
                             MessageBlock(
+                                prepareActions = !message.isFromUser,
                                 translationText = translation?.shown,
                                 hideTranslation = { translation?.visible = false },
                                 modifier = if (message.id != tailId) Modifier else Modifier.onGloballyPositioned { row ->
@@ -311,7 +315,7 @@ internal fun ChatContent(
                                     reading.placed(row.positionInRoot().y, row.size.height, limit, message.isSending)
                                 },
                                 footer = {
-                                    ReplyActions(message, displayOptions, isLoading, speech,
+                                    ReplyActions(actionMessage, displayOptions, isLoading || actionMessage.isSending, speech,
                                         onRegenerate, onVersion, translate, onLongPress, translation, translationScope)
                                 },
                                 conversationModel = modelName,
