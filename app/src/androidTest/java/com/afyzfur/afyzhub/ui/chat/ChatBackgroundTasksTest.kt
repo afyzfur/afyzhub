@@ -17,6 +17,7 @@ import com.afyzfur.afyzhub.domain.model.SendPhase
 import com.afyzfur.afyzhub.domain.usecase.GenerateTitleUseCase
 import com.afyzfur.afyzhub.domain.usecase.SendMessageUseCase
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import org.junit.Assert.*
@@ -24,6 +25,36 @@ import org.junit.Test
 import org.koin.java.KoinJavaComponent
 
 class ChatBackgroundTasksTest {
+    @Test fun regenerationCommitsOneFinalRoomSnapshot() = runBlocking {
+        val app=InstrumentationRegistry.getInstrumentation().targetContext
+        val db=Room.inMemoryDatabaseBuilder(app,AppDatabase::class.java).build()
+        try {
+            val dao=db.messageDao()
+            val id=db.conversationDao().insertConversation(com.afyzfur.afyzhub.data.local.entity.ConversationEntity(title="测试"))
+            val question=com.afyzfur.afyzhub.data.local.entity.MessageEntity(conversationId=id,content="问题",role="user",status="success")
+            val parent=dao.appendNode(question)
+            val answer=question.copy(content="初版",role="assistant",parentId=parent)
+            val old=dao.appendNode(answer)
+            val fresh=dao.appendNode(answer.copy(content="生成中",status="sending"))
+            val snapshots=mutableListOf<List<com.afyzfur.afyzhub.data.local.entity.MessageEntity>>()
+            val collector=launch { dao.getMessagesByConversationId(id).collect { snapshots.add(it) } }
+            withTimeout(5000) { while(snapshots.isEmpty()) delay(10) }
+            val text="<think>思考</think>"+"第一段\n\n```kt\nval a=1\n```\n\n".repeat(60)
+            dao.completeReply(parent,answer.copy(id=fresh,content=text,completionTokens=227),true)
+            withTimeout(5000) { while(snapshots.last().last().status!="success") delay(10) }
+            collector.cancelAndJoin()
+            assertEquals(2,snapshots.size)
+            val rows=snapshots.last().associateBy { it.id }
+            assertEquals(fresh,rows.getValue(parent).selectedChild)
+            assertFalse(rows.getValue(old).onPath)
+            assertTrue(rows.getValue(fresh).onPath)
+            assertEquals(text,rows.getValue(fresh).content)
+            assertEquals(227,rows.getValue(fresh).completionTokens)
+            dao.selectVersion(old)
+            assertTrue(dao.getMessageById(old)!!.onPath)
+        } finally { db.close() }
+    }
+
     @Suppress("DEPRECATION")
     @Test fun stoppedActivityKeepsOneStreamAndFlushesBeforeServiceExit() = runBlocking {
         val app=InstrumentationRegistry.getInstrumentation().targetContext

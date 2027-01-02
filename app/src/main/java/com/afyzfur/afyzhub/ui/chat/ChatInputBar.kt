@@ -10,7 +10,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.CameraAlt
@@ -322,16 +323,20 @@ fun ChatInputBar(
     val hint = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a274f5f3a0f0)
 
     val containerShape = inputPlateShape(floating,look.n("inputRadius"))
-    val windowHeight = if(previewExpanded) 360.dp else androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.let {
+    val windowHeight = if(previewExpanded) 720.dp else androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.let {
         with(density) { it.toDp() }
     }
-    // Keep the toolbar and at least one editable line available even on a short window.
-    val expandedHeight = (windowHeight * look.fraction("expanded")).coerceAtLeast(if(previewExpanded) 140.dp else 156.dp)
+    val expandedHeight = (windowHeight * look.fraction("expanded")).coerceAtLeast(144.dp)
     val margin = look.n("inputX").takeIf { it>=0 } ?: if(floating) 12 else 0
     val bottomGap = look.n("inputY").takeIf { it>=0 } ?: if(floating) 8 else 0
     val editorBack = com.afyzfur.afyzhub.ui.localBack(expanded && !previewOnly && !WindowInsets.isImeVisible) { expanded = false }
-    val resizeMillis = com.afyzfur.afyzhub.ui.motionMillis(190)
-    LaunchedEffect(expanded) { onExpandedChange(expanded) }
+    val resizeMillis = if(previewOnly) 0 else com.afyzfur.afyzhub.ui.motionMillis(215)
+    val rise = if (expanded) 1f else 0f
+    val expansion = animateFloatAsState(rise,tween(resizeMillis),label="editor-expansion")
+    val resizing by remember { androidx.compose.runtime.derivedStateOf { expansion.value > 0f } }
+    val tall = expanded || resizing
+    val collapsed = remember(conversationKey) { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(tall) { onExpandedChange(tall) }
     LaunchedEffect(isLoading) { if (isLoading) expanded = false }
     // The outer box only sets the floating margins.
     Box(
@@ -367,9 +372,20 @@ fun ChatInputBar(
         Column(
             modifier = Modifier
                 .then(if (glass) Modifier.clip(containerShape) else Modifier)
-                .then(if (previewOnly) Modifier else Modifier.animateContentSize(tween(resizeMillis),alignment=Alignment.BottomCenter))
-                // Resolve the percentage against the full window, not the changing IME viewport.
-                .then(if (expanded) Modifier.height(expandedHeight) else Modifier)
+                // Read the same progress in measurement and in the icon layer. The
+                // editor gets its real intermediate constraints, never a clipped final layout.
+                .layout { child, limits ->
+                    val fraction = expansion.value
+                    val measured = if (!tall) {
+                        child.measure(limits).also { collapsed.intValue = it.height }
+                    } else {
+                        val from = collapsed.intValue.takeIf { it>0 } ?: 100.dp.roundToPx()
+                        val to = expandedHeight.roundToPx()
+                        val h = limits.constrainHeight(androidx.compose.ui.util.lerp(from,to,fraction))
+                        child.measure(limits.copy(minHeight=h,maxHeight=h))
+                    }
+                    layout(measured.width,measured.height) { measured.place(0,0) }
+                }
                 .padding(top = 4.dp)
                 // 只测量输入栏本体，不把悬浮式外部留白计入列表让位。
                 .onSizeChanged { size ->
@@ -387,7 +403,7 @@ fun ChatInputBar(
             )
             // 上层：文本输入。用 BasicTextField 而非 TextField，
             // 后者自带的 label / indicator / 内边距无法与容器化布局对齐
-            Row(Modifier.fillMaxWidth().then(if (expanded) Modifier.weight(1f) else Modifier).padding(end = 8.dp)) {
+            Row(Modifier.fillMaxWidth().then(if (tall) Modifier.weight(1f) else Modifier).padding(end = 8.dp)) {
                 CompositionLocalProvider(LocalTextSelectionColors provides selection) {
                     BasicTextField(
                         value = field,
@@ -395,8 +411,8 @@ fun ChatInputBar(
                         enabled = !isLoading && !previewOnly,
                         textStyle = editorStyle,
                         cursorBrush = SolidColor(caret),
-                        maxLines = if (expanded) Int.MAX_VALUE else look.n("lines"),
-                        modifier = Modifier.weight(1f).then(if (expanded) Modifier.fillMaxHeight() else Modifier).testTag("chat-editor")
+                        maxLines = if (tall) Int.MAX_VALUE else look.n("lines"),
+                        modifier = Modifier.weight(1f).then(if (tall) Modifier.fillMaxHeight() else Modifier).testTag("chat-editor")
                             .focusRequester(focusRequester)
                             .onFocusChanged { hasFocus = it.isFocused }
                             .heightIn(min = 44.dp)
@@ -414,8 +430,12 @@ fun ChatInputBar(
                     .inputAction(AppShapeTokens.CircleButton, !previewOnly && !isLoading) {
                         if (!plateDragged) expanded = !expanded
                     }, contentAlignment = Alignment.Center) {
-                    Icon(if (expanded) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                        if (expanded) "收起输入栏" else "展开输入栏", Modifier.size(22.dp*look.fraction("tool")), tint = look.ink("expand",toolInk))
+                    val iconSize=22.dp*look.fraction("tool")
+                    val iconInk=look.ink("expand",toolInk)
+                    Icon(Icons.Default.Fullscreen,if(!expanded) "展开输入栏" else null,
+                        Modifier.size(iconSize).graphicsLayer { this.alpha=1f-expansion.value },tint=iconInk)
+                    Icon(Icons.Default.FullscreenExit,if(expanded) "收起输入栏" else null,
+                        Modifier.size(iconSize).graphicsLayer { this.alpha=expansion.value },tint=iconInk)
                 }
             }
 

@@ -14,11 +14,46 @@ class StudioTest {
         assertEquals(12,builtInPlans.size)
         assertEquals(fields.size,schema.size)
         for(plan in builtInPlans.values) for((k,v) in plan) assertTrue("$k=$v",schema.getValue(k).accepts(v))
+        assertEquals("28",defaults["expanded"])
+        val old=defaults.filterKeys { !it.contains("translation") } + ("expanded" to "70")
+        assertEquals("28",readStudio(Studio(global=old).encode()).global["expanded"])
+        assertEquals("70",readStudio(Studio(global=mapOf("expanded" to "70")).encode()).global["expanded"])
+        assertTrue(schema.getValue("expanded").accepts("20"))
+        for(palette in ThemePalette.entries) for(s in listOf(palette.light(),palette.dark())) {
+            for((ink,bg) in listOf(s.onSurface to s.surfaceContainer,s.onSurfaceVariant to s.surfaceContainerLowest,
+                s.onPrimary to s.primary,s.onPrimaryContainer to s.primaryContainer,s.onSecondaryContainer to s.secondaryContainer)) {
+                assertTrue("${palette.id} $ink on $bg",contrast(ink,bg)>=4.5f)
+            }
+        }
+        for(plan in builtInPlans.values) for(dark in listOf(true,false)) {
+            val look=UiPreferences().resolve(null,dark,plan).look
+            assertEquals(plan.getValue(look.side+"palette"),look.palette.id)
+            assertEquals(28,look.n("expanded"))
+        }
         assertEquals(Color.Red,hexColor("#FF0000"))
         assertEquals(Color.Red,hexColor("#FFFF0000"))
         assertNull(hexColor("#777"))
         assertTrue(contrast(Color.Gray,Color.Gray)<4.5f)
         assertTrue(contrast(Color.White,Color.Black)>7f)
+    }
+    @Test fun translationOverridesAndLegacyArchives() {
+        val global=mapOf("translationMode" to "替换原文","translationAlpha" to "76","expanded" to "23","light.translationPlate" to "#FF112233")
+        val perChat=mapOf("translationBubble" to "0","translationSize" to "21","dark.translationInk" to "#FFAABBCC")
+        val state=readStudio(Studio().change(null,global).change(9L,perChat).encode())
+        val prefs=UiPreferences().withStudio(state)
+        val chat=prefs.resolve(9L,true).look
+        for((k,v) in global+perChat) assertEquals(v,chat[k])
+        assertTrue(prefs.resolve(8L,true).look.on("translationBubble"))
+        val root=java.nio.file.Files.createTempDirectory("translation-archive").toFile()
+        try {
+            for(values in listOf(global+perChat,mapOf("expanded" to "70","aiSize" to "19"))) {
+                val output=ByteArrayOutputStream()
+                ThemeArchive.write(root,output,"demo",values)
+                val imported=ThemeArchive.read(root,output.toByteArray().inputStream())
+                for((k,v) in values) assertEquals(v,imported.values[k])
+                assertEquals("替换原文",prefs.resolve(null,false,imported.values).look["translationMode"])
+            }
+        } finally { root.deleteRecursively() }
     }
     @Test fun sparseChangesPersistIndependently() {
         val state=Studio().change(1L,mapOf("aiSize" to "23","dark.wall" to "private1"))

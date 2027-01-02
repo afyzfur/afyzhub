@@ -129,6 +129,24 @@ interface MessageDao {
     ): List<MessageEntity>
 
     @androidx.room.Transaction
+    suspend fun completeReply(userId:Long, reply:MessageEntity, regenerated:Boolean):Long {
+        if (reply.id == 0L) {
+            updateStatus(userId, Constants.STATUS_SUCCESS, null)
+            return appendNode(reply)
+        }
+        // appendNode already activated the new path. Commit its parent choice without
+        // fetching every message again or re-writing the other branch contents.
+        if (regenerated) {
+            val parent = requireNotNull(getMessageById(userId))
+            check(parent.onPath && reply.parentId == userId)
+            insertMessage(parent.copy(selectedChild=reply.id, status=Constants.STATUS_SUCCESS, errorMessage=null))
+        } else updateStatus(userId, Constants.STATUS_SUCCESS, null)
+        finalizeAssistantMessage(reply.id,reply.content,Constants.STATUS_SUCCESS,reply.model,
+            reply.promptTokens,reply.completionTokens,reply.latencyMs,reply.cachedTokens)
+        return reply.id
+    }
+
+    @androidx.room.Transaction
     suspend fun appendNode(node: MessageEntity): Long {
         val rows = getMessagesOnce(node.conversationId)
         val parent = node.parentId ?: rows.lastOrNull { it.onPath }?.id

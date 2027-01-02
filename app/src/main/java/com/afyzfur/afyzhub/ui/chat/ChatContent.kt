@@ -146,6 +146,9 @@ internal fun ChatContent(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val speech = remember(conversationId) { ReplySpeech(context) }
+    // Keep a version's translation across lazy item disposal and branch switches.
+    val translations = remember(conversationId) { mutableMapOf<Long,ReplyTranslation>() }
+    val translationScope = key(conversationId) { rememberCoroutineScope() }
     DisposableEffect(speech) { onDispose { speech.stop() } }
     LaunchedEffect(messages, speech) {
         val id = speech.speaking
@@ -216,6 +219,10 @@ internal fun ChatContent(
             val reading = remember(listState, conversationId, tailId) { ReadingAnchor(listState) }
             val overlayInput = appearance.inputBarFloating || appearance.inputBarDeepSeeThrough || appearance.condensedGlass
             val clipAtInputSurface = overlayInput && !appearance.inputBarDeepSeeThrough
+            // Keep the collapsed baseline as the scroll inset in enhanced mode.
+            // Expanding the lens reveals the real list underneath rather than pushing it out.
+            var restingHeight by remember(conversationId) { mutableStateOf(0.dp) }
+            val listInset=if(appearance.inputBarDeepSeeThrough && expanded && restingHeight>0.dp) minOf(inputBarHeight,restingHeight) else inputBarHeight
             val inputShape = inputPlateShape(appearance.inputBarFloating,look.n("inputRadius"))
 
             Box(
@@ -288,21 +295,24 @@ internal fun ChatContent(
                             start = edge,
                             end = edge,
                             top = topSpace + look.n("safeTop").dp,
-                            bottom = (if (overlayInput) inputBarHeight else 0.dp) + look.n("safeBottom").dp
+                            bottom = (if (overlayInput) listInset else 0.dp) + look.n("safeBottom").dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(look.n("gap").dp, Alignment.Top)
                     ) {
                         // A permanent first key keeps the bottom pinned even as new replies are inserted.
                         item(key = "bottom-anchor") { Spacer(Modifier.height(16.dp)) }
                         items(messages.asReversed(), key = { it.id }, contentType = { it.isFromUser }) { message ->
+                            val translation = if(message.isFromUser || message.isSending) null else translations.getOrPut(message.id) { ReplyTranslation() }
                             MessageBlock(
+                                translationText = translation?.shown,
+                                hideTranslation = { translation?.visible = false },
                                 modifier = if (message.id != tailId) Modifier else Modifier.onGloballyPositioned { row ->
                                     val limit = inputSurfaceBounds?.top ?: return@onGloballyPositioned
                                     reading.placed(row.positionInRoot().y, row.size.height, limit, message.isSending)
                                 },
                                 footer = {
                                     ReplyActions(message, displayOptions, isLoading, speech,
-                                        onRegenerate, onVersion, translate, onLongPress)
+                                        onRegenerate, onVersion, translate, onLongPress, translation, translationScope)
                                 },
                                 conversationModel = modelName,
                                 message = message,
@@ -389,7 +399,10 @@ internal fun ChatContent(
                         thinkingEnabled = thinkingEnabled,
                         thinkingEffort = thinkingEffort,
                         onOpenThinkingSettings = onOpenThinkingSettings,
-                        onExpandedChange = { expanded=it },
+                        onExpandedChange = { next ->
+                            if(next && !expanded) restingHeight=inputBarHeight
+                            expanded=next
+                        },
                         onSurfacePositioned = { coordinates ->
                             inputSurfaceBounds = Rect(coordinates.positionInRoot(), coordinates.size.toSize())
                         }

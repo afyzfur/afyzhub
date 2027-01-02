@@ -1,6 +1,7 @@
 package com.afyzfur.afyzhub.ui.settings
 
 import android.os.Build
+import kotlinx.coroutines.flow.first
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -121,46 +122,71 @@ internal fun Options(items:List<String>,selected:String="",label:(String)->Strin
     val accent=studioAccent()
     val ms=motionMillis(145)
     val glass=LocalFrost.current
-    val shape=RoundedCornerShape(13.dp)
+    val shape=RoundedCornerShape(11.dp)
     val titles=items.map(label)
     val choiceMode=selected.isNotEmpty()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val measurer=androidx.compose.ui.text.rememberTextMeasurer()
         val style=MaterialTheme.typography.labelLarge.copy(fontWeight=FontWeight.SemiBold)
         val density=LocalDensity.current
-        val fit=items.size<=4 && remember(titles,style,measurer,density,maxWidth) {
-            val widest=titles.maxOfOrNull { measurer.measure(it,style=style,maxLines=1,softWrap=false).size.width } ?: 0
-            with(density) { maxWidth >= (maxOf(widest.toDp()+20.dp,52.dp)+3.dp)*items.size }
+        val rows=remember(titles,style,measurer,density,maxWidth) {
+            val available=with(density) { maxWidth.roundToPx() }
+            val gap=with(density) { 5.dp.roundToPx() }
+            val widths=titles.map { title ->
+                val text=measurer.measure(title,style=style,maxLines=1,softWrap=false).size.width
+                with(density) { maxOf(48.dp.roundToPx(),text+18.dp.roundToPx()) }
+            }
+            // Balance rows using actual label widths, including the selected weight.
+            val groups=mutableListOf<MutableList<Int>>()
+            var used=0
+            for ((index,w) in widths.withIndex()) {
+                if(groups.isEmpty() || used+w>available) { groups.add(mutableListOf());used=0 }
+                groups.last().add(index)
+                used+=w+gap
+            }
+            for(i in groups.lastIndex downTo 1) {
+                val a=groups[i-1];val b=groups[i]
+                while(a.size>b.size+1 && widths[a.last()]+b.sumOf { widths[it]+gap }<=available) b.add(0,a.removeAt(a.lastIndex))
+            }
+            groups.map { row ->
+                val free=(available-gap*(row.size-1)-row.sumOf { widths[it] }).coerceAtLeast(0)
+                val even=row.maxOf { widths[it] }*row.size+gap*(row.size-1)<=available
+                row.map { it to if(even) 1f else widths[it]+free.toFloat()/row.size }
+            }
         }
-        Row(Modifier.fillMaxWidth().then(if(fit) Modifier else Modifier.horizontalScroll(rememberScrollState())),
-            horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-            items.forEachIndexed { index,item ->
+        Column {
+        for(line in rows) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+            for((index,weight) in line) key(items[index]) {
+                val item=items[index]
                 val chosen=item==selected
                 val source=remember { MutableInteractionSource() }
                 val held by source.collectIsPressedAsState()
-                val base=if(glass) colors.onSurface.copy(alpha=.05f) else colors.surfaceContainerHigh
-                val active=if(glass) accent.copy(alpha=.18f) else colors.secondaryContainer
-                val fill by animateColorAsState(when { held -> accent.copy(alpha=.24f); chosen -> active; else -> base },
+                val base=if(glass) colors.onSurface.copy(alpha=.038f) else colors.surfaceContainerHigh
+                val active=if(glass) accent.copy(alpha=.15f) else colors.secondaryContainer
+                val fill by animateColorAsState(when { held -> accent.copy(alpha=.22f); chosen -> active; else -> base },
                     tween(ms),label="option-fill")
-                val ink by animateColorAsState(if(chosen) (if(glass) accent else colors.onSecondaryContainer) else colors.onSurfaceVariant,
-                    tween(ms),label="option-ink")
+                val selectedInk=if(!glass) colors.onSecondaryContainer else if(contrast(accent,active.compositeOver(colors.surfaceContainerLowest))>=4.5f) accent else colors.onSurface
+                val ink by animateColorAsState(if(chosen) selectedInk else colors.onSurfaceVariant,tween(ms),label="option-ink")
+                val pressure=animateFloatAsState(if(held) 1f else 0f,tween(motionMillis(105)),label="option-contact")
                 val action=if(choiceMode) Modifier.selectable(chosen,interactionSource=source,indication=null,
                     role=Role.RadioButton,onClick={choose(item)}) else Modifier.clickable(interactionSource=source,
                     indication=null,role=Role.Button,onClick={choose(item)})
-                Box((if(fit) Modifier.weight(1f) else Modifier.widthIn(min=52.dp)).heightIn(min=48.dp)
-                    .then(action)
-                    .padding(vertical=5.dp).clip(shape).background(fill).padding(horizontal=9.dp,vertical=7.dp),
-                    contentAlignment=Alignment.Center) {
-                    Text(titles[index],style=MaterialTheme.typography.labelLarge,color=ink,maxLines=1,
-                        softWrap=false,fontWeight=if(chosen) FontWeight.SemiBold else FontWeight.Normal)
+                Box(Modifier.weight(weight).heightIn(min=48.dp).then(action).padding(vertical=6.dp)
+                    .graphicsLayer { scaleX=1f-pressure.value*.025f;scaleY=1f-pressure.value*.045f }
+                    .clip(shape).background(fill)
+                    .then(if(glass && chosen) Modifier.background(Brush.linearGradient(listOf(Color.White.copy(alpha=.095f),Color.Transparent))) else Modifier)
+                    .padding(horizontal=7.dp,vertical=6.dp),contentAlignment=Alignment.Center) {
+                    Text(titles[index],style=MaterialTheme.typography.labelLarge,color=ink,
+                        textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontWeight=if(chosen) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
+        }
         }
     }
 }
 
 @Composable
-internal fun StudioPalette(value:String,choose:(String)->Unit) {
+internal fun StudioPalette(value:String,night:Boolean=LocalLook.current.dark,choose:(String)->Unit) {
     val colors=MaterialTheme.colorScheme
     val accent=studioAccent()
     val columns=if(LocalDensity.current.fontScale>1.3f) 2 else 3
@@ -175,8 +201,11 @@ internal fun StudioPalette(value:String,choose:(String)->Unit) {
             Column(Modifier.weight(1f).clip(RoundedCornerShape(15.dp)).background(fill)
                 .testTag("palette-${p.id}").selectable(chosen,interactionSource=source,indication=null,role=Role.RadioButton,onClick={choose(p.id)})
                 .padding(vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                Box(Modifier.size(30.dp).background(p.swatch,CircleShape),contentAlignment=Alignment.Center) {
-                    if(chosen) Icon(Icons.Default.Check,null,Modifier.size(18.dp),tint=if(p.swatch.luminance()>.18f) Color.Black else Color.White)
+                val material=if(night) p.dark() else p.light()
+                Box(Modifier.size(34.dp).clip(CircleShape).background(material.primaryContainer),contentAlignment=Alignment.Center) {
+                    Box(Modifier.size(26.dp).background(material.primary,CircleShape),contentAlignment=Alignment.Center) {
+                        if(chosen) Icon(Icons.Default.Check,null,Modifier.size(17.dp),tint=material.onPrimary)
+                    }
                 }
                 Text(p.label,Modifier.padding(top=3.dp),style=MaterialTheme.typography.labelLarge,
                     color=if(chosen) accent else colors.onSurfaceVariant)
@@ -194,16 +223,28 @@ internal fun StudioTrack(value:Float,change:(Float)->Unit,range:ClosedFloatingPo
     val pressed by source.collectIsPressedAsState()
     val dragged by source.collectIsDraggedAsState()
     val amount by animateFloatAsState(if(pressed || dragged) 1f else 0f,tween(motionMillis(115)),label="thumb-pressure")
-    val inactive=MaterialTheme.colorScheme.onSurface.copy(alpha=.14f)
-    val motion=motionMillis(105)
-    var last by remember { mutableFloatStateOf(value) }
+    val dark=MaterialTheme.colorScheme.surfaceContainer.luminance()<.45f
+    val inactive=MaterialTheme.colorScheme.onSurface.copy(alpha=if(dark) .16f else .115f)
+    val motion=motionMillis(115)
+    val position by rememberUpdatedState(value)
     var pull by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(value,dragged) {
-        pull=if(dragged) ((value-last)*14f/(range.endInclusive-range.start)).coerceIn(-1f,1f) else 0f
-        last=value
-        if(pull!=0f) { kotlinx.coroutines.delay(65);pull=0f }
+    LaunchedEffect(dragged,glass,motion,range) {
+        if(!glass || motion==0) { pull=0f;return@LaunchedEffect }
+        var last=position
+        if(dragged) {
+            while(true) {
+                snapshotFlow { position }.first { it!=last }
+                do {
+                    withFrameNanos {
+                        val delta=(position-last)/(range.endInclusive-range.start)
+                        last=position
+                        pull=if(delta!=0f) (delta*28f).coerceIn(-1f,1f) else pull*.68f
+                    }
+                } while(kotlin.math.abs(pull)>.01f)
+                pull=0f
+            }
+        } else if(pull!=0f) androidx.compose.animation.core.animate(pull,0f,animationSpec=tween(motion)) { x,_ -> pull=x }
     }
-    val stretch by animateFloatAsState(pull,tween(if(pull==0f) motion else motion/3),label="thumb-stretch")
     Slider(value=value,onValueChange=change,valueRange=range,interactionSource=source,onValueChangeFinished=finish,
         modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),thumb={
             Canvas(Modifier.size(34.dp).testTag("studio-thumb")) {
@@ -211,19 +252,19 @@ internal fun StudioTrack(value:Float,change:(Float)->Unit,range:ClosedFloatingPo
                     drawCircle(accent,(9f+amount).dp.toPx())
                     return@Canvas
                 }
-                val direction=if(layoutDirection==androidx.compose.ui.unit.LayoutDirection.Rtl) -stretch else stretch
-                val radius=(12.5f+amount*1.4f).dp.toPx()
+                val direction=if(layoutDirection==androidx.compose.ui.unit.LayoutDirection.Rtl) -pull else pull
+                val radius=(11.8f+amount*1.65f).dp.toPx()
                 val extra=1.3.dp.toPx()*kotlin.math.abs(direction)
                 val pos=center+Offset(direction*.9.dp.toPx(),0f)
                 val origin=pos-Offset(radius+extra,radius)
                 val extent=androidx.compose.ui.geometry.Size(2*(radius+extra),2*radius)
-                val bead=lerp(accent,Color.White,.72f)
-                drawOval(Color.Black.copy(alpha=.15f),origin+Offset(0f,1.3.dp.toPx()),extent)
-                drawOval(Brush.verticalGradient(listOf(lerp(bead,Color.White,.55f),lerp(accent,bead,.77f)),origin.y,origin.y+extent.height),origin,extent)
-                drawOval(accent.copy(alpha=.45f),origin,extent,style=androidx.compose.ui.graphics.drawscope.Stroke(.8.dp.toPx()))
+                val bead=lerp(accent,Color.White,if(dark) .22f else .34f)
+                drawOval(Color.Black.copy(alpha=if(dark) .23f else .12f),origin+Offset(0f,1.dp.toPx()),extent)
+                drawOval(Brush.linearGradient(listOf(lerp(bead,Color.White,.48f),bead,accent),origin,origin+Offset(extent.width,extent.height)),origin,extent)
+                drawOval(Brush.verticalGradient(listOf(Color.White.copy(alpha=.62f),accent.copy(alpha=.26f)),origin.y,origin.y+extent.height),origin,extent,style=androidx.compose.ui.graphics.drawscope.Stroke(.7.dp.toPx()))
             }
         },track={ state ->
-            Canvas(Modifier.fillMaxWidth().height(if(glass) 14.dp else 5.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(if(glass) 11.dp else 5.dp)) {
                 val progress=((state.value-range.start)/(range.endInclusive-range.start)).coerceIn(0f,1f)
                 val rtl=layoutDirection==androidx.compose.ui.unit.LayoutDirection.Rtl
                 val start=Offset(if(rtl) size.width else 0f,center.y)

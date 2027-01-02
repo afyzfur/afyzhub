@@ -33,6 +33,8 @@ import com.afyzfur.afyzhub.domain.model.joinAnswerBlocks
 import com.afyzfur.afyzhub.domain.model.parseContentBlocks
 import com.afyzfur.afyzhub.data.image.ChatImages
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flowOn
 
 private const val LT = "<"
 private const val GT = ">"
@@ -75,17 +77,23 @@ class ChatRepositoryImpl(
                     group = summary.group
                 )
             }
-        }
+        }.conflate().flowOn(kotlinx.coroutines.Dispatchers.Default)
 
-    override fun getMessagesByConversationId(conversationId: Long): Flow<List<Message>> =
-        messageDao.getMessagesByConversationId(conversationId).map { rows ->
+    // Resolve on the worker dispatcher; conflate pending snapshots while the UI
+    // lays out a long reply. Reuse unchanged row instances across invalidations.
+    override fun getMessagesByConversationId(conversationId: Long): Flow<List<Message>> = kotlinx.coroutines.flow.flow {
+        var previous=emptyList<Message>()
+        messageDao.getMessagesByConversationId(conversationId).collect { rows ->
             val versions = rows.filter { it.role == Constants.ROLE_ASSISTANT && it.parentId != null }
                 .groupBy({ it.parentId }, { it.id })
-            rows.filter { it.onPath }.map { row ->
+            previous=rows.filter { it.onPath }.mapIndexed { index,row ->
                 val replies = if (row.role == Constants.ROLE_ASSISTANT) versions[row.parentId].orEmpty() else emptyList()
-                row.toDomain().copy(versions = replies.sorted())
+                val message=row.toDomain().copy(versions = replies.sorted())
+                previous.getOrNull(index)?.takeIf { it==message } ?: message
             }
+            emit(previous)
         }
+    }.conflate().flowOn(kotlinx.coroutines.Dispatchers.Default)
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     override fun conversationSettings(id: Long?): Flow<AppSettings?> {
@@ -188,6 +196,15 @@ class ChatRepositoryImpl(
         regenerating: Boolean = false
     ): Result<Message> {
         var assistantId: Long? = null
+        // On success the transaction persists this tail together with status and usage.
+        // On cancellation between network EOF and commit, flush the safe prefix first.
+        var pendingTail: String? = null
+        suspend fun preserveTail() {
+            val text=pendingTail ?: return
+            assistantId?.let { id ->
+                if(messageDao.getMessageById(id)?.status==Constants.STATUS_SENDING) messageDao.updateContent(id,text)
+            }
+        }
         return try {
             onPhase(SendPhase.CONNECTING)
             val settings = checkNotNull(conversationSettings(conversationId).first()) { "原 API 或模型不可用，请重新选择模型" }
@@ -222,7 +239,7 @@ class ChatRepositoryImpl(
                 )
                 assistantId = placeholderId
                 if (settings.streamEnabled) {
-                    streamCollector.collect(client, turns, settings, messageDao, placeholderId, onPhase)
+                    streamCollector.collect(client, turns, settings, messageDao, placeholderId, onPhase) { pendingTail=it }
                 } else {
                     client.complete(turns, settings)
                 }
@@ -296,7 +313,7 @@ class ChatRepositoryImpl(
                 val timelinePrefix = searchEvent + sourcesBlock + "\n"
                 val secondOutcome = if (settings.streamEnabled) {
                     assistantId?.let { messageDao.updateContent(it, timelinePrefix) }
-                    streamCollector.collect(client, searchedTurns, settings, messageDao, requireNotNull(assistantId) { "Assistant placeholder must exist before streaming" }, onPhase, timelinePrefix)
+                    streamCollector.collect(client, searchedTurns, settings, messageDao, requireNotNull(assistantId) { "Assistant placeholder must exist before streaming" }, onPhase, timelinePrefix) { pendingTail=it }
                 } else {
                     client.complete(searchedTurns, settings)
                 }
@@ -311,34 +328,14 @@ class ChatRepositoryImpl(
                 if (reply.isBlank()) error("未提取到有效搜索关键词，请换一种方式提问。")
             }
             val latencyMs = System.currentTimeMillis() - startedAt
-            messageDao.updateStatus(userMessageId, Constants.STATUS_SUCCESS, null)
-
-            val finalId = assistantId?.also {
-                messageDao.finalizeAssistantMessage(
-                    id = it,
-                    content = reply,
-                    status = Constants.STATUS_SUCCESS,
-                    model = settings.model,
-                    promptTokens = searchUsage?.promptTokens,
-                    completionTokens = searchUsage?.completionTokens,
-                    latencyMs = latencyMs,
-                    cachedTokens = searchUsage?.cachedTokens
-                )
-            } ?: messageDao.appendNode(
-                MessageEntity(
-                    conversationId = conversationId,
-                    parentId = userMessageId,
-                    content = reply,
-                    role = Constants.ROLE_ASSISTANT,
-                    status = Constants.STATUS_SUCCESS,
-                    model = settings.model,
-                    promptTokens = searchUsage?.promptTokens,
-                    completionTokens = searchUsage?.completionTokens,
-                    latencyMs = latencyMs,
-                    cachedTokens = searchUsage?.cachedTokens
-                )
+            val completed = MessageEntity(
+                id = assistantId ?: 0L, conversationId = conversationId, parentId = userMessageId,
+                content = reply, role = Constants.ROLE_ASSISTANT, status = Constants.STATUS_SUCCESS,
+                model = settings.model, promptTokens = searchUsage?.promptTokens,
+                completionTokens = searchUsage?.completionTokens, latencyMs = latencyMs,
+                cachedTokens = searchUsage?.cachedTokens
             )
-            if (regenerating && assistantId != null) messageDao.selectVersion(finalId)
+            val finalId = messageDao.completeReply(userMessageId, completed, regenerating)
             touchConversation(conversationId)
             Result.success(
                 Message(
@@ -362,6 +359,7 @@ class ChatRepositoryImpl(
             // 任何挂起的数据库写入会立刻再次抛出取消异常，状态就落不了盘，
             // 消息会永久停在"发送中"。
             withContext(NonCancellable) {
+                preserveTail()
                 finalizeCancelled(conversationId, userMessageId, assistantId)
             }
             // 继续向上抛：取消异常不该被吞掉，否则协程框架无法
@@ -369,6 +367,7 @@ class ChatRepositoryImpl(
             throw e
         } catch (e: Exception) {
             val reason = e.message ?: "发送失败"
+            preserveTail()
             // The stream collector flushes the final safe prefix before throwing.
             // Preserve a readable partial as a version, but never keep an empty placeholder.
             val partial = assistantId?.let { messageDao.getMessageById(it) }

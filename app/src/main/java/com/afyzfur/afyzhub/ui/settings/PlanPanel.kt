@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.afyzfur.afyzhub.data.settings.*
+import com.afyzfur.afyzhub.ui.theme.ink
 import kotlinx.coroutines.*
 import java.io.File
 
@@ -56,6 +57,7 @@ internal fun PlanTarget(list:List<com.afyzfur.afyzhub.domain.model.ConversationI
 }
 private fun Set<String>.toggle(key:String) = if(key in this) this-key else this+key
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,id:Long?) {
     val context=LocalContext.current
@@ -151,9 +153,27 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
                 for((key,plan) in plans) {
                     val action=if(busy) Modifier else Modifier.settingsRowClickable { selection=key;status="" }
                     Row(Modifier.fillMaxWidth().then(action).testTag("plan-$key").heightIn(min=52.dp).padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Box(Modifier.size(23.dp).background(Look(plan,prefs.look.dark).palette.swatch,RoundedCornerShape(9.dp)))
+                        val theme = remember(plan,prefs.look) {
+                            val values=prefs.look.values+plan
+                            val night=when(values["mode"]) { "dark"->true; "light"->false; else->prefs.look.dark }
+                            Look(values,night)
+                        }
+                        val scheme=com.afyzfur.afyzhub.ui.theme.lookColors(theme)
+                        val match=remember(current,plan) { current==plan }
+                        val page=when(theme[theme.side+"bg"]) {
+                            "纯色","线性渐变","径向渐变" -> theme.ink("start",scheme.surfaceContainer)
+                            else -> scheme.surfaceContainer
+                        }
+                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(page)
+                            .border(.7.dp,MaterialTheme.colorScheme.outline.copy(alpha=.24f),RoundedCornerShape(11.dp))
+                            .testTag("scheme-$key")) {
+                            Box(Modifier.padding(5.dp).fillMaxSize().background(scheme.surfaceContainerLowest,RoundedCornerShape(7.dp))) {
+                                Box(Modifier.align(Alignment.TopStart).padding(4.dp).size(16.dp,7.dp).background(scheme.primary,RoundedCornerShape(4.dp)))
+                                Box(Modifier.align(Alignment.BottomEnd).padding(4.dp).size(12.dp,7.dp).background(theme.ink("userPlate",scheme.primaryContainer),RoundedCornerShape(4.dp)))
+                            }
+                        }
                         Text(key,Modifier.weight(1f).padding(horizontal=12.dp),style=MaterialTheme.typography.titleSmall)
-                        Text("预览",color=studioAccent(),style=MaterialTheme.typography.labelMedium)
+                        Text(if(match) "当前 · 预览" else "预览",Modifier.background(studioAccent().copy(alpha=if(match) .15f else .07f),RoundedCornerShape(10.dp)).padding(horizontal=10.dp,vertical=6.dp),color=studioAccent(),style=MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -169,8 +189,8 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
         StudioPreview(preview,"plan")
         if(pending!=null && pending.missing.isNotEmpty()) Text("未附带或缺失：${pending.missing.joinToString()}。应用时保留原值。")
         StudioGroup {
-            Row(Modifier.fillMaxWidth().padding(horizontal=8.dp).horizontalScroll(rememberScrollState())) {
-                TextButton(enabled=!busy,onClick={applying=true;destination=id;images=false}) {Text("选择应用范围",color=studioAccent())}
+            FlowRow(Modifier.fillMaxWidth().padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                FilledTonalButton(enabled=!busy,onClick={applying=true;destination=id;images=false},shape=RoundedCornerShape(13.dp),contentPadding=PaddingValues(horizontal=12.dp,vertical=6.dp)) {Text("选择应用范围")}
                 TextButton(enabled=!busy,onClick={ask("保存",if(pending==null) "$title 副本" else title)}) {Text(if(pending==null) "复制为个人方案" else "保存为新方案")}
                 if(pending==null) TextButton(onClick={export=true}) { Text("导出此方案") }
             }

@@ -109,6 +109,8 @@ fun MessageBlock(
     bodyOpacity: Float = appearance.bodyOpacity,
     modifier: Modifier = Modifier,
     conversationModel: String? = null,
+    translationText: String? = null,
+    hideTranslation: () -> Unit = {},
     footer: (@Composable () -> Unit)? = null
 ) {
     val fromUser = message.isFromUser
@@ -176,9 +178,19 @@ fun MessageBlock(
                     onLinkClick = onLinkClick,
                     searchOpacity = searchOpacity,
                     thinkingOpacity = thinkingOpacity,
-                    bodyOpacity = if(fromUser) userAlpha else bodyOpacity
+                    bodyOpacity = if(fromUser) userAlpha else bodyOpacity,
+                    replacement = translationText?.takeIf { look["translationMode"]=="替换原文" },
+                    hideTranslation = hideTranslation
                 )
             }
+            if (!fromUser && translationText!=null && look["translationMode"]!="替换原文") {
+                TranslationResult(translationText,hideTranslation,onLinkClick)
+            }
+        }
+        if (footer != null && !fromUser && message.isSending) {
+            // Reserve the primary controls' line from the first delta. The completion
+            // frame then adds only optional statistics or a wrapped version selector.
+            Spacer(Modifier.size((40+look.n("actionsGap")).dp))
         }
         if (!message.isSending) {
             if (!fromUser && message.isFailed && message.content.isNotBlank()) {
@@ -229,12 +241,17 @@ private fun MessageBody(
     renderSegments: Boolean = true,
     searchOpacity: Float = 1f,
     thinkingOpacity: Float = 1f,
-    bodyOpacity: Float = 1f
+    bodyOpacity: Float = 1f,
+    replacement: String? = null,
+    hideTranslation: () -> Unit = {}
 ) {
     // Only the outer assistant message contains protocol tags. Answer children are already split.
     val contentBlocks = remember(message.content, fromUser, renderSegments) {
-        if (fromUser || !renderSegments) emptyList() else parseContentBlocks(message.content)
-            .filterNot { it is ContentBlock.Think && it.text.isBlank() }
+        when {
+            fromUser || !renderSegments -> emptyList()
+            '<' !in message.content && message.content.isNotBlank() -> listOf(ContentBlock.Answer(message.content.trim()))
+            else -> parseContentBlocks(message.content).filterNot { it is ContentBlock.Think && it.text.isBlank() }
+        }
     }
     val answerText = message.content
     val searchSources = remember(contentBlocks, message.content) {
@@ -270,7 +287,8 @@ private fun MessageBody(
             return
         }
         var answerIndex = 0
-        contentBlocks.forEachIndexed { index, block ->
+        val shownBlocks = if(replacement==null) contentBlocks else contentBlocks.filterNot { it is ContentBlock.Answer }
+        shownBlocks.forEachIndexed { index, block ->
             if (index > 0) Spacer(Modifier.size(8.dp))
             when (block) {
                 is ContentBlock.Think -> ReasoningBlock(reasoning = block.text, thinking = block.ongoing, bubbleStyle = style, opacity = thinkingOpacity, modifier = Modifier.padding(bottom = 6.dp))
@@ -282,10 +300,17 @@ private fun MessageBody(
                 }
             }
         }
+        if (replacement != null) {
+            val files=remember(answerText) { ChatImages.attachments(answerText) }
+            if(files.isNotEmpty()) MessageAttachments(files,false,onLongPress)
+            TranslationResult(replacement,hideTranslation,onLinkClick)
+        }
         return
     }
-    val text = remember(answerText) { ChatImages.text(answerText) }
-    val attachments = remember(answerText) { ChatImages.attachments(answerText) }
+    val attachments = remember(answerText) {
+        if("![" in answerText) ChatImages.attachments(answerText) else emptyList()
+    }
+    val text = remember(answerText) { if(attachments.isEmpty()) answerText.trim() else ChatImages.text(answerText) }
     if (attachments.isNotEmpty()) {
         MessageAttachments(attachments, fromUser, onLongPress)
         if (text.isNotBlank()) Spacer(Modifier.size(8.dp))
@@ -555,18 +580,26 @@ internal fun SearchBlock(
 @Composable
 private fun streamingAnswer(id: Long, text: String): String {
     val shown = androidx.compose.runtime.saveable.rememberSaveable(id) {
-        androidx.compose.runtime.mutableIntStateOf(nextRevealEnd(text, 0, 5))
+        androidx.compose.runtime.mutableIntStateOf(if(text.length>256) text.length else nextRevealEnd(text, 0, 5))
     }
     val target by rememberUpdatedState(text)
     LaunchedEffect(id) {
         androidx.compose.runtime.snapshotFlow { target }.collect {
-            for (frames in 4 downTo 1) {
+            // Keep at most a small live tail queued. Never replay a long restored
+            // answer or spend five full layouts on an already buffered response.
+            val backlog = target.length - shown.intValue
+            val budget = when {
+                backlog > 256 || target.length > 4096 -> 1
+                backlog > 80 || target.length > 1024 -> 2
+                else -> 4
+            }
+            for (frames in budget downTo 1) {
                 if (shown.intValue == target.length) break
                 withFrameNanos {
                     val current = target
-                    shown.intValue = nextRevealEnd(current, shown.intValue.coerceAtMost(current.length), frames)
+                    val start = shown.intValue.coerceAtMost(current.length)
+                    shown.intValue = if(current.length-start>256) current.length else nextRevealEnd(current, start, frames)
                 }
-                if (shown.intValue != target.length) kotlinx.coroutines.delay(16)
             }
         }
     }

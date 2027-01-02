@@ -28,7 +28,8 @@ internal class ChatStreamCollector {
         messageDao: MessageDao,
         placeholderId: Long,
         onPhase: (SendPhase) -> Unit,
-        initialContent: String = ""
+        initialContent: String = "",
+        deferTail: (String) -> Unit
     ): CompletionResult = coroutineScope {
         val builder = StringBuilder(initialContent)
         val watchSearch = initialContent.isEmpty() && settings.webSearchEnabled && settings.provider != AiProvider.GEMINI
@@ -63,6 +64,7 @@ internal class ChatStreamCollector {
             }
         }
         var receiving = false
+        var finished = false
         try {
             client.stream(turns, settings).collect events@{ event ->
                 when (event) {
@@ -88,12 +90,13 @@ internal class ChatStreamCollector {
                     is StreamEvent.Finished -> usage = mergeTokenUsage(usage, event.usage)
                 }
             }
+            finished=true
         } finally {
-            // 同一时刻只有一个写入者；停止时也落下最后一批有效增量。
+            // Failures and cancellation must flush even without a later commit.
             withContext(NonCancellable) {
                 updates.close()
                 writer.cancelAndJoin()
-                publish()
+                if(finished) snapshot()?.let(deferTail) else publish()
             }
         }
         CompletionResult(builder.toString(), usage)

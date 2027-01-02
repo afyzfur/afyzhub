@@ -39,6 +39,7 @@ internal fun ColorPanel(field:Field,prefs:UiPreferences,preview:(String)->Unit,s
     val look=prefs.look
     val colors=MaterialTheme.colorScheme
     val background=when(key) {
+        "translationInk" -> if(look.on("translationBubble")) look.translationBackground(colors) else colors.surfaceContainer
         "userInk" -> if(look.on("userBubble")) look.ink("userPlate",colors.primaryContainer).copy(alpha=look.fraction("userAlpha")) else colors.surfaceContainer
         "aiInk","heading","link","quote" -> if(look.on("aiBubble")) look.ink("aiPlate",colors.surfaceContainerHigh).copy(alpha=look.fraction("aiAlpha")) else colors.surfaceContainer
         "hint","editInk","effort","plus","expand" -> look.ink("inputBg",colors.surfaceContainerHigh)
@@ -50,8 +51,9 @@ internal fun ColorPanel(field:Field,prefs:UiPreferences,preview:(String)->Unit,s
         "text","sub","icon" -> colors.surfaceContainerLowest
         else -> colors.surfaceContainer
     }.compositeOver(colors.surfaceContainer)
-    val plate=key in listOf("page","card","userPlate","aiPlate","start","middle","end","mask","inputBg","codeBg","inlineBg","thinkBg","searchBg","send","selection","selected")
+    val plate=key in listOf("translationPlate","page","card","userPlate","aiPlate","start","middle","end","mask","inputBg","codeBg","inlineBg","thinkBg","searchBg","send","selection","selected")
     val initial=remember(field) { look.ink(key,when(key) {
+        "translationPlate" -> colors.secondaryContainer
         "page","start" -> colors.surfaceContainer
         "card" -> colors.surfaceContainerLowest
         "userPlate","end","send","selected" -> colors.primaryContainer
@@ -75,12 +77,14 @@ internal fun ColorPanel(field:Field,prefs:UiPreferences,preview:(String)->Unit,s
         hue=hsv[0];saturation=hsv[1];brightness=hsv[2];alpha=color.alpha;update()
         star=hex in prefs.studio.stars
     }
+    val shell=if(key=="translationPlate") colors.surfaceContainer else background
     val ratio=if(plate) contrast(when(key) {
         "userPlate" -> look.ink("userInk",colors.onPrimaryContainer)
         "aiPlate" -> look.ink("aiInk",colors.onSurface)
+        "translationPlate" -> look.ink("translationInk",colors.onSurface)
         "inputBg" -> look.ink("editInk",colors.onSurface)
         else -> colors.onSurface
-    },current.compositeOver(background)) else contrast(current,background)
+    },(if(key=="translationPlate") current.copy(alpha=current.alpha*look.fraction("translationAlpha")) else current).compositeOver(shell)) else contrast(current,background)
     AlertDialog(onDismissRequest=cancel,modifier=Modifier.imePadding(),shape=AppShapeTokens.SettingsGroup,
         containerColor=studioDialogColor(),title={ Text(field.title,style=MaterialTheme.typography.titleMedium) },text={
         val pressedDuration = motionMillis(130)
@@ -131,14 +135,14 @@ internal fun ColorPanel(field:Field,prefs:UiPreferences,preview:(String)->Unit,s
             },modifier=Modifier.fillMaxWidth().keepEditorVisible(),singleLine=true,isError=hexColor(hex)==null,
                 colors=editorColors(),shape=AppShapeTokens.InputField,label={Text("#RRGGBB / #AARRGGBB")})
             Row(verticalAlignment=Alignment.CenterVertically) { Checkbox(star,{star=it});Text("收藏此颜色") }
-            val presets=remember(prefs.studio.stars,prefs.studio.recent) {
-                listOf("收藏" to prefs.studio.stars,"最近" to prefs.studio.recent,"预设" to (listOf("#FFFFFF","#000000")+ThemePalette.entries.map { it.swatch.hex() }))
+            val presets=remember(prefs.studio.stars,prefs.studio.recent,look.dark) {
+                listOf("收藏" to prefs.studio.stars,"最近" to prefs.studio.recent,"预设" to (listOf("#FFFFFF","#000000")+ThemePalette.entries.map { (if(look.dark) it.dark() else it.light()).primary.hex() }))
             }
             presets.forEach { (name,palette) ->
                 if(palette.isNotEmpty()) { StudioHeading(name); Row(Modifier.horizontalScroll(rememberScrollState())) { palette.forEach { raw -> hexColor(raw)?.let { Swatch(it) { select(it) } } } } }
             }
         }
-    },confirmButton={ TextButton(enabled=hexColor(hex)!=null,onClick={ save(current.hex(),star) }) { Text("保存") } },dismissButton={
-        TextButton(onClick=reset) { Text("恢复推荐") }; TextButton(onClick=cancel) { Text("取消") }
+    },confirmButton={ FilledTonalButton(enabled=hexColor(hex)!=null,onClick={ save(current.hex(),star) },shape=RoundedCornerShape(13.dp)) { Text("保存") } },dismissButton={
+        TextButton(onClick=reset,shape=RoundedCornerShape(12.dp)) { Text("恢复推荐") }; TextButton(onClick=cancel,shape=RoundedCornerShape(12.dp)) { Text("取消") }
     })
 }

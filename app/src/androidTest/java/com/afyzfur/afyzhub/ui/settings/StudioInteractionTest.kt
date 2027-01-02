@@ -58,6 +58,24 @@ class StudioInteractionTest {
         compose.onNodeWithText("全局").assertDoesNotExist()
     }
 
+    @Test fun narrowBubbleOptionsWrapAndKeepAllChoicesReachable() {
+        val labels=listOf("默认圆润","小圆角","大圆角","轻直角","非对称","纯文字")
+        var choice by mutableStateOf(labels.first())
+        compose.setContent {
+            val units=androidx.compose.ui.platform.LocalDensity.current
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(units.density,1.45f)) {
+                MaterialTheme { Box(Modifier.width(252.dp).statusBarsPadding().testTag("choices")) {
+                    Options(labels,choice) { choice=it }
+                } }
+            }
+        }
+        val bounds=compose.onNodeWithTag("choices").fetchSemanticsNode().boundsInRoot
+        val items=labels.map { compose.onNodeWithText(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
+        assertTrue(items.last().top>items.first().top)
+        assertTrue(items.all { it.left>=bounds.left && it.right<=bounds.right && it.width>0 })
+        compose.onNodeWithText("非对称").performClick().assertIsSelected()
+    }
+
     @Test fun studioHomeKeepsFourAlignedGroupsAndSinglePreview() {
         compose.setContent { MaterialTheme { AppearanceHomeScreen({},{}) } }
         val preview=compose.onNodeWithTag("studio-preview",true).fetchSemanticsNode().boundsInRoot

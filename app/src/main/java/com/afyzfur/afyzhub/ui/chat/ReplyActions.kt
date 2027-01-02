@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -113,18 +112,59 @@ private fun ReplyControls(content: @Composable () -> Unit) {
     }
 }
 
+@androidx.compose.runtime.Stable
+internal class ReplyTranslation {
+    var result by mutableStateOf<String?>(null)
+    var visible by mutableStateOf(false)
+    var loading by mutableStateOf(false)
+    var error by mutableStateOf<String?>(null)
+    val shown get() = result?.takeIf { visible }
+}
+
+@Composable
+internal fun TranslationResult(text:String, close:()->Unit, open:((String)->Unit)?=null) {
+    val look=LocalLook.current
+    val replace=look["translationMode"]=="替换原文"
+    val colors=MaterialTheme.colorScheme
+    val bubble=look.on("translationBubble")
+    val background=if(bubble) look.translationBackground(colors) else androidx.compose.ui.graphics.Color.Transparent
+    val ink=look.ink("translationInk",colors.onSurface)
+    val style=remember(look) { look.copy(values=look.values + mapOf("aiSize" to look["translationSize"],
+        "aiBubble" to look["translationBubble"], "aiAlpha" to if(bubble) look["translationAlpha"] else "0")) }
+    val padding=if(bubble) look.n("translationPadding").dp else 0.dp
+    Surface(modifier=Modifier.padding(top=if(replace) 0.dp else look.n("translationGap").dp)
+        .fillMaxWidth().testTag("translation-result"),color=background,contentColor=ink,
+        shape=androidx.compose.foundation.shape.RoundedCornerShape(if(bubble) look.n("translationCorner").dp else 0.dp)) {
+        Column(Modifier.padding(horizontal=padding).padding(bottom=padding)) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Text("翻译结果",Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
+                TextButton(onClick=close) { Text(if(replace) "查看原文" else "收起",color=ink) }
+            }
+            CompositionLocalProvider(LocalLook provides style) {
+                SelectionContainer { MarkdownText(text,ink,onLinkClick=open) }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReplyActions(message: Message, options: MessageDisplayOptions, busy: Boolean, speech: ReplySpeech,
                           regenerate: (Long) -> Unit, select: (Long) -> Unit, translate: suspend (Long) -> String,
-                          more: (Message) -> Unit) {
+                          more: (Message) -> Unit, translation:ReplyTranslation?=null,
+                          translationScope:kotlinx.coroutines.CoroutineScope?=null) {
     val clipboard = LocalClipboardManager.current
-    val body = remember(message.content) { message.plainAnswer() }
-    val scope = rememberCoroutineScope()
-    var result by rememberSaveable(message.id) { mutableStateOf<String?>(null) }
-    var visible by rememberSaveable(message.id) { mutableStateOf(false) }
-    var translating by remember(message.id) { mutableStateOf(false) }
-    var error by remember(message.id) { mutableStateOf<String?>(null) }
+    val body = remember(message.content) { lazy(LazyThreadSafetyMode.NONE) { message.plainAnswer() } }
+    val hasBody = remember(message.content) {
+        message.content.isNotBlank() && ("<" !in message.content && "![" !in message.content || body.value.isNotBlank())
+    }
+    val localScope = rememberCoroutineScope()
+    val scope = translationScope ?: localScope
+    val state = translation ?: remember(message.id) { ReplyTranslation() }
+    val result=state.result
+    val visible=state.visible
+    val translating=state.loading
+    val error=state.error
     val playing = speech.speaking == message.id
     val colors = MaterialTheme.colorScheme
     val look = LocalLook.current
@@ -148,20 +188,26 @@ internal fun ReplyActions(message: Message, options: MessageDisplayOptions, busy
     }
     ReplyControls {
         FlowRow(Modifier.testTag("reply-buttons"),horizontalArrangement=Arrangement.spacedBy(look.n("actionGap").dp)) {
-            if(look.on("copy") || overflow) action(Icons.Outlined.ContentCopy, "复制正文", body.isNotBlank()) { clipboard.setText(AnnotatedString(body)) }
+            if(look.on("copy") || overflow) action(Icons.Outlined.ContentCopy, "复制正文", hasBody) { clipboard.setText(AnnotatedString(body.value)) }
             if(look.on("retry") || overflow) action(Icons.Outlined.Refresh, "重新生成", !busy && message.parentId != null) { speech.stop(); regenerate(message.id) }
-            if(look.on("speech") || overflow) action(if (playing) Icons.Outlined.Stop else Icons.Outlined.VolumeUp, if (playing) "停止朗读" else "朗读", body.isNotBlank(), playing) {
-                speech.toggle(message.id, body)
+            if(look.on("speech") || overflow) action(if (playing) Icons.Outlined.Stop else Icons.Outlined.VolumeUp, if (playing) "停止朗读" else "朗读", hasBody, playing) {
+                speech.toggle(message.id, body.value)
             }
-            if(look.on("translate") || overflow) action(Icons.Outlined.Translate, "翻译", !translating && body.isNotBlank(), visible) {
-                if (result != null) visible = !visible else {
-                    error = null
-                    translating = true
+            if(look.on("translate") || overflow) action(Icons.Outlined.Translate,
+                if(visible && look["translationMode"]=="替换原文") "切回原文" else "翻译", !translating && hasBody, visible) {
+                if (state.result != null) state.visible = !state.visible
+                else if (!state.loading) {
+                    state.error = null
+                    state.loading = true
                     scope.launch {
-                        try { result = translate(message.id); visible = true }
-                        catch (e: CancellationException) { throw e }
-                        catch (e: Exception) { error = e.message ?: "翻译失败，请重试" }
-                        finally { translating = false }
+                        try {
+                            val text=translate(message.id)
+                            check(text.isNotBlank()) { "模型未返回译文" }
+                            state.result=text
+                            state.visible=true
+                        } catch (e: CancellationException) { throw e }
+                        catch (e: Exception) { state.error = e.message ?: "翻译失败，请重试" }
+                        finally { state.loading = false }
                     }
                 }
             }
@@ -183,11 +229,5 @@ internal fun ReplyActions(message: Message, options: MessageDisplayOptions, busy
     if (!message.isFailed && options.anyUsageShown) ReplyStats(message, options)
     if (translating) LinearProgressIndicator(Modifier.fillMaxWidth())
     error?.let { Text(it, color = colors.error, style = MaterialTheme.typography.bodySmall) }
-    if (visible && result != null) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("翻译结果", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            TextButton(onClick = { visible = false }) { Text("收起") }
-        }
-        SelectionContainer { MarkdownText(result.orEmpty(), colors.onSurface) }
-    }
+    if (translation == null && visible && result != null) TranslationResult(result,{state.visible=false})
 }

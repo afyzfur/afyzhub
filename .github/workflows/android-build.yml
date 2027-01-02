@@ -144,6 +144,7 @@ jobs:
           script: |
             adb shell settings put secure show_ime_with_hard_keyboard 1
             ./gradlew connectedDebugAndroidTest --max-workers=2 -Pandroid.testInstrumentationRunnerArguments.class=${{ matrix.classes }} --stacktrace
+            adb logcat -d -s AfyzFrames:I
       - name: Upload startup reports
         if: always()
         uses: actions/upload-artifact@v4

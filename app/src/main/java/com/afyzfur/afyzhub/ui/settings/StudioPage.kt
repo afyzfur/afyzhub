@@ -14,6 +14,7 @@ import com.afyzfur.afyzhub.ui.motionMillis
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -48,7 +49,7 @@ internal fun SessionLook(id:Long,repo:SettingsRepository,prefs:UiPreferences,sec
 private fun sectionBreak(group:String,key:String):String? = when(group) {
     "motion" -> when(key) { "fade"->"流式文字"; "modelTick"->"触感反馈"; else->null }
     "type" -> when(key) { "scale"->"字号与比例"; "leading"->"正文排版"; else->null }
-    "messages" -> when(key) { "aiBubble"->"AI 气泡"; "userInk"->"颜色与透明度"; else->null }
+    "messages" -> when(key) { "aiBubble"->"AI 气泡"; "translationMode"->"翻译结果"; "userInk"->"颜色与透明度"; else->null }
     "avatars" -> if(key=="aiVisible") "AI 头像" else null
     "info" -> if(key=="copy") "快捷操作" else null
     "input" -> when(key) { "floating"->"输入栏"; "titleInk"->"文字与控件颜色"; else->null }
@@ -81,7 +82,8 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
     val stored=remember(optimistic,id,previewDark) { optimistic.resolve(id,previewDark) }
     var draft by remember { mutableStateOf<Fields>(emptyMap()) }
     var target by remember { mutableStateOf(section.id) }
-    val sample by remember(stored) { derivedStateOf { if(draft.isEmpty()) stored else stored.resolve(null,previewDark,draft) } }
+    val previewState=remember(stored) { derivedStateOf { if(draft.isEmpty()) stored else stored.resolve(null,previewDark,draft) } }
+    val sample by previewState
     var color by remember { mutableStateOf<Field?>(null) }
     var shown by rememberSaveable { mutableStateOf(true) }
     var notice by remember { mutableStateOf("") }
@@ -195,7 +197,7 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
             // preview or leave an unreachable list below a fixed header.
             Column(Modifier.weight(1f).clipToBounds().then(if(short) Modifier.verticalScroll(pageScroll) else Modifier)) {
             if(controls.isNotEmpty()) {
-                CollapsiblePreview(sample,target,shown,{shown=!shown},action) { confirm="group" }
+                LivePreview(previewState,target,shown,{shown=!shown},action) { confirm="group" }
             }
             val noticeMs=motionMillis(165)
             val list=if(short) Modifier else Modifier.weight(1f).clipToBounds().verticalScroll(pageScroll)
@@ -292,6 +294,7 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
                         }
                     }
                 }
+                if(group=="messages") Options(listOf("浅色","深色"),if(previewDark) "深色" else "浅色") { dark=it=="深色";forced=true }
                 for((heading,items) in sections) {
                     if(heading.isNotEmpty()) StudioHeading(heading)
                     StudioGroup(Modifier.testTag("studio-block-${items.first().key}")) {
@@ -310,7 +313,7 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
                                     target=previewTarget(group,k);draft=mapOf(k to number.toString())
                                 },{ draft[k]?.let {set(k,it)} },{if(k in draft) draft=emptyMap()})
                                 "pick" -> Options(field.choices,value,{ labels[it] ?: it }) { set(k,it) }
-                                "palette" -> StudioPalette(value) { set(k,it) }
+                                "palette" -> StudioPalette(value,previewDark) { set(k,it) }
                                 "image" -> Row(Modifier.horizontalScroll(rememberScrollState())) {
                                     TextButton(onClick={imageKey=k;pickImage.launch("image/*")}) { Text(if(value.isEmpty()) "选择图片" else "更换") }
                                     if(value.isNotEmpty()) {
@@ -371,6 +374,7 @@ private class PendingLook(val add:Fields,val remove:Set<String>,val revision:Lon
 
 internal fun previewTarget(group:String,key:String):String = when(val field=key.substringAfter('.')) {
     "modelSee","thinkSee","hint","stop","expanded","lines" -> field
+    "translationMode","translationBubble","translationPlate","translationInk","translationAlpha","translationSize","translationCorner","translationPadding","translationGap" -> "translation"
     "actionsGap","actionGap" -> "info"
     "userAction" -> "userActions"
     "drawerWidth","drawerTitle","drawerNote","drawerSummary","drawerGap","drawerCorner","drawerX","drawerY" -> "drawer"
@@ -389,6 +393,12 @@ internal fun previewTarget(group:String,key:String):String = when(val field=key.
     else -> group
 }
 
+// Observe continuous drafts here, not in the screen that builds the entire field list.
+@Composable
+private fun LivePreview(state:State<UiPreferences>,target:String,shown:Boolean,toggle:()->Unit,action:String,reset:()->Unit) {
+    CollapsiblePreview(state.value,target,shown,toggle,action,reset)
+}
+
 @Composable
 internal fun CollapsiblePreview(sample:UiPreferences,target:String,shown:Boolean,toggle:()->Unit,action:String,reset:()->Unit) {
     val duration=motionMillis(210)
@@ -404,7 +414,8 @@ internal fun CollapsiblePreview(sample:UiPreferences,target:String,shown:Boolean
         }
         Spacer(Modifier.weight(1f))
         val ink=MaterialTheme.colorScheme.onSurfaceVariant
-        TextButton(onClick=reset,contentPadding=PaddingValues(horizontal=8.dp)) {
+        val shape = RoundedCornerShape(12.dp)
+        TextButton(onClick=reset,shape=shape,colors=ButtonDefaults.textButtonColors(containerColor=ink.copy(alpha=.055f)),contentPadding=PaddingValues(horizontal=10.dp,vertical=5.dp)) {
             Icon(Icons.Default.Restore,null,Modifier.size(16.dp),tint=ink)
             Text(action,Modifier.padding(start=4.dp),style=MaterialTheme.typography.labelMedium,color=ink)
         }
@@ -446,10 +457,11 @@ internal fun StudioSlider(field:Field,value:String,preview:(Int)->Unit,commit:()
     // there is no second thumb position waiting to catch up when the drag stops.
     val ms=motionMillis(105)
     val direct=dragging || lastDrag==value.toInt()
-    LaunchedEffect(value,direct) {
-        val end=value.toFloat()
-        if(direct || ms==0) displayed=end
-        else if(displayed!=end) animate(displayed,end,animationSpec=tween(ms)) { position,_ -> displayed=position }
+    val goal=if(direct) null else value.toFloat()
+    LaunchedEffect(goal,ms) {
+        if(goal==null) return@LaunchedEffect
+        if(ms==0) displayed=goal
+        else if(displayed!=goal) animate(displayed,goal,animationSpec=tween(ms)) { position,_ -> displayed=position }
     }
     StudioTrack(if(direct) value.toFloat() else displayed,{ raw ->
         val k=field.key

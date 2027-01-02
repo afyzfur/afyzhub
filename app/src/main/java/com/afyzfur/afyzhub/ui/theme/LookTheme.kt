@@ -35,6 +35,10 @@ fun contrast(fg:Color,bg:Color):Float {
     return maxOf(a,b)/minOf(a,b)
 }
 fun Look.ink(key:String, fallback:Color) = hexColor(this[side+key]) ?: fallback
+internal fun Look.translationBackground(colors:androidx.compose.material3.ColorScheme):Color {
+    val base=ink("translationPlate",colors.secondaryContainer)
+    return base.copy(alpha=base.alpha*fraction("translationAlpha"))
+}
 fun Look.avatar(key:String) = when(this[key+"Shape"]) {
     "圆形" -> RoundedCornerShape(50)
     "方形" -> RoundedCornerShape(0.dp)
@@ -60,7 +64,6 @@ fun lookStyle(key:String, base:TextStyle):TextStyle {
 
 @Composable
 fun LookTheme(look: Look, content: @Composable ()->Unit) {
-    val context = LocalContext.current
     val base = LocalScaleBase.current ?: LocalDensity.current
     val fonts = remember(look) { listOf("","ai","user","edit","code","think").map { look[it+"font"] }.filter { it.startsWith('/') }.distinct() }
     val families by produceState(mapOf<String,FontFamily>("等宽" to FontFamily.Monospace,"系统" to FontFamily.Default,"衬线" to FontFamily.Serif,"无衬线" to FontFamily.SansSerif),fonts) {
@@ -81,6 +84,16 @@ fun LookTheme(look: Look, content: @Composable ()->Unit) {
             titleMedium=titleMedium.f(),titleSmall=titleSmall.f(),headlineSmall=headlineSmall.f(),headlineMedium=headlineMedium.f(),
             headlineLarge=headlineLarge.f(),displayLarge=displayLarge.f(),displaySmall=displaySmall.f(),displayMedium=displayMedium.f()) }
     }
+    val scheme = lookColors(look)
+    CompositionLocalProvider(LocalLook provides look,LocalFonts provides families,LocalScaleBase provides base,
+        LocalDensity provides Density(base.density,base.fontScale*look.fraction("scale"))) {
+        MaterialTheme(colorScheme=scheme,typography=typography,shapes=AppShapes,content=content)
+    }
+}
+
+@Composable
+internal fun lookColors(look: Look): androidx.compose.material3.ColorScheme {
+    val context = LocalContext.current
     // Typography, geometry and panel sliders must not invalidate the platform palette.
     val paletteKey = listOf("dynamic","palette","page","card","text","sub","accent","selected").map { look[look.side+it] }
     val scheme = remember(look.dark,look.n("black"),paletteKey,context) {
@@ -101,8 +114,5 @@ fun LookTheme(look: Look, content: @Composable ()->Unit) {
                 primaryContainer=look.ink("selected",primaryContainer),secondaryContainer=look.ink("selected",secondaryContainer))
         }
     }
-    CompositionLocalProvider(LocalLook provides look,LocalFonts provides families,LocalScaleBase provides base,
-        LocalDensity provides Density(base.density,base.fontScale*look.fraction("scale"))) {
-        MaterialTheme(colorScheme=scheme,typography=typography,shapes=AppShapes,content=content)
-    }
+    return scheme
 }

@@ -109,7 +109,8 @@ fun MarkdownText(
                 )
                 Spacer(Modifier.height(8.dp))
             }
-            MarkdownBlockView(block, color, documentMode, onLinkClick, onLongPress,
+            val stable = remember(block) { block }
+            MarkdownBlockView(stable, color, documentMode, onLinkClick, onLongPress,
                 streaming = streaming && index == blocks.lastIndex)
         }
     }
@@ -353,6 +354,7 @@ private data class InkRun(val start: Int, val end: Int, val born: Long? = null)
 private fun Modifier.fadeNewInk(text: String, layout: () -> TextLayoutResult?): Modifier {
     val duration = LocalLook.current.n("duration") * 1_000_000L
     val mask = 1f - LocalLook.current.fraction("visible")
+    if(duration<=0L || mask<=0f) return this
     val seen = rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     var previous by remember { mutableStateOf(text.take(seen.intValue)) }
     var runs by remember { mutableStateOf(emptyList<InkRun>()) }
@@ -361,8 +363,12 @@ private fun Modifier.fadeNewInk(text: String, layout: () -> TextLayoutResult?): 
         if (previous != text) {
             // A resolved link or emphasis marker can rewrite the visible text.
             // Never replay the old paragraph as if it were a newly appended chunk.
-            runs = if (text.startsWith(previous)) runs + InkRun(previous.length, text.length)
-                else emptyList()
+            val nextRun = if (text.startsWith(previous)) InkRun(previous.length, text.length) else null
+            runs = when {
+                nextRun==null -> emptyList()
+                runs.lastOrNull()?.born==null && runs.isNotEmpty() -> runs.dropLast(1)+runs.last().copy(end=text.length)
+                else -> runs + nextRun
+            }
             previous = text
             seen.intValue = text.length
         }
@@ -392,9 +398,21 @@ private fun Modifier.fadeNewInk(text: String, layout: () -> TextLayoutResult?): 
             // Use laid-out glyph ranges, not raw Markdown offsets or arbitrary pixels.
             val masks = runs.map { it.born to result.getPathForRange(it.start, it.end) }
             val paint = Paint()
-            val bounds = Rect(Offset.Zero, size)
+            // Mask only the tail's lines, not an offscreen layer as large as the
+            // entire paragraph. Draw the settled prefix outside that layer.
+            val firstOffset=runs.first().start.coerceIn(0,text.length)
+            val cut=(result.getLineTop(result.getLineForOffset(firstOffset))-4.dp.toPx()).coerceAtLeast(0f)
+            val bounds = Rect(0f,cut,size.width,size.height)
             onDrawWithContent {
                 val canvas = drawContext.canvas
+                if(cut>0f) {
+                    canvas.save()
+                    canvas.clipRect(0f,0f,size.width,cut)
+                    drawContent()
+                    canvas.restore()
+                }
+                canvas.save()
+                canvas.clipRect(bounds)
                 canvas.saveLayer(bounds, paint)
                 drawContent()
                 for ((born, path) in masks) {
@@ -402,6 +420,7 @@ private fun Modifier.fadeNewInk(text: String, layout: () -> TextLayoutResult?): 
                     val remaining = 1f - progress
                     drawPath(path, Color.Black, alpha = mask * remaining * remaining, blendMode = BlendMode.DstOut)
                 }
+                canvas.restore()
                 canvas.restore()
             }
         }

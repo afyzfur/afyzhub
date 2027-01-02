@@ -8,7 +8,19 @@ import kotlinx.serialization.json.Json
 
 typealias Fields = Map<String, String>
 internal val studioKey = stringPreferencesKey("appearance.studio.v1")
-internal fun readStudio(raw: String?) = if (raw == null) Studio() else Json.decodeFromString<Studio>(raw)
+internal fun readStudio(raw: String?): Studio {
+    if(raw==null) return Studio()
+    val stored=Json.decodeFromString<Studio>(raw)
+    // Old presets/reset wrote the entire input group, whereas a manual slider edit
+    // writes a sparse override. Preserve ambiguous values and saved personal themes.
+    fun migrate(values:Fields):Fields {
+        if(values["expanded"] !in listOf("42","70") || "translationMode" in values) return values
+        val baseline=defaults.filterKeys { !it.contains("translation") && it!="expanded" }
+        if(!baseline.all { values[it.key]==it.value }) return values
+        return values+("expanded" to defaults.getValue("expanded"))
+    }
+    return stored.copy(global=migrate(stored.global),sessions=stored.sessions.mapValues { migrate(it.value) })
+}
 
 @Serializable
 data class Studio(
@@ -86,6 +98,14 @@ val fields = buildList<Field> {
         n(k+"Corner",t+"圆角",20,0..32); n(k+"X",t+"横向内边距",18,0..32); n(k+"Y",t+"纵向内边距",13,0..28)
         n(k+"Width",t+"最大宽度 dp（0 自动）",if(k=="user") 320 else 0,0..960)
     }
+    pick("translationMode","显示方式","追加到下方|替换原文")
+    flag("translationBubble","显示译文气泡")
+    colors("translationPlate:译文背景色 translationInk:译文文字颜色")
+    n("translationAlpha","气泡不透明度 %",100,0..100)
+    n("translationSize","译文字号 sp",16,12..28)
+    n("translationCorner","气泡圆角 dp",18,0..36)
+    n("translationPadding","内容内边距 dp",12,0..28)
+    n("translationGap","与原文间距 dp",8,0..32)
     group = "info"
     pick("date","时间格式","完整含秒|完整无秒|月日时分|时分|时分秒|智能|隐藏")
     for ((k,t) in mapOf("prompt" to "输入 Token", "output" to "输出 Token", "rate" to "生成速度", "latency" to "回复耗时", "cache" to "缓存量", "hit" to "命中率", "compact" to "精简数值", "copy" to "复制", "retry" to "重新生成", "speech" to "朗读", "translate" to "翻译")) flag(k,t)
@@ -111,7 +131,7 @@ val fields = buildList<Field> {
     n("topX","顶栏左右留白",14,0..32); n("topGap","双气泡距离",8,0..24)
     flag("floating","悬浮输入栏",false); n("inputRadius","输入圆角（-1 自动）",-1,-1..40)
     n("inputX","左右外边距（-1 自动）",-1,-1..36); n("inputY","底部距离（-1 自动）",-1,-1..40)
-    n("inset","文字留白",20,8..32); n("lines","最大行数",6,1..12); n("expanded","展开高度 %",42,40..90)
+    n("inset","文字留白",20,8..32); n("lines","最大行数",6,1..12); n("expanded","展开高度 %",28,20..90)
     n("tool","工具尺寸 %",100,80..120); n("toolGap","工具间距",8,0..16)
     group = "opacity"
     flag("glass","凝光"); flag("clear","输入透视",false); flag("deep","增强透视",false)
@@ -206,15 +226,15 @@ val densities = mapOf("紧凑" to listOf(10,10,4,7),"标准" to listOf(16,16,8,1
 val builtInPlans: Map<String,Fields> by lazy {
     fun preset(palette:String, vararg changes:Pair<String,String>) = defaults + mapOf("light.dynamic" to "0","dark.dynamic" to "0",
         "light.palette" to palette,"dark.palette" to palette) + changes.toMap()
-    mapOf("原生默认" to defaults, "极夜" to preset("graphite","mode" to "dark","dark.text" to "#FFDEDEDE"),
-        "雪境" to preset("ice","mode" to "light","light.page" to "#FFF6FAFF") + densities.getValue("舒展"),
-        "深海" to preset("sea","mode" to "dark","dark.page" to "#FF061427","clear" to "1"),
-        "森林" to preset("sage","light.page" to "#FFF1F6EB","dark.page" to "#FF0B1914"),
-        "暮色" to preset("dusk","dark.bg" to "线性渐变","dark.start" to "#FF2A203E","dark.end" to "#FF101322","light.bg" to "线性渐变","light.start" to "#FFF4EFFF","light.end" to "#FFEAF1FF"),
-        "奶咖" to preset("latte","light.page" to "#FFFFF5EA") + readingStyles.getValue("舒适阅读"),
-        "樱雾" to preset("sakura","light.page" to "#FFFFF3F6","dark.page" to "#FF20171E"),
-        "极简" to preset("graphite","aiBubble" to "0","userBubble" to "0","date" to "隐藏","cache" to "0","hit" to "0"),
-        "专注阅读" to preset("fog","aiBubble" to "0","aiVisible" to "0","userVisible" to "0") + readingStyles.getValue("长文阅读"),
-        "开发者" to preset("ink","dark.codeBg" to "#FF171C26","light.codeBg" to "#FFEAF1FA") + readingStyles.getValue("编程阅读"),
-        "紧凑" to preset("moon") + densities.getValue("紧凑") + readingStyles.getValue("紧凑阅读"))
+    mapOf("原生默认" to defaults, "极夜" to preset("graphite","mode" to "dark","dark.page" to "#FF000000","dark.card" to "#FF151515","dark.text" to "#FFE8E8E8","dark.selected" to "#FF393939"),
+        "雪境" to preset("ice","mode" to "light","light.page" to "#FFF3F8FC","light.card" to "#FFFFFFFF","light.userPlate" to "#FFD9EEF9") + densities.getValue("舒展"),
+        "深海" to preset("sea","mode" to "dark","dark.page" to "#FF071728","dark.card" to "#FF10263A","dark.aiPlate" to "#FF132C42","clear" to "1"),
+        "森林" to preset("forest","light.page" to "#FFEFF5EE","dark.page" to "#FF0B1812","dark.card" to "#FF15291F","light.userPlate" to "#FFD5EAD9"),
+        "暮色" to preset("dusk","dark.bg" to "线性渐变","dark.start" to "#FF292337","dark.end" to "#FF141520","light.bg" to "线性渐变","light.start" to "#FFF5EFFF","light.end" to "#FFEBEFF9"),
+        "奶咖" to preset("latte","light.page" to "#FFF8F2E9","light.card" to "#FFFFFCF7","light.userPlate" to "#FFF1DECB","dark.page" to "#FF211B18","dark.card" to "#FF302722") + readingStyles.getValue("舒适阅读"),
+        "樱雾" to preset("sakura","light.page" to "#FFFCF2F5","dark.page" to "#FF231920","dark.card" to "#FF32242D","light.userPlate" to "#FFF6DCE6"),
+        "极简" to preset("graphite","aiBubble" to "0","userBubble" to "0","date" to "隐藏","cache" to "0","hit" to "0","userVisible" to "0","aiVisible" to "0","rim" to "45"),
+        "专注阅读" to preset("fog","aiBubble" to "0","aiVisible" to "0","userVisible" to "0","edge" to "22","maxWidth" to "680","light.page" to "#FFF6F8FA","dark.page" to "#FF151A20") + readingStyles.getValue("长文阅读"),
+        "开发者" to preset("ink","dark.codeBg" to "#FF151A29","dark.codeInk" to "#FFD2DEFF","light.codeBg" to "#FFE9EEFA","light.codeInk" to "#FF253659","light.inline" to "#FF3F4687","dark.inline" to "#FFC6D2FF") + readingStyles.getValue("编程阅读"),
+        "紧凑" to preset("moon","userX" to "12","aiX" to "12","userY" to "8","aiY" to "8","headerGap" to "4") + densities.getValue("紧凑") + readingStyles.getValue("紧凑阅读"))
 }

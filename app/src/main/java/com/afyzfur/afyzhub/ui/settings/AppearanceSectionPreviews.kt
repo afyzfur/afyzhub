@@ -303,7 +303,7 @@ internal fun StudioPreview(prefs: com.afyzfur.afyzhub.data.settings.UiPreference
         }
     }
     // Only the full sample has a scroll viewport; swiping a thumbnail scrolls its page.
-    val scene = when { large -> "full"; target=="opacity" -> "input"; else -> target }
+    val scene = when { target=="translation" || target=="expanded" -> target; large -> "full"; target=="opacity" -> "input"; else -> target }
     val overview=target.isEmpty() || target=="plan"
     val inset=if(large || target=="plan") 0.dp else 16.dp
     val glass=remember { dev.chrisbanes.haze.HazeState() }
@@ -329,6 +329,7 @@ internal fun StudioPreview(prefs: com.afyzfur.afyzhub.data.settings.UiPreference
             val widthScale=if(large) 1f else (width/logicalWidth).coerceAtMost(1f)
             val heightScale=when {
                 large -> 1f
+                scene=="expanded" -> (slot.value/(720f*look.fraction("expanded")+60f)).coerceAtMost(1f)
                 overview -> (screenHeight.value/1050f).coerceIn(.62f,.85f)
                 else -> (slot.value/265f).coerceIn(.65f,1f)
             }
@@ -389,6 +390,12 @@ private fun PreviewScene(prefs:UiPreferences, scene:String, large:Boolean, compa
         if(top) com.afyzfur.afyzhub.ui.chat.ChatBubbleTopBar(title="AfyzHub",summary="本地外观预览",transparent=appearance.transparentTopBar,
             onOpenDrawer={},onReadTitle={},applyWindowInsets=false,previewOnly=true)
         when(scene) {
+            "translation" -> Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                if(look["translationMode"]!="替换原文") {
+                    com.afyzfur.afyzhub.ui.components.MarkdownText("The sky is clear today.",look.ink("aiInk",colors.onSurface))
+                }
+                com.afyzfur.afyzhub.ui.chat.TranslationResult("今天天气晴朗。",{})
+            }
             "drawer" -> Column(Modifier.fillMaxWidth(look.fraction("drawerWidth")).testTag("preview-drawer")
                 .background(colors.surfaceContainer).padding(vertical=12.dp)) {
                 listOf("新的对话" to "试试会话卡片的间距", "阅读笔记" to "整理今天的想法").forEachIndexed { i,(title,note) ->
@@ -467,11 +474,12 @@ private fun PreviewScene(prefs:UiPreferences, scene:String, large:Boolean, compa
                 "lines" -> "输入消息…\n第二行\n第三行\n第四行"
                 else -> "输入消息…"
             }
-            val slot=if(scene=="expanded") Modifier.height(360.dp) else Modifier
+            val slot=if(scene=="expanded") Modifier.height(720.dp*look.fraction("expanded")+48.dp) else Modifier
             Box(Modifier.fillMaxWidth().then(slot),contentAlignment=Alignment.BottomCenter) {
                 if(appearance.inputBarDeepSeeThrough && input) {
-                    Text("上一条消息",Modifier.matchParentSize().glassSource(1f).padding(22.dp),
-                        color=colors.onSurfaceVariant.copy(alpha=.24f),style=MaterialTheme.typography.bodySmall,maxLines=1)
+                    Box(Modifier.matchParentSize().glassSource(1f).padding(horizontal=22.dp),contentAlignment=Alignment.Center) {
+                        Text("上一条消息",color=colors.onSurfaceVariant.copy(alpha=.52f),style=MaterialTheme.typography.bodySmall,maxLines=1)
+                    }
                 }
                 ChatInputBar(value=example,onValueChange={},onSend={},onStop={},providerLabel="",modelName="gpt-4o",isLoading=scene=="stop",
                     thinkingEnabled=true,floating=appearance.inputBarFloating,transparent=appearance.transparentInputBar,

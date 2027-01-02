@@ -169,13 +169,14 @@ private fun glassLayers(shape: Shape, transparency: Float, enhanced: Boolean, so
     val transmission = if (panel) strength + 0.44f * strength * (1f - strength) else strength
     val blurDp = when {
         compactTop -> 10f
+        enhanced && inputMaterial -> 5f * (1f - strength) * (1f - strength)
         panel -> 15f
         lens -> 19f
         else -> 24f
     } * look.fraction("soft")
     val style = remember(plate, dark, transmission, enhanced, adjustableMaterial, blurDp, tintColor) { HazeStyle(
         backgroundColor = plate,
-        tint = HazeTint(plate.copy(alpha = if (adjustableMaterial) (1f - transmission) * (if (enhanced) 0.72f else 0.88f)
+        tint = HazeTint(plate.copy(alpha = if (adjustableMaterial) (1f - transmission) * (if (enhanced && inputMaterial) 1f - .62f * transmission else if (inputMaterial && !compactTop) 1f - .22f * transmission else .88f)
             else (if (dark) 0.88f else 0.82f) - 0.55f * transmission)),
         blurRadius = if (adjustableMaterial) (blurDp * (1f - transmission)).dp else 24.dp,
         noiseFactor = 0f,
