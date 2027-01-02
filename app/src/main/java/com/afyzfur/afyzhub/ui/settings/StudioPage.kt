@@ -4,7 +4,9 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.style.TextOverflow
@@ -13,7 +15,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,18 +44,19 @@ internal fun SessionLook(id:Long,repo:SettingsRepository,prefs:UiPreferences,sec
     else StudioPage(AppearanceSection.fromId(section),repo,prefs,id,{},name,back)
 }
 
-@Composable
-internal fun Options(items:List<String>,selected:String="",label:(String)->String={it},choose:(String)->Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        items.forEach { item ->
-            val chosen=item==selected
-            val colors=MaterialTheme.colorScheme
-            val fill by animateColorAsState(if(chosen) colors.secondaryContainer else colors.secondaryContainer.copy(alpha=0f),
-                tween(motionMillis(135)),label="option-fill")
-            FilterChip(chosen,{choose(item)},label={Text(label(item))},shape=RoundedCornerShape(16.dp),
-                colors=FilterChipDefaults.filterChipColors(containerColor=fill,selectedContainerColor=fill))
-        }
-    }
+// Start a new material surface only at a change of purpose, not for each field.
+private fun sectionBreak(group:String,key:String):String? = when(group) {
+    "motion" -> when(key) { "fade"->"流式文字"; "modelTick"->"触感反馈"; else->null }
+    "type" -> when(key) { "scale"->"字号与比例"; "leading"->"正文排版"; else->null }
+    "messages" -> when(key) { "aiBubble"->"AI 气泡"; "userInk"->"颜色与透明度"; else->null }
+    "avatars" -> if(key=="aiVisible") "AI 头像" else null
+    "info" -> if(key=="copy") "快捷操作" else null
+    "input" -> when(key) { "floating"->"输入栏"; "titleInk"->"文字与控件颜色"; else->null }
+    "layout" -> if(key=="drawerWidth") "会话抽屉" else null
+    "background" -> when(key) { "start"->"颜色与渐变"; "fit"->"图片显示"; else->null }
+    "opacity" -> when(key) { "topSee"->"透视强度"; "userAlpha"->"消息不透明度"; else->null }
+    "inks" -> when(key) { "page"->"基础界面"; "userInk"->"消息与信息"; "heading"->"Markdown 与内容"; "editInk"->"顶栏与输入"; else->null }
+    else -> null
 }
 
 @Composable
@@ -79,7 +81,7 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
     val stored=remember(optimistic,id,previewDark) { optimistic.resolve(id,previewDark) }
     var draft by remember { mutableStateOf<Fields>(emptyMap()) }
     var target by remember { mutableStateOf(section.id) }
-    val sample=remember(stored,draft) { if(draft.isEmpty()) stored else stored.resolve(null,previewDark,draft) }
+    val sample by remember(stored) { derivedStateOf { if(draft.isEmpty()) stored else stored.resolve(null,previewDark,draft) } }
     var color by remember { mutableStateOf<Field?>(null) }
     var shown by rememberSaveable { mutableStateOf(true) }
     var notice by remember { mutableStateOf("") }
@@ -96,6 +98,13 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
         (controls+shared).filter { field ->
             val k=field.key
             (!k.contains('.') || k.startsWith(side)) && (k!="black" || previewDark)
+        }
+    }
+    val sections=remember(visibleFields) {
+        var heading=""
+        visibleFields.groupBy { field ->
+            sectionBreak(group,field.key.substringAfter('.'))?.let { heading=it }
+            heading
         }
     }
     LaunchedEffect(state.revision,writes.toList()) { writes.removeAll { it.revision <= state.revision } }
@@ -153,9 +162,11 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
     } }
     val action=if(local) "跟随全局" else "恢复默认"
     var confirm by remember { mutableStateOf<String?>(null) }
+    val canvas=if(previewDark==actualDark) stored else remember(optimistic,id,actualDark) { optimistic.resolve(id,actualDark) }
+    StudioCanvas(canvas) {
     confirm?.let { operation ->
         val used=state.uses(operation)
-        AlertDialog(onDismissRequest={confirm=null},title={Text(when(operation) {
+        AlertDialog(onDismissRequest={confirm=null},shape=AppShapeTokens.SettingsGroup,containerColor=studioDialogColor(),title={Text(when(operation) {
             "reset" -> if(local) "此会话全部跟随全局？" else "重置全部全局外观？"
             "group" -> "${section.title} · $action？"
             else -> if(used) "字体仍被引用，不能删除" else "删除 ${state.fonts[operation]}？"
@@ -173,15 +184,12 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
             }) { Text("确认") }
         },dismissButton={TextButton(onClick={confirm=null}) { Text("取消") }})
     }
-    Surface(color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxSize()) {
-        val label=if(local) "跟随" else "重置"
         val fontScale=androidx.compose.ui.platform.LocalDensity.current.fontScale
         val narrow=androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp/fontScale < 350
         val short=androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp/fontScale < 510
-        val resetWidth=(62*fontScale.coerceIn(1f,1.5f)).dp
         val pageScroll=rememberScrollState()
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            SettingsPageHeader(if(local) "${section.title} · $name" else section.title,back)
+            StudioHeader(if(local) "${section.title} · $name" else section.title,back)
             if(local) Text("仅此会话 · 未单独设置的项目跟随全局",Modifier.padding(horizontal=20.dp),style=MaterialTheme.typography.bodySmall)
             // In landscape / large type let the whole group scroll, never compress the
             // preview or leave an unreachable list below a fixed header.
@@ -204,7 +212,12 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
                         }
                     }
                     "plans","transfer" -> PlanPanel(group,repo,stored,id)
-                    "reset" -> Button(onClick={confirm="reset"}) { Text(if(local) "此会话全部跟随全局" else "恢复全部全局外观") }
+                    "reset" -> StudioGroup {
+                        Column(Modifier.fillMaxWidth().settingsRowClickable { confirm="reset" }.padding(16.dp)) {
+                            Text(if(local) "此会话全部跟随全局" else "恢复全部全局外观",color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.titleSmall)
+                            Text("不会修改聊天、模型或已存主题方案。",Modifier.padding(top=4.dp),color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
+                        }
+                    }
                     "colors","inks","background" -> {
                         Options(listOf("浅色","深色"),if(previewDark) "深色" else "浅色") { dark=it=="深色";forced=true }
                         if(group=="colors") {
@@ -222,78 +235,76 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
                         }
                     }
                     "type" -> {
-                        Options(readingStyles.keys.toList()) { commit(readingStyles.getValue(it)) }
+                        val reading=readingStyles.entries.firstOrNull { e -> e.value.all { stored.look[it.key]==it.value } }?.key ?: "自定义"
+                        Options(readingStyles.keys.toList(),reading) { target="type";commit(readingStyles.getValue(it)) }
                         TextButton(onClick={pickFont.launch(arrayOf("*/*"))}) { Text("导入 TTF / OTF · 最大 24 MB") }
                         Text("中文缺字由系统回退。选择字体即可在上方预览。",style=MaterialTheme.typography.bodySmall)
-                        state.fonts.forEach { (path,label) ->
-                            Row(Modifier.fillMaxWidth().clip(AppShapeTokens.SettingsGroup).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal=16.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
-                                LookTheme(stored.look.copy(values=stored.look.values+("font" to path))) {
-                                    Text("$label · 中文 Aa 0123，。",Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+                        if(state.fonts.isNotEmpty()) StudioGroup {
+                            state.fonts.forEach { (path,label) ->
+                                Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                                    LookTheme(stored.look.copy(values=stored.look.values+("font" to path))) {
+                                        Text("$label · 中文 Aa 0123，。",Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+                                    }
+                                    TextButton(onClick={confirm=path}) { Text("删除") }
                                 }
-                                TextButton(onClick={confirm=path}) { Text("删除") }
                             }
                         }
                     }
-                    "messages" -> for(prefix in listOf("user","ai")) {
-                        Text(if(prefix=="user") "用户气泡" else "AI 气泡")
-                        val shapes=listOf("默认圆润","小圆角","大圆角","轻直角","非对称","纯文字")
-                        Options(shapes) {
-                            commit(mapOf(prefix+"Bubble" to if(it=="纯文字") "0" else "1",prefix+"Mirror" to if(it=="非对称") "1" else "0",prefix+"Corner" to listOf(20,10,30,3,20,20)[shapes.indexOf(it)].toString()))
+                    "messages" -> StudioGroup {
+                        Column(Modifier.padding(horizontal=14.dp,vertical=8.dp)) {
+                            for(prefix in listOf("user","ai")) {
+                                StudioHeading(if(prefix=="user") "用户气泡" else "AI 气泡")
+                                val shapes=listOf("默认圆润","小圆角","大圆角","轻直角","非对称","纯文字")
+                                val radii=listOf(20,10,30,3,20,20)
+                                val selected=when {
+                                    !stored.look.on(prefix+"Bubble") -> "纯文字"
+                                    stored.look.on(prefix+"Mirror") -> "非对称"
+                                    else -> shapes.getOrNull(radii.indexOf(stored.look.n(prefix+"Corner"))) ?: "自定义"
+                                }
+                                Options(shapes,selected) {
+                                    target="messages"
+                                    commit(mapOf(prefix+"Bubble" to if(it=="纯文字") "0" else "1",prefix+"Mirror" to if(it=="非对称") "1" else "0",prefix+"Corner" to radii[shapes.indexOf(it)].toString()))
+                                }
+                            }
                         }
                     }
                     "layout" -> Options(densities.keys.toList(),densities.entries.firstOrNull { e -> e.value.all { stored.look[it.key]==it.value } }?.key ?: "自定义") { commit(densities.getValue(it)) }
-                    "motion" -> {
-                        Options(listOf("快速","标准","舒缓")) { set("speed",when(it){"快速"->"145";"标准"->"100";else->"70"}) }
-                        TextButton(onClick={replay++}) { Text("重播示例") }
-                        Box(Modifier.heightIn(min=32.dp)) { key(replay) { MotionSample(sample.look) } }
+                    "motion" -> StudioGroup(Modifier.testTag("motion-demo")) {
+                        if(!local) Box(Modifier.padding(horizontal=10.dp).padding(top=5.dp)) {
+                            val presets=mapOf("快速" to "145","标准" to "100","舒缓" to "70")
+                            val speed=sample.look["speed"]
+                            Options(presets.keys.toList(),presets.entries.firstOrNull { it.value==speed }?.key ?: "自定义") {
+                                set("speed",presets.getValue(it));replay++
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().padding(start=16.dp,end=6.dp,bottom=3.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f).clipToBounds()) { MotionSample(sample.look,replay) }
+                            TextButton(onClick={replay++}) {
+                                Icon(Icons.Default.Replay,null,Modifier.size(17.dp),tint=studioAccent())
+                                Text("重播示例",Modifier.padding(start=4.dp),color=studioAccent(),style=MaterialTheme.typography.labelLarge)
+                            }
+                        }
                     }
                 }
-                for(field in visibleFields) key(field.key) {
-                    val k=field.key
-                    if(group=="inks") when(k.removePrefix(side)) {
-                        "page" -> SettingsCategoryTitle("基础界面")
-                        "userInk" -> SettingsCategoryTitle("消息与信息")
-                        "heading" -> SettingsCategoryTitle("Markdown 与内容")
-                        "editInk" -> SettingsCategoryTitle("顶栏与输入")
-                    }
-                    val value=sample.look[k]
-                    val own=k in optimistic.studio.overrides(id)
-                    val customized=if(local) own else value!=field.initial
-                    Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainerLowest,modifier=Modifier.fillMaxWidth().testTag("look-$k")) {
-                        Column(Modifier.padding(horizontal=14.dp,vertical=6.dp)) {
-                            val split=(field.kind=="color" && (narrow || local || field.title.length>5)) ||
-                                (narrow && (field.range!=null || field.kind=="flag"))
-                            val title=field.title+if(local && own) " · 独立" else ""
-                            if(split) Text(title,Modifier.padding(top=6.dp),style=MaterialTheme.typography.titleSmall)
-                            Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
-                                if(!split) Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
-                                if(field.range!=null) Text(value,if(split) Modifier.weight(1f) else Modifier.width((52*fontScale.coerceAtLeast(1f)).dp),
-                                    style=MaterialTheme.typography.labelLarge,textAlign=if(split) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End,maxLines=1)
-                                if(field.kind=="color") TextButton(onClick={target=previewTarget(group,k);color=field},
-                                    modifier=if(split) Modifier.weight(1f,fill=false) else Modifier,contentPadding=PaddingValues(horizontal=6.dp)) {
-                                    hexColor(value)?.let { Box(Modifier.padding(end=6.dp).size(18.dp).background(it,androidx.compose.foundation.shape.CircleShape)) }
-                                    Text(value.ifBlank { "跟随主题" },maxLines=1,modifier=Modifier.horizontalScroll(rememberScrollState()))
-                                }
-                                if(split && field.kind=="flag") Spacer(Modifier.weight(1f))
-                                Box(Modifier.width(resetWidth),contentAlignment=Alignment.Center) {
-                                    if(customized) TextButton(onClick={target=previewTarget(group,k);reset(setOf(k))},contentPadding=PaddingValues(4.dp)) { Text(label) }
-                                }
-                                if(field.kind=="flag") Switch(value=="1",{set(k,if(it) "1" else "0")})
-                            }
+                for((heading,items) in sections) {
+                    if(heading.isNotEmpty()) StudioHeading(heading)
+                    StudioGroup(Modifier.testTag("studio-block-${items.first().key}")) {
+                    for(field in items) key(field.key) {
+                        val k=field.key
+                        val value by remember(k,stored) { derivedStateOf { draft[k] ?: stored.look[k] } }
+                        val own=k in optimistic.studio.overrides(id)
+                        Column(Modifier.fillMaxWidth().testTag("look-$k")) {
+                            StudioFieldHeader(field,value,own,local,narrow,
+                                reset={target=previewTarget(group,k);reset(setOf(k))},
+                                chooseColor={target=previewTarget(group,k);color=field},
+                                toggle={set(k,if(it) "1" else "0")})
+                            if(field.kind!="flag" && field.kind!="color") Column(Modifier.fillMaxWidth().padding(horizontal=14.dp).padding(bottom=5.dp)) {
                             when(field.kind) {
                                 "number" -> StudioSlider(field,value,{ number ->
                                     target=previewTarget(group,k);draft=mapOf(k to number.toString())
                                 },{ draft[k]?.let {set(k,it)} },{if(k in draft) draft=emptyMap()})
                                 "pick" -> Options(field.choices,value,{ labels[it] ?: it }) { set(k,it) }
-                                "palette" -> for(row in ThemePalette.entries.chunked(3)) Row(Modifier.fillMaxWidth()) {
-                                    row.forEach { p ->
-                                        val fill by animateColorAsState(if(p.id==value) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,tween(motionMillis(165)),label="palette-selection")
-                                        Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(fill).settingsRowClickable {set(k,p.id)}.padding(vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                                            Box(Modifier.padding(4.dp).size(30.dp).background(p.swatch,androidx.compose.foundation.shape.CircleShape))
-                                            Text(p.label,style=MaterialTheme.typography.labelLarge,color=if(p.id==value) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                    }
-                                }
+                                "palette" -> StudioPalette(value) { set(k,it) }
                                 "image" -> Row(Modifier.horizontalScroll(rememberScrollState())) {
                                     TextButton(onClick={imageKey=k;pickImage.launch("image/*")}) { Text(if(value.isEmpty()) "选择图片" else "更换") }
                                     if(value.isNotEmpty()) {
@@ -303,14 +314,15 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
                                 }
                                 "font" -> Options(familyNames.filter { k!="font" || it!="跟随" } + state.fonts.keys,value,{ state.fonts[it] ?: it }) {set(k,it)}
                             }
+                            }
                         }
+                    }
                     }
                 }
                 Spacer(Modifier.height(28.dp))
             }
             }
         }
-    }
     color?.let { field ->
         fun close() { color=null;draft=emptyMap() }
         LookTheme(sample.look) {
@@ -321,23 +333,32 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
             },{reset(setOf(field.key));close()},::close)
         }
     }
+    }
 }
 private val labels=mapOf("dim" to "遮罩","blur" to "模糊","both" to "模糊与遮罩","system" to "跟随系统","light" to "浅色","dark" to "深色","fade" to "渐隐","slide" to "滑入","zoom" to "缩放淡入","none" to "无动画")
 
 @Composable
-private fun MotionSample(look:Look) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { if(look["animation"]!="none") withFrameNanos { };visible=true }
-    val ms=(320/ look.fraction("speed")).toInt()
-    val enter=when(look["animation"]) {
-        "none" -> androidx.compose.animation.EnterTransition.None
-        "slide" -> androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(ms)) { it }
-        "zoom" -> androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(ms),initialScale=.96f)+androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms))
-        else -> androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(ms))
+private fun MotionSample(look:Look,replay:Int) {
+    val mode=look["animation"]
+    val progress=remember { Animatable(1f) }
+    val ink=remember { Animatable(1f) }
+    LaunchedEffect(replay,mode,look.on("fade")) {
+        if(mode=="none") {
+            progress.snapTo(1f);ink.snapTo(1f)
+        } else {
+            progress.snapTo(0f)
+            ink.snapTo(if(look.on("fade")) look.fraction("visible") else 1f)
+            launch { progress.animateTo(1f,tween((320/look.fraction("speed")).toInt())) }
+            if(look.on("fade")) ink.animateTo(1f,tween(look.n("duration")))
+        }
     }
-    androidx.compose.animation.AnimatedVisibility(visible,enter=enter) {
-        LookTheme(look) { com.afyzfur.afyzhub.ui.components.MarkdownText("新的文字正在出现…",MaterialTheme.colorScheme.onSurface,streaming=look.on("fade")) }
-    }
+    Text("新的文字正在出现…",Modifier.graphicsLayer {
+        val remaining=1f-progress.value
+        translationX=if(mode=="slide") -size.width*remaining else 0f
+        scaleX=if(mode=="zoom") 1f-remaining*.08f else 1f
+        scaleY=scaleX
+        alpha=if(mode=="none") 1f else ink.value*(if(mode=="slide") 1f else progress.value)
+    },style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 private class PendingLook(val add:Fields,val remove:Set<String>,val revision:Long=Long.MAX_VALUE)
@@ -364,30 +385,33 @@ internal fun previewTarget(group:String,key:String):String = when(val field=key.
 
 @Composable
 internal fun CollapsiblePreview(sample:UiPreferences,target:String,shown:Boolean,toggle:()->Unit,action:String,reset:()->Unit) {
-    val duration=motionMillis(if(shown) 235 else 205)
+    val duration=motionMillis(210)
     val rotation by animateFloatAsState(if(shown) 180f else 0f,tween(duration),label="preview-toggle")
     AnimatedVisibility(visible=shown,enter=expandVertically(tween(duration),expandFrom=Alignment.Top)+fadeIn(tween(duration)),
         exit=shrinkVertically(tween(duration),shrinkTowards=Alignment.Top)+fadeOut(tween(duration))) {
         StudioPreview(sample,target)
     }
     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
-        TextButton(onClick=toggle,modifier=Modifier.testTag("studio-toggle")) {
-            Icon(Icons.Default.KeyboardArrowDown,null,Modifier.size(18.dp).rotate(rotation))
-            Text(if(shown) "收起预览" else "展开预览")
+        TextButton(onClick=toggle,modifier=Modifier.testTag("studio-toggle"),contentPadding=PaddingValues(horizontal=8.dp)) {
+            Icon(Icons.Default.KeyboardArrowDown,null,Modifier.size(18.dp).rotate(rotation),tint=studioAccent())
+            Text(if(shown) "收起预览" else "展开预览",style=MaterialTheme.typography.labelLarge,color=studioAccent())
         }
         Spacer(Modifier.weight(1f))
-        TextButton(onClick=reset) { Text("本类$action") }
+        val ink=MaterialTheme.colorScheme.onSurfaceVariant
+        TextButton(onClick=reset,contentPadding=PaddingValues(horizontal=8.dp)) {
+            Icon(Icons.Default.Restore,null,Modifier.size(16.dp),tint=ink)
+            Text(action,Modifier.padding(start=4.dp),style=MaterialTheme.typography.labelMedium,color=ink)
+        }
     }
 }
 
 @Composable
 internal fun SessionCard(id:Long,title:String,count:Int,open:(Long)->Unit) {
-    Surface(onClick={open(id)},shape=AppShapeTokens.SettingsGroup,color=MaterialTheme.colorScheme.surfaceContainerLowest,
-        modifier=Modifier.fillMaxWidth().testTag("appearance-session-$id")) {
-        Column(Modifier.padding(horizontal=16.dp,vertical=13.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+    StudioGroup(Modifier.testTag("appearance-session-$id")) {
+        Column(Modifier.fillMaxWidth().settingsRowClickable { open(id) }.padding(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
             Text(title,style=MaterialTheme.typography.titleSmall,maxLines=2,overflow=TextOverflow.Ellipsis)
             Text(if(count>0) "独立 $count 项" else "跟随全局",style=MaterialTheme.typography.bodySmall,
-                color=if(count>0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                color=if(count>0) studioAccent() else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -421,7 +445,7 @@ internal fun StudioSlider(field:Field,value:String,preview:(Int)->Unit,commit:()
         if(direct || ms==0) displayed=end
         else if(displayed!=end) animate(displayed,end,animationSpec=tween(ms)) { position,_ -> displayed=position }
     }
-    Slider(if(direct) value.toFloat() else displayed,{ raw ->
+    StudioTrack(if(direct) value.toFloat() else displayed,{ raw ->
         val k=field.key
         val number=raw.roundToInt().let {
             if(k.endsWith("Width") && k!="drawerWidth" && it in 1..159) (if(it<80) 0 else 160)
@@ -432,7 +456,7 @@ internal fun StudioSlider(field:Field,value:String,preview:(Int)->Unit,commit:()
             displayed=number.toFloat()
         }
         if(number!=value.toInt()) preview(number)
-    },interactionSource=source,valueRange=range.first.toFloat()..range.last.toFloat(),onValueChangeFinished={
+    },range.first.toFloat()..range.last.toFloat(),source) {
         if(!cancelled) onCommit()
-    })
+    }
 }

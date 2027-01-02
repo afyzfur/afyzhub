@@ -273,7 +273,7 @@ internal fun StudioPreview(prefs: com.afyzfur.afyzhub.data.settings.UiPreference
     val appearance = prefs.chatAppearance
     val look = prefs.look
     val screenHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
-    val ms = motionMillis(185)
+    val ms=motionMillis(210)
     val open = remember { androidx.compose.animation.core.MutableTransitionState(false) }
     if(expanded || open.currentState || !open.isIdle) androidx.compose.ui.window.Dialog(onDismissRequest={expanded=false},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
         open.targetState=expanded
@@ -290,10 +290,10 @@ internal fun StudioPreview(prefs: com.afyzfur.afyzhub.data.settings.UiPreference
             val zoom=Modifier.animateEnterExit(enter=androidx.compose.animation.scaleIn(tween(ms),initialScale=.965f),
                 exit=androidx.compose.animation.scaleOut(tween(ms),targetScale=.965f))
             Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
-                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha=.38f))
+                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha=.28f))
                     .clickable(interactionSource=remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication=null,onClickLabel="关闭预览") { expanded=false })
-                Surface(shape=AppShapeTokens.SettingsGroup,modifier=Modifier.safeDrawingPadding().padding(10.dp).then(back).then(zoom)) {
+                Surface(shape=AppShapeTokens.SettingsGroup,color=studioDialogColor(),modifier=Modifier.safeDrawingPadding().padding(10.dp).then(back).then(zoom).studioEdge(appearance.condensedGlass)) {
                     Column(Modifier.fillMaxWidth()) {
                         Box(Modifier.weight(1f,fill=false).verticalScroll(androidx.compose.foundation.rememberScrollState())) { StudioPreview(prefs,target,true) }
                         androidx.compose.material3.TextButton(onClick={expanded=false},modifier=Modifier.align(Alignment.CenterHorizontally)) { Text("关闭预览") }
@@ -310,10 +310,14 @@ internal fun StudioPreview(prefs: com.afyzfur.afyzhub.data.settings.UiPreference
     // Keep margins and corner radius in screen units. Inside, render wallpaper, Haze
     // and controls at one pixel density; no transformed child or nested crop viewport.
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=inset).clip(AppShapeTokens.SettingsGroup)
-        .testTag("studio-preview")) {
+        .studioEdge(appearance.condensedGlass).testTag("studio-preview")) {
         val width=maxWidth.value
         val compact=screenHeight<620.dp || width<320f
-        val slot=if(overview || large) 0.dp else (screenHeight*.29f).coerceIn(158.dp,264.dp)
+        val slot=when {
+            overview || large -> 0.dp
+            scene=="motion" -> 104.dp
+            else -> (screenHeight*.255f).coerceIn(146.dp,234.dp)
+        }
         com.afyzfur.afyzhub.ui.theme.LookTheme(look) {
             val base=LocalDensity.current
             val font=base.fontScale.coerceAtLeast(1f)
@@ -350,7 +354,10 @@ internal fun StudioPreview(prefs: com.afyzfur.afyzhub.data.settings.UiPreference
                             opacity.animateTo(1f,tween(ms))
                         }
                     }
-                    Box(Modifier.fillMaxWidth().graphicsLayer { alpha=opacity.value }.clearAndSetSemantics {}) {
+                    Box(Modifier.fillMaxWidth().graphicsLayer {
+                        alpha=opacity.value
+                        translationY=(1f-alpha)*9.dp.toPx()
+                    }.clearAndSetSemantics {}) {
                         PreviewScene(prefs,scene,large,compact)
                     }
                 }
@@ -450,7 +457,7 @@ private fun PreviewScene(prefs:UiPreferences, scene:String, large:Boolean, compa
                     } else MessageBlock(assistant,options,appearance,"Gemini",conversationModel="Gemini")
                 }
                 if(scene=="userActions") MessageBlock(user,options,appearance,"Gemini",footer={SampleActions(user,options)})
-                else if(scene!="info" && scene!="colors" && scene!="background") MessageBlock(user,options,appearance,"Gemini")
+                else if(scene!="info" && scene!="colors" && scene!="background" && scene!="motion") MessageBlock(user,options,appearance,"Gemini")
             }
         }
         if(full || input) {

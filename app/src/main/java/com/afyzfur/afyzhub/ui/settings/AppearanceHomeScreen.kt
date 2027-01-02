@@ -7,6 +7,9 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -46,22 +49,32 @@ fun AppearanceHomeScreen(onNavigateBack:()->Unit,onOpenSection:(AppearanceSectio
         if(l.on("floating")) "双气泡 · 悬浮输入" else "双气泡 · 通栏输入", "${if(l.on("glass")) "凝光" else "普通"} · 输入透视 ${l.n("inputSee")}%",
         "消息间距 ${l.n("gap")}dp · 页边距 ${l.n("edge")}dp", "页面速度 ${l.n("speed")}% · 触感反馈",
         "内置 12 · 个人 ${state.plans.size}", "${state.sessions.size} 条已定制", "本地 .afyztheme 主题包",if(session==null) "仅重置全局外观" else "仅此会话恢复跟随全局")
-    Surface(color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxSize()) {
+    StudioCanvas(resolved) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            SettingsPageHeader(if(session==null) "个性化" else "此会话 · ${name.orEmpty()}",onNavigateBack)
+            StudioHeader(if(session==null) "个性化" else "此会话 · ${name.orEmpty()}",onNavigateBack)
             Column(Modifier.weight(1f).navigationBarsPadding().clipToBounds().verticalScroll(rememberScrollState())) {
                 StudioPreview(resolved)
+                val accent=studioAccent()
+                val colors=MaterialTheme.colorScheme
+                val overrides=state.overrides(session)
                 for ((title,range) in groups) {
-                    SettingsCategoryTitle(title)
-                    SettingsGroup {
+                    StudioHeading(title,Modifier.padding(start=16.dp,top=9.dp,bottom=6.dp))
+                    StudioGroup(Modifier.padding(horizontal=16.dp).testTag("studio-group-${range.first}")) {
                         for (i in range) {
-                            val item = AppearanceSection.entries[i]
+                            val item=AppearanceSection.entries[i]
                             if(session!=null && item==AppearanceSection.SESSIONS) continue
-                            val count = state.overrides(session).keys.count { schema[it]?.group==item.id && (session!=null || l[it]!=defaults[it]) }
-                            val badge = if(count==0) "" else if(session==null) " · 已调整" else " · 独立 $count 项"
-                            Box(Modifier.testTag("studio-${item.id}")) {
-                                SettingsNavItem(icon=item.icon,title=if(session!=null && item==AppearanceSection.RESET) "恢复跟随全局" else item.title,
-                                    subtitle=summaries[i]+badge,onClick={ onOpenSection(item) })
+                            val count=overrides.keys.count { schema[it]?.group==item.id && (session!=null || l[it]!=defaults[it]) }
+                            Row(Modifier.fillMaxWidth().testTag("studio-${item.id}").settingsRowClickable { onOpenSection(item) }
+                                .padding(horizontal=15.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Icon(item.icon,null,Modifier.size(22.dp),tint=LocalLook.current.ink("icon",accent))
+                                Column(Modifier.weight(1f).padding(horizontal=13.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                                    Text(if(session!=null && item==AppearanceSection.RESET) "恢复跟随全局" else item.title,
+                                        style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Medium)
+                                    Text(summaries[i],style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+                                }
+                                if(count>0) Text(if(session==null) "已调整" else "独立 $count",color=accent,
+                                    style=MaterialTheme.typography.labelSmall,modifier=Modifier.widthIn(max=70.dp))
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight,null,Modifier.size(18.dp),tint=colors.onSurfaceVariant)
                             }
                         }
                     }

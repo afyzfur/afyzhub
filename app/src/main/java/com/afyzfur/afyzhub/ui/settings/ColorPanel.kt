@@ -2,6 +2,10 @@ package com.afyzfur.afyzhub.ui.settings
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import com.afyzfur.afyzhub.ui.motionMillis
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.platform.testTag
@@ -22,9 +26,9 @@ internal fun Color.hex() = "#%08X".format(java.util.Locale.ROOT,toArgb())
 
 @Composable
 internal fun Swatch(color:Color,onClick:()->Unit) {
-    val input = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val input=remember { MutableInteractionSource() }
     val held by input.collectIsPressedAsState()
-    val scale by androidx.compose.animation.core.animateFloatAsState(if(held) .96f else 1f,androidx.compose.animation.core.tween(com.afyzfur.afyzhub.ui.motionMillis(if(held) 75 else 135)),label="color-press")
+    val scale by animateFloatAsState(if(held) .96f else 1f,tween(motionMillis(if(held) 75 else 135)),label="swatch-press")
     Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource=input,indication=null,onClick=onClick).padding(8.dp).graphicsLayer { scaleX=scale;scaleY=scale }.background(color,CircleShape)
         .border(1.dp,MaterialTheme.colorScheme.outlineVariant,CircleShape))
 }
@@ -77,15 +81,16 @@ internal fun ColorPanel(field:Field,prefs:UiPreferences,preview:(String)->Unit,s
         "inputBg" -> look.ink("editInk",colors.onSurface)
         else -> colors.onSurface
     },current.compositeOver(background)) else contrast(current,background)
-    AlertDialog(onDismissRequest=cancel,modifier=Modifier.imePadding(),title={ Text(field.title) },text={
-        val pressedDuration = com.afyzfur.afyzhub.ui.motionMillis(130)
+    AlertDialog(onDismissRequest=cancel,modifier=Modifier.imePadding(),shape=AppShapeTokens.SettingsGroup,
+        containerColor=studioDialogColor(),title={ Text(field.title,style=MaterialTheme.typography.titleMedium) },text={
+        val pressedDuration = motionMillis(130)
         var opened by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { opened=true }
         val show by androidx.compose.animation.core.animateFloatAsState(if(opened) 1f else 0f,androidx.compose.animation.core.tween(pressedDuration),label="picker-content")
         Column(com.afyzfur.afyzhub.ui.localBack(onBack=cancel).graphicsLayer { this.alpha=show }.verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Swatch(initial) { select(initial) }; Swatch(current) {}
-                Text("示例 Aa 123",Modifier.weight(1f).background(if(plate) current else background,RoundedCornerShape(10.dp)).padding(8.dp),color=if(plate) colors.onSurface else current)
+                Text("示例 Aa 123",Modifier.weight(1f).background(if(plate) current else background,RoundedCornerShape(10.dp)).padding(8.dp),color=if(plate) colors.onSurface else current,style=MaterialTheme.typography.bodyMedium)
             }
             Text(if(ratio<4.5f) "对比偏低，建议恢复推荐色" else "对比度 %.1f : 1".format(ratio),style=MaterialTheme.typography.bodySmall)
             Text("图片、渐变与透视请结合实际预览判断",style=MaterialTheme.typography.labelSmall)
@@ -118,15 +123,19 @@ internal fun ColorPanel(field:Field,prefs:UiPreferences,preview:(String)->Unit,s
                 drawCircle(Color.Black.copy(alpha=.35f),8.dp.toPx(),center)
                 drawCircle(Color.White,7.dp.toPx(),center); drawCircle(current.copy(alpha=1f),5.dp.toPx(),center)
             }
-            Text("色相 ${hue.toInt()}°"); Slider(hue,{ hue=it;update() },valueRange=0f..360f)
-            Text("不透明度 ${(alpha*100).toInt()}%"); Slider(alpha,{ alpha=it;update() })
+            Text("色相 ${hue.toInt()}°",style=MaterialTheme.typography.labelLarge); StudioTrack(hue,{ hue=it;update() },0f..360f)
+            Text("不透明度 ${(alpha*100).toInt()}%",style=MaterialTheme.typography.labelLarge); StudioTrack(alpha,{ alpha=it;update() },0f..1f)
             TextField(hex,{ raw ->
                 hex=raw.take(9)
                 hexColor(hex)?.let { select(it);hex=raw.take(9) }
-            },modifier=Modifier.fillMaxWidth().keepEditorVisible(),singleLine=true,isError=hexColor(hex)==null,label={Text("#RRGGBB / #AARRGGBB")})
+            },modifier=Modifier.fillMaxWidth().keepEditorVisible(),singleLine=true,isError=hexColor(hex)==null,
+                colors=editorColors(),shape=AppShapeTokens.InputField,label={Text("#RRGGBB / #AARRGGBB")})
             Row(verticalAlignment=Alignment.CenterVertically) { Checkbox(star,{star=it});Text("收藏此颜色") }
-            listOf("收藏" to prefs.studio.stars,"最近" to prefs.studio.recent,"预设" to (listOf("#FFFFFF","#000000")+ThemePalette.entries.map { it.swatch.hex() })).forEach { (name,palette) ->
-                if(palette.isNotEmpty()) { Text(name); Row(Modifier.horizontalScroll(rememberScrollState())) { palette.forEach { raw -> hexColor(raw)?.let { Swatch(it) { select(it) } } } } }
+            val presets=remember(prefs.studio.stars,prefs.studio.recent) {
+                listOf("收藏" to prefs.studio.stars,"最近" to prefs.studio.recent,"预设" to (listOf("#FFFFFF","#000000")+ThemePalette.entries.map { it.swatch.hex() }))
+            }
+            presets.forEach { (name,palette) ->
+                if(palette.isNotEmpty()) { StudioHeading(name); Row(Modifier.horizontalScroll(rememberScrollState())) { palette.forEach { raw -> hexColor(raw)?.let { Swatch(it) { select(it) } } } } }
             }
         }
     },confirmButton={ TextButton(enabled=hexColor(hex)!=null,onClick={ save(current.hex(),star) }) { Text("保存") } },dismissButton={

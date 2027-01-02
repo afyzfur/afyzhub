@@ -23,6 +23,107 @@ import org.junit.Test
 class StudioInteractionTest {
     @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun studioHomeKeepsFourAlignedGroupsAndSinglePreview() {
+        compose.setContent { MaterialTheme { AppearanceHomeScreen({},{}) } }
+        val preview=compose.onNodeWithTag("studio-preview",true).fetchSemanticsNode().boundsInRoot
+        for(index in listOf(0,3,7,11)) {
+            val group=compose.onNodeWithTag("studio-group-$index",true)
+            group.performScrollTo()
+            val bounds=group.fetchSemanticsNode().boundsInRoot
+            assertEquals(preview.left,bounds.left,1f)
+            assertEquals(preview.right,bounds.right,1f)
+        }
+        compose.onAllNodesWithTag("studio-preview",true).assertCountEquals(1)
+    }
+
+    @Test fun motionPresetsAndSwitchReflectStoredValuesInBothThemes() {
+        val store=object:androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> {
+            override val data=kotlinx.coroutines.flow.MutableStateFlow(androidx.datastore.preferences.core.emptyPreferences())
+            override suspend fun updateData(transform:suspend (androidx.datastore.preferences.core.Preferences)->androidx.datastore.preferences.core.Preferences):androidx.datastore.preferences.core.Preferences {
+                data.value=transform(data.value)
+                return data.value
+            }
+        }
+        val job=kotlinx.coroutines.SupervisorJob()
+        val repo=SettingsRepository(store,kotlinx.coroutines.CoroutineScope(job+kotlinx.coroutines.Dispatchers.Main.immediate))
+        var dark by mutableStateOf(true)
+        try {
+            compose.setContent {
+                val prefs by repo.uiPreferences.collectAsState()
+                val base=androidx.compose.ui.platform.LocalDensity.current
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density,if(dark) 1f else 1.35f)) {
+                    com.afyzfur.afyzhub.ui.theme.LookTheme(prefs.look.copy(dark=dark)) {
+                        Box(Modifier.width(320.dp)) { StudioPage(AppearanceSection.MOTION,repo,prefs,null,{}) {} }
+                    }
+                }
+            }
+            compose.onNodeWithTag("studio-toggle").performClick()
+            compose.onNodeWithText("标准").assertIsSelected()
+            compose.onNodeWithText("快速").performClick().assertIsSelected()
+            compose.onNodeWithText("145").assertExists()
+            compose.onNodeWithText("无动画").performScrollTo().performClick().assertIsSelected()
+            compose.onNodeWithText("重播示例").performScrollTo().performClick()
+            compose.onNodeWithText("新的文字正在出现…").assertExists()
+            val fade=compose.onNodeWithTag("studio-switch-fade")
+            fade.performScrollTo().assertIsOn().performClick().assertIsOff()
+            compose.waitUntil(5000) { repo.uiPreferences.value.look["fade"]=="0" }
+            compose.runOnIdle { dark=false }
+            fade.performScrollTo().assertIsOff()
+            compose.onNodeWithText("快速").performScrollTo().assertIsSelected()
+            compose.onNodeWithTag("studio-block-animation",true).assertExists()
+            compose.onNodeWithTag("studio-block-fade",true).assertExists()
+            compose.onNodeWithTag("studio-block-modelTick",true).assertExists()
+            compose.onNodeWithText("标准").performScrollTo().performClick().assertIsSelected()
+            compose.onNodeWithText("100").assertExists()
+            compose.runOnIdle { dark=true }
+            compose.onNodeWithText("快速").assertIsNotSelected()
+        } finally { job.cancel() }
+    }
+
+    @Test fun planDetailReturnsToGroupedList() {
+        val job=kotlinx.coroutines.SupervisorJob()
+        val store=object:androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> {
+            override val data=kotlinx.coroutines.flow.MutableStateFlow(androidx.datastore.preferences.core.emptyPreferences())
+            override suspend fun updateData(transform:suspend (androidx.datastore.preferences.core.Preferences)->androidx.datastore.preferences.core.Preferences):androidx.datastore.preferences.core.Preferences = error("Preview must not save")
+        }
+        try {
+            val repo=SettingsRepository(store,kotlinx.coroutines.CoroutineScope(job+kotlinx.coroutines.Dispatchers.Main.immediate))
+            compose.setContent { MaterialTheme { StudioPage(AppearanceSection.TRANSFER,repo,UiPreferences(),null,{}) {} } }
+            compose.onNodeWithTag("theme-transfer").assertIsDisplayed()
+            compose.onNodeWithTag("plan-${builtInPlans.keys.first()}").performScrollTo().performClick()
+            compose.onNodeWithTag("studio-preview",true).assertExists()
+            compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            compose.onNodeWithTag("theme-transfer").assertExists()
+            compose.onNodeWithTag("studio-preview",true).assertDoesNotExist()
+        } finally { job.cancel() }
+    }
+
+    @Test fun paletteMovesCheckAndColorDialogCancelsWithoutSaving() {
+        var choice by mutableStateOf("graphite")
+        var open by mutableStateOf(false)
+        var saved=false
+        compose.setContent {
+            MaterialTheme {
+                val prefs=UiPreferences().resolve(null,false)
+                StudioCanvas(prefs) {
+                    Column(Modifier.statusBarsPadding()) {
+                        androidx.compose.material3.TextButton(onClick={open=true}) { androidx.compose.material3.Text("选颜色") }
+                        StudioPalette(choice) { choice=it }
+                    }
+                    if(open) ColorPanel(schema.getValue("light.text"),prefs,{}, { _,_ -> saved=true },{},{open=false})
+                }
+            }
+        }
+        compose.onNodeWithTag("palette-graphite").assertIsSelected()
+        compose.onNodeWithTag("palette-blue").performClick().assertIsSelected()
+        compose.onNodeWithTag("palette-graphite").assertIsNotSelected()
+        compose.onNodeWithText("选颜色").performClick()
+        compose.onNodeWithTag("studio-hsv").performScrollTo().performTouchInput { click(center) }
+        compose.onNodeWithText("取消").performClick()
+        compose.onNodeWithTag("studio-hsv").assertDoesNotExist()
+        assertFalse(saved)
+    }
+
     @Test fun fontPreviewUsesWholeCardAndCanCollapseAndReopen() {
         compose.setContent {
             var shown by remember { mutableStateOf(true) }

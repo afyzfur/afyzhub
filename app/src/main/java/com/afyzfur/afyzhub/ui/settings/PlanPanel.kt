@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.afyzfur.afyzhub.data.settings.*
 import kotlinx.coroutines.*
@@ -19,8 +20,12 @@ import java.io.File
 
 @Composable
 private fun ToggleLine(title:String,value:Boolean,toggle:()->Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clip(RoundedCornerShape(16.dp)).settingsRowClickable(toggle),verticalAlignment=Alignment.CenterVertically) {
-        Checkbox(value,null,Modifier.padding(12.dp));Text(title,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+    val active=studioAccent()
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clip(RoundedCornerShape(12.dp))
+        .then(if(value) Modifier.background(active.copy(alpha=.075f)) else Modifier)
+        .settingsRowClickable(toggle),verticalAlignment=Alignment.CenterVertically) {
+        Checkbox(value,null,Modifier.padding(horizontal=10.dp),colors=CheckboxDefaults.colors(checkedColor=active))
+        Text(title,Modifier.weight(1f).padding(vertical=5.dp),style=MaterialTheme.typography.bodyMedium)
     }
 }
 private fun Set<String>.toggle(key:String) = if(key in this) this-key else this+key
@@ -87,7 +92,7 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
         imported=withContext(Dispatchers.IO) { requireNotNull(context.contentResolver.openInputStream(uri)).use { ThemeArchive.read(context.cacheDir,it) } }
         selection=null;"已验证，请预览并确认"
     } }
-    if(status.isNotEmpty()) Text(status,color=MaterialTheme.colorScheme.primary)
+    if(status.isNotEmpty()) Text(status,color=studioAccent(),style=MaterialTheme.typography.bodyMedium)
     if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     fun ask(action:String,initial:String="") { writing=action;label=initial }
     val showingDetail=pending!=null || chosen!=null
@@ -104,17 +109,26 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
     if(!detail) {
         if(group=="transfer") {
-            Text("只交换外观参数，不含凭据、聊天、会话信息或提示词。")
-            Button(onClick={load.launch(arrayOf("*/*"))},enabled=!busy) {Text("导入 .afyztheme")}
-            TextButton(onClick={export=true}) {Text("导出当前外观")}
-        } else TextButton(onClick={ask("保存")}) { Text("保存当前外观为新方案") }
-        for((key,plan) in all) {
-            if(key==builtInPlans.keys.first()) SettingsCategoryTitle("内置方案")
-            if(key==state.plans.keys.firstOrNull()) SettingsCategoryTitle("个人方案")
-            Surface(onClick={selection=key;status=""},enabled=!busy,shape=com.afyzfur.afyzhub.ui.theme.AppShapeTokens.SettingsGroup,color=MaterialTheme.colorScheme.surfaceContainerLowest) {
-                Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.size(20.dp).background(Look(plan,prefs.look.dark).palette.swatch,RoundedCornerShape(10.dp)))
-                    Text(key,Modifier.weight(1f).padding(horizontal=12.dp));Text("预览",color=MaterialTheme.colorScheme.primary)
+            StudioGroup(Modifier.testTag("theme-transfer")) {
+                Text("只交换外观参数，不含凭据、聊天、会话信息或提示词。",Modifier.padding(horizontal=16.dp,vertical=12.dp),
+                    style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.padding(horizontal=8.dp).horizontalScroll(rememberScrollState())) {
+                    TextButton(onClick={load.launch(arrayOf("*/*"))},enabled=!busy) {Text("导入 .afyztheme",color=studioAccent())}
+                    TextButton(onClick={export=true},enabled=!busy) {Text("导出当前外观")}
+                }
+            }
+        } else TextButton(onClick={ask("保存")}) { Text("保存当前外观为新方案",color=studioAccent()) }
+        for((heading,plans) in listOf("内置方案" to builtInPlans,"个人方案" to state.plans)) {
+            if(plans.isEmpty()) continue
+            StudioHeading(heading)
+            StudioGroup {
+                for((key,plan) in plans) {
+                    val action=if(busy) Modifier else Modifier.settingsRowClickable { selection=key;status="" }
+                    Row(Modifier.fillMaxWidth().then(action).testTag("plan-$key").heightIn(min=52.dp).padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Box(Modifier.size(23.dp).background(Look(plan,prefs.look.dark).palette.swatch,RoundedCornerShape(9.dp)))
+                        Text(key,Modifier.weight(1f).padding(horizontal=12.dp),style=MaterialTheme.typography.titleSmall)
+                        Text("预览",color=studioAccent(),style=MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }
@@ -128,9 +142,13 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
         val preview=remember(prefs,values,previewDark) { prefs.resolve(null,previewDark,values) }
         StudioPreview(preview,"plan")
         if(pending!=null && pending.missing.isNotEmpty()) Text("未附带或缺失：${pending.missing.joinToString()}。应用时保留原值。")
-        Button(enabled=!busy,onClick={applying=true;destination=id;images=false}) {Text("选择应用范围")}
-        TextButton(enabled=!busy,onClick={ask("保存",if(pending==null) "$title 副本" else title)}) {Text(if(pending==null) "复制为个人方案" else "保存为新方案")}
-        if(pending==null) TextButton(onClick={export=true}) { Text("导出此方案") }
+        StudioGroup {
+            Row(Modifier.fillMaxWidth().padding(horizontal=8.dp).horizontalScroll(rememberScrollState())) {
+                TextButton(enabled=!busy,onClick={applying=true;destination=id;images=false}) {Text("选择应用范围",color=studioAccent())}
+                TextButton(enabled=!busy,onClick={ask("保存",if(pending==null) "$title 副本" else title)}) {Text(if(pending==null) "复制为个人方案" else "保存为新方案")}
+                if(pending==null) TextButton(onClick={export=true}) { Text("导出此方案") }
+            }
+        }
         if(chosen!=null && chosen in state.plans) {
             Options(listOf("重命名","用当前外观更新","删除")) { ask(it,chosen) }
         }
@@ -141,8 +159,8 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
     if(writing.isNotEmpty()) {
         val naming=writing=="保存" || writing=="重命名"
         val unique=label.trim().isNotEmpty() && label.trim() !in all
-        AlertDialog(onDismissRequest={writing=""},title={Text(writing)},text={
-            if(naming) TextField(label,{label=it.take(48)},label={Text("不重复的方案名")},singleLine=true)
+        AlertDialog(onDismissRequest={writing=""},shape=com.afyzfur.afyzhub.ui.theme.AppShapeTokens.SettingsGroup,containerColor=studioDialogColor(),title={Text(writing,style=MaterialTheme.typography.titleMedium)},text={
+            if(naming) TextField(label,{label=it.take(48)},label={Text("不重复的方案名")},singleLine=true,colors=editorColors(),shape=MaterialTheme.shapes.small)
             else Text("确认对个人方案「$title」执行此操作？")
         },confirmButton={ TextButton(enabled=!busy && (!naming || unique),onClick={
             val newName=label.trim()
@@ -163,7 +181,7 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
             }
         }) {Text("确认")} },dismissButton={TextButton(onClick={writing=""}) {Text("取消")}})
     }
-    if(export) AlertDialog(onDismissRequest={export=false;resources=emptySet()},title={Text("导出 · $title",maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)},text={
+    if(export) AlertDialog(onDismissRequest={export=false;resources=emptySet()},containerColor=studioDialogColor(),shape=MaterialTheme.shapes.medium,title={Text("导出 · $title",style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text("默认只包含参数。请确认所选文件可以分享。")
             for((key,text) in mapOf("wall" to "浅色与深色壁纸","userImage" to "用户头像","aiImage" to "AI 头像","fonts" to "本地字体（我有分享权限）")) {
@@ -178,14 +196,15 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
             f.group in categories && (destination==null || f.local) && (f.kind!="image" || (images && v.isNotEmpty())) &&
                 !(k.endsWith(".bg") && v=="图片" && (!images || data[k.replace(".bg",".wall")].isNullOrEmpty()))
         }
-        AlertDialog(onDismissRequest={applying=false},title={Text("应用 · $title",maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)},text={
+        AlertDialog(onDismissRequest={applying=false},containerColor=studioDialogColor(),shape=MaterialTheme.shapes.medium,title={Text("应用 · $title",style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)},text={
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("目标："+if(destination==null) "全局" else list.firstOrNull { it.id==destination }?.title.orEmpty())
                 if(id==null) {
                     TextButton(onClick={destination=null}) { Text("全局") }
                     Row(Modifier.horizontalScroll(rememberScrollState())) { for(c in list) TextButton(onClick={destination=c.id}) {Text(c.title)} }
                 }
-                Options(listOf("全部","仅配色","仅排版")) { categories=when(it){"仅配色"->setOf("colors","inks");"仅排版"->setOf("type");else->fields.map { f->f.group }.toSet()} }
+                val presets=mapOf("全部" to docs.toSet(),"仅配色" to setOf("colors","inks"),"仅排版" to setOf("type"))
+                Options(presets.keys.toList(),presets.entries.firstOrNull { it.value==categories }?.key.orEmpty()) { categories=presets.getValue(it) }
                 docs.forEach { k -> ToggleLine(AppearanceSection.fromId(k).title,k in categories) {categories=categories.toggle(k)} }
                 ToggleLine("替换方案中附带的头像和壁纸",images){images=!images}
                 Text("仅更改所选分类的 ${selected.size} 项。未附带的图片文件保持不变；背景类型会随背景分类变化。")
