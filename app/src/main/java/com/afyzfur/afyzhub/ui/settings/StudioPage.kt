@@ -193,9 +193,12 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
                     "input" -> listOf("titleInk","summaryInk","editInk","hint","cursor","handle","selection","effort","plus","expand","send","arrow","stop","inputBg")
                     else -> emptyList()
                 }.map { schema.getValue(if(it.endsWith("Alpha")) it else side+it) }
-                for(field in controls+shared) key(field.key) {
+                val visibleFields=(controls+shared).filter { field ->
                     val k=field.key
-                    if((k.contains('.') && !k.startsWith(side)) || (k=="black" && !previewDark)) return@key
+                    (!k.contains('.') || k.startsWith(side)) && (k!="black" || previewDark)
+                }
+                for(field in visibleFields) key(field.key) {
+                    val k=field.key
                     if(group=="inks") when(k.removePrefix(side)) {
                         "page" -> SettingsCategoryTitle("基础界面")
                         "userInk" -> SettingsCategoryTitle("消息与信息")
