@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.afyzfur.afyzhub.data.repository.ChatRepository
 import com.afyzfur.afyzhub.domain.model.Message
-import com.afyzfur.afyzhub.domain.model.SendPhase
 import com.afyzfur.afyzhub.domain.usecase.GenerateTitleUseCase
 import com.afyzfur.afyzhub.domain.usecase.fallbackTitle
 import com.afyzfur.afyzhub.domain.usecase.SendMessageUseCase
@@ -31,36 +30,18 @@ data class UndoableRemoval(val messages: List<Message>) {
 class ChatViewModel(
     private val repository: ChatRepository,
     private val sendMessageUseCase: SendMessageUseCase,
-    private val generateTitleUseCase: GenerateTitleUseCase
+    private val generateTitleUseCase: GenerateTitleUseCase,
+    private val tasks: GenerationTasks = GenerationTasks()
 ) : ViewModel() {
 
     private val _messages = MutableStateFlow<List<Message>>(emptyList())
     val messages: StateFlow<List<Message>> = _messages.asStateFlow()
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
-
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
-
-    /**
-     * 当前发送阶段。界面据此显示具体状态文字，并决定发送按钮是否切成暂停。
-     *
-     * 与 [isLoading] 并存而非取代：后者已被多处用于禁用输入，
-     * 而两者语义一致（isActive 等价于 isLoading），改造牵动面过大。
-     */
-    private val _sendPhase = MutableStateFlow(SendPhase.IDLE)
-    val sendPhase: StateFlow<SendPhase> = _sendPhase.asStateFlow()
-
+    val isLoading = tasks.loading.asStateFlow()
+    private val _error = tasks.error
+    val error = _error.asStateFlow()
+    val sendPhase = tasks.phase.asStateFlow()
     private var currentConversationId: Long = -1L
-
-    /**
-     * 进行中的发送任务，用于暂停。
-     *
-     * 与 [messagesJob] 分开持有：切换会话要取消消息订阅但不该中断
-     * 正在进行的请求，两者生命周期不同。
-     */
-    private var sendJob: Job? = null
 
     /**
      * 可撤回的一次删除。
@@ -90,15 +71,9 @@ class ChatViewModel(
         currentConversationId = conversationId
         messagesJob?.cancel()
 
-        // 打开会话时先结算残留的「发送中」。
-        //
-        // 进程被杀或异常退出时没有任何代码能收尾，那些消息会永久卡住。
-        // 放在这里是因为打开会话必然经过此处，且此时不可能有进行中的请求——
-        // 发送时 isLoading 会阻止切换会话
-        if (!_isLoading.value) {
-            viewModelScope.launch {
-                repository.settleInterrupted(conversationId)
-            }
+        // Only settle a previous process's leftovers. Never race a new send or its final flush.
+        viewModelScope.launch {
+            tasks.settleIfIdle { repository.settleInterrupted(conversationId) }
         }
 
         messagesJob = viewModelScope.launch {
@@ -117,7 +92,8 @@ class ChatViewModel(
         if (currentConversationId != -1L) dismissUndo()
         currentConversationId = -1L
         _messages.value = emptyList()
-        _error.value = null
+        // A generated reply can outlive this subscription; don't erase a live task's warning.
+        if (tasks.job == null) _error.value = null
     }
 
     /**
@@ -131,65 +107,22 @@ class ChatViewModel(
      * 与发送流程并发。把两者收在同一个协程里可避免"是否首条消息"的判断
      * 读到被订阅回填后的列表。
      */
-    fun canSubmitMessage(): Boolean = !_isLoading.value && sendJob?.isCompleted != false
+    fun canSubmitMessage(): Boolean = tasks.job == null
 
     fun sendMessage(content: String, resolveConversationId: suspend () -> Long) {
         val text = content.trim()
-        if (text.isEmpty() || _isLoading.value || sendJob?.isCompleted == false) return
-
+        if (text.isEmpty() || !canSubmitMessage()) return
         dismissUndo()
-        // 立即置位，防止连续点击发送在协程启动前穿透上面的判断
-        _isLoading.value = true
-        _sendPhase.value = SendPhase.CONNECTING
-
-        sendJob = viewModelScope.launch {
-            _error.value = null
-
-            // 必须在创建会话之前取，否则新会话的订阅可能已回填列表
-            // Check persisted user turns, not the UI cache or preset assistant opening.
-            var isFirstMessage = false
-
-            // 会话创建也必须纳入 try/finally；创建失败时同样要恢复输入状态。
-            try {
-                val conversationId = resolveConversationId()
-                isFirstMessage = repository.getMessagesByConversationId(conversationId).first().none { it.isFromUser }
-
-                // 收尾放在 finally: 暂停时取消异常会直接穿出这个协程，
-                // 写在末尾的复位执行不到，输入框会永久停在禁用状态
-                // 先用本地规则命名，避免抽屉里短暂显示"新对话"。
-                // 模型生成的标题稍后覆盖它
-                if (isFirstMessage) {
-                    repository.renameConversation(
-                        conversationId,
-                        fallbackTitle(com.afyzfur.afyzhub.data.image.ChatImages.text(text).ifBlank { "附件对话" })
-                    )
-                }
-
-                sendMessageUseCase(conversationId, text) { phase ->
-                    _sendPhase.value = phase
-                }
-                    .onSuccess { reply ->
-                        // 标题与总结各发一次请求，放到独立协程里：
-                        // 它们失败或慢都不该影响这次对话，也不该让
-                        // 输入框继续处于禁用状态
-                        launchMetadataUpdate(
-                            conversationId = conversationId,
-                            userText = com.afyzfur.afyzhub.data.image.ChatImages.text(text).ifBlank { "用户发送了附件" },
-                            replyContent = reply.content,
-                            needTitle = isFirstMessage
-                        )
-                    }
-                    .onFailure { e ->
-                        _error.value = e.message ?: "发送失败"
-                    }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _error.value = e.message ?: "操作失败，请稍后重试"
-            } finally {
-                _isLoading.value = false
-                _sendPhase.value = SendPhase.IDLE
-            }
+        tasks.start {
+            val conversationId = resolveConversationId()
+            tasks.activeConversation = conversationId
+            val firstTurn = repository.getMessagesByConversationId(conversationId).first().none { it.isFromUser }
+            val plain = com.afyzfur.afyzhub.data.image.ChatImages.text(text)
+            if (firstTurn) repository.renameConversation(conversationId, fallbackTitle(plain.ifBlank { "附件对话" }))
+            sendMessageUseCase(conversationId, text) { tasks.phase.value = it }
+                .onSuccess { reply ->
+                    launchMetadataUpdate(conversationId, plain.ifBlank { "用户发送了附件" }, reply.content, firstTurn)
+                }.onFailure { _error.value = it.message ?: "发送失败" }
         }
     }
 
@@ -209,34 +142,25 @@ class ChatViewModel(
         needTitle: Boolean
     ) {
         if (!needTitle || com.afyzfur.afyzhub.data.image.ChatImages.ids(replyContent).isNotEmpty()) return // Image replies must never launch additional paid model requests.
-        metadataJobs[conversationId]?.cancel()
-        metadataJobs[conversationId] = viewModelScope.launch {
-            val bound = repository.conversationSettings(conversationId).first() ?: return@launch
-            val original = repository.getConversationItems().first().firstOrNull { it.id == conversationId } ?: return@launch
-            // 标题与总结各自独立请求，并行发出：串行会让总结
-            // 白等一次网络往返，两件事本无依赖
-            val titleJob = if (needTitle) {
-                launch {
-                    val title = generateTitleUseCase.title(userText, bound)
-                    val latest = repository.getConversationItems().first().firstOrNull { it.id == conversationId }
-                    if (latest?.title == original.title) repository.renameConversation(conversationId, title)
-                }
-            } else null
-
-            // 先取已有总结，新总结在其基础上合并——否则多轮
-            // 对话的总结只反映最后一轮
+        if (conversationId in _metadataBusy.value) return
+        tasks.updateTitle(conversationId) {
+            val bound = repository.conversationSettings(conversationId).first() ?: return@updateTitle
+            val original = repository.getConversationItems().first().firstOrNull { it.id == conversationId } ?: return@updateTitle
+            // 标题与简介并行生成，不能覆盖用户在等待期间做的修改。
+            launch {
+                val title = generateTitleUseCase.title(userText, bound)
+                val latest = repository.getConversationItems().first().firstOrNull { it.id == conversationId }
+                if (latest?.title == original.title) repository.renameConversation(conversationId, title)
+            }
             generateTitleUseCase.summary(userText, replyContent, bound = bound)?.let { summary ->
                 val latest = repository.getConversationItems().first().firstOrNull { it.id == conversationId }
                 if (latest != null && latest.summary == original.summary && latest.note == original.note) {
                     repository.updateSummary(conversationId, summary)
                 }
             }
-
-            titleJob?.join()
         }
     }
 
-    private val metadataJobs = mutableMapOf<Long, Job>()
     private val _metadataBusy = MutableStateFlow<Set<Long>>(emptySet())
     val metadataBusy: StateFlow<Set<Long>> = _metadataBusy.asStateFlow()
     private val _metadataError = MutableStateFlow<String?>(null)
@@ -246,9 +170,9 @@ class ChatViewModel(
     /** Explicit long-press action: summarize stored conversation, never every subsequent reply. */
     fun regenerateConversationMetadata(conversationId: Long) {
         if (conversationId in _metadataBusy.value) return
-        metadataJobs[conversationId]?.cancel()
+        tasks.cancelTitle(conversationId)
         _metadataBusy.value += conversationId
-        metadataJobs[conversationId] = viewModelScope.launch {
+        viewModelScope.launch {
             try {
                 val original = repository.getConversationItems().first().firstOrNull { it.id == conversationId } ?: return@launch
                 val history = repository.getMessagesByConversationId(conversationId).first()
@@ -284,43 +208,13 @@ class ChatViewModel(
      * 取消发送协程即可——仓库层捕获取消异常后会保留已生成的内容
      * 并把消息置为终态，不会留下停在"发送中"的残留。
      */
-    fun stopGenerating() {
-        val job = sendJob ?: return
-        // Retain ownership until cancellation and database cleanup finish.
-        job.cancel()
-
-        // 立即复位而不等协程的 finally：取消是异步的，
-        // 期间按钮若仍是暂停态，用户会以为没点中而重复点击
-        _isLoading.value = false
-        _sendPhase.value = SendPhase.IDLE
-
-        // 不再与发送协程并发调用 settleInterrupted：仓库的取消收尾会在
-        // NonCancellable 中先把最后已写入内容和消息状态落库。此处并发结算
-        // 会与流式收尾竞态，可能把最后一段内容误判为残留。
-        // 进程异常中断的残留消息仍会在下次 loadMessages 时统一结算。
-    }
+    fun stopGenerating() = tasks.stop()
 
     /** 重发一条失败的用户消息。 */
     fun retryMessage(messageId: Long) {
-        if (_isLoading.value || sendJob?.isCompleted == false) return
-        _isLoading.value = true
-        _sendPhase.value = SendPhase.CONNECTING
-        sendJob = viewModelScope.launch {
-            _error.value = null
-            try {
-                repository.retryMessage(messageId) { phase ->
-                    _sendPhase.value = phase
-                }.onFailure { e ->
-                    _error.value = e.message ?: "重试失败"
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _error.value = e.message ?: "操作失败，请稍后重试"
-            } finally {
-                _isLoading.value = false
-                _sendPhase.value = SendPhase.IDLE
-            }
+        tasks.start {
+            repository.retryMessage(messageId) { tasks.phase.value = it }
+                .onFailure { _error.value = it.message ?: "重试失败" }
         }
     }
 
@@ -349,6 +243,7 @@ class ChatViewModel(
      * 得自己重新打一遍。同时留下撤回快照。
      */
     fun rollbackTo(messageId: Long, onRestoreToInput: (String) -> Unit = {}) {
+        if (!canSubmitMessage()) return
         viewModelScope.launch {
             val removed = repository.rollbackTo(messageId)
             removed.firstOrNull()?.let { onRestoreToInput(it.content) }
@@ -404,40 +299,14 @@ class ChatViewModel(
         resolveConversationId: suspend () -> Long
     ) {
         val text = content.trim()
-        if (text.isEmpty() || _isLoading.value || sendJob?.isCompleted == false) return
+        if (text.isEmpty() || !canSubmitMessage()) return
         if (_messages.value.none { it.id == messageId && it.isFromUser }) return
-        _isLoading.value = true
-        _sendPhase.value = SendPhase.CONNECTING
-        sendJob = viewModelScope.launch {
-            _error.value = null
-            try {
-                // 回滚在发送之前完成，两者同属一次操作。
-                // 留下撤回快照：万一改错了还能退回原样
-                offerUndo(repository.rollbackTo(messageId))
-                val conversationId = resolveConversationId()
-                sendMessageUseCase(conversationId, text) { phase ->
-                    _sendPhase.value = phase
-                }
-                    .onSuccess { reply ->
-                        launchMetadataUpdate(
-                            conversationId = conversationId,
-                            userText = com.afyzfur.afyzhub.data.image.ChatImages.text(text).ifBlank { "用户发送了附件" },
-                            replyContent = reply.content,
-                            // 编辑重发一定不是首条消息，标题已经有了
-                            needTitle = false
-                        )
-                    }
-                    .onFailure { e ->
-                        _error.value = e.message ?: "发送失败"
-                    }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _error.value = e.message ?: "操作失败，请稍后重试"
-            } finally {
-                _isLoading.value = false
-                _sendPhase.value = SendPhase.IDLE
-            }
+        tasks.start {
+            val conversationId = resolveConversationId()
+            tasks.activeConversation = conversationId
+            offerUndo(repository.rollbackTo(messageId))
+            sendMessageUseCase(conversationId, text) { tasks.phase.value = it }
+                .onFailure { _error.value = it.message ?: "发送失败" }
         }
     }
 
@@ -445,25 +314,9 @@ class ChatViewModel(
     fun regenerate(messageId: Long) {
         if (!canSubmitMessage()) return
         dismissUndo()
-        _isLoading.value = true
-        _sendPhase.value = SendPhase.CONNECTING
-
-        sendJob = viewModelScope.launch {
-            _error.value = null
-            try {
-                repository.regenerate(messageId) { phase ->
-                    _sendPhase.value = phase
-                }.onFailure { e ->
-                    _error.value = e.message ?: "重新生成失败"
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _error.value = e.message ?: "操作失败，请稍后重试"
-            } finally {
-                _isLoading.value = false
-                _sendPhase.value = SendPhase.IDLE
-            }
+        tasks.start {
+            repository.regenerate(messageId) { tasks.phase.value = it }
+                .onFailure { _error.value = it.message ?: "重新生成失败" }
         }
     }
 

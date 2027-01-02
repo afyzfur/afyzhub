@@ -106,7 +106,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.afyzfur.afyzhub.ui.theme.AppShapeTokens
 
-/** 聊天输入区，上排编辑文字，下排显示模型、思考程度和发送控件。 */
+internal fun inputPlateShape(floating: Boolean, configured: Int): androidx.compose.foundation.shape.RoundedCornerShape {
+    val radius=(configured.takeIf { it>=0 } ?: if(floating) 24 else 28).dp
+    return if(floating) androidx.compose.foundation.shape.RoundedCornerShape(radius)
+        else androidx.compose.foundation.shape.RoundedCornerShape(topStart=radius,topEnd=radius)
+}
+
+/** 聊天输入区，上排编辑文字，下排显示模型与思考等控件。 */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChatInputBar(
@@ -158,7 +164,8 @@ fun ChatInputBar(
     modifier: Modifier = Modifier,
     onSurfacePositioned: (LayoutCoordinates) -> Unit = {},
     conversationKey: Long? = null,
-    imageGenerationMode: Boolean = false
+    imageGenerationMode: Boolean = false,
+    onExpandedChange: (Boolean) -> Unit = {}
 ) {
     val reportBounds = LocalInputSurfaceBounds.current
     androidx.compose.runtime.DisposableEffect(reportBounds) { onDispose { reportBounds(null) } }
@@ -314,13 +321,17 @@ fun ChatInputBar(
     )
     val hint = com.afyzfur.afyzhub.util.AppText.get(com.afyzhub.chat.R.string.ui_a274f5f3a0f0)
 
-    val radius = look.n("inputRadius").takeIf { it>=0 } ?: if(floating) 24 else 28
-    val containerShape = if(floating) androidx.compose.foundation.shape.RoundedCornerShape(radius.dp)
-        else androidx.compose.foundation.shape.RoundedCornerShape(topStart=radius.dp,topEnd=radius.dp)
+    val containerShape = inputPlateShape(floating,look.n("inputRadius"))
+    val windowHeight = if(previewExpanded) 360.dp else androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.let {
+        with(density) { it.toDp() }
+    }
+    // Keep the toolbar and at least one editable line available even on a short window.
+    val expandedHeight = (windowHeight * look.fraction("expanded")).coerceAtLeast(if(previewExpanded) 140.dp else 156.dp)
     val margin = look.n("inputX").takeIf { it>=0 } ?: if(floating) 12 else 0
     val bottomGap = look.n("inputY").takeIf { it>=0 } ?: if(floating) 8 else 0
     val editorBack = com.afyzfur.afyzhub.ui.localBack(expanded && !previewOnly && !WindowInsets.isImeVisible) { expanded = false }
     val resizeMillis = com.afyzfur.afyzhub.ui.motionMillis(190)
+    LaunchedEffect(expanded) { onExpandedChange(expanded) }
     LaunchedEffect(isLoading) { if (isLoading) expanded = false }
     // The outer box only sets the floating margins.
     Box(
@@ -357,7 +368,8 @@ fun ChatInputBar(
             modifier = Modifier
                 .then(if (glass) Modifier.clip(containerShape) else Modifier)
                 .then(if (previewOnly) Modifier else Modifier.animateContentSize(tween(resizeMillis),alignment=Alignment.BottomCenter))
-                .then(if (expanded) Modifier.fillMaxHeight(look.fraction("expanded")) else Modifier)
+                // Resolve the percentage against the full window, not the changing IME viewport.
+                .then(if (expanded) Modifier.height(expandedHeight) else Modifier)
                 .padding(top = 4.dp)
                 // 只测量输入栏本体，不把悬浮式外部留白计入列表让位。
                 .onSizeChanged { size ->

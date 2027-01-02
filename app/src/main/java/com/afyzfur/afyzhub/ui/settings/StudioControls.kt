@@ -42,14 +42,7 @@ import com.afyzhub.chat.R
 private val LocalFrost = compositionLocalOf { false }
 
 @Composable
-internal fun studioAccent(): Color {
-    val colors = MaterialTheme.colorScheme
-    val look = LocalLook.current
-    // Only the neutral preset needs a focus colour. Never replace a chosen accent.
-    return if (LocalFrost.current && !look.dynamic && look.palette == ThemePalette.GRAPHITE && look[look.side+"accent"].isBlank()) {
-        if (colors.surfaceContainer.luminance() < .45f) Color(0xFF9CD8ED) else Color(0xFF11678A)
-    } else colors.primary
-}
+internal fun studioAccent(): Color = MaterialTheme.colorScheme.primary
 
 /** A single stationary background pass, not one blur per row. The preview owns its
  * own sampling state; neither the scrolling controls nor dialogs enter this pass. */
@@ -132,8 +125,13 @@ internal fun Options(items:List<String>,selected:String="",label:(String)->Strin
     val titles=items.map(label)
     val choiceMode=selected.isNotEmpty()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val minWidth=((titles.maxOfOrNull { it.length } ?: 0)*14*LocalDensity.current.fontScale+22).dp
-        val fit=items.size<=4 && maxWidth >= (maxOf(minWidth,52.dp)+3.dp)*items.size
+        val measurer=androidx.compose.ui.text.rememberTextMeasurer()
+        val style=MaterialTheme.typography.labelLarge.copy(fontWeight=FontWeight.SemiBold)
+        val density=LocalDensity.current
+        val fit=items.size<=4 && remember(titles,style,measurer,density,maxWidth) {
+            val widest=titles.maxOfOrNull { measurer.measure(it,style=style,maxLines=1,softWrap=false).size.width } ?: 0
+            with(density) { maxWidth >= (maxOf(widest.toDp()+20.dp,52.dp)+3.dp)*items.size }
+        }
         Row(Modifier.fillMaxWidth().then(if(fit) Modifier else Modifier.horizontalScroll(rememberScrollState())),
             horizontalArrangement=Arrangement.spacedBy(3.dp)) {
             items.forEachIndexed { index,item ->
@@ -197,21 +195,45 @@ internal fun StudioTrack(value:Float,change:(Float)->Unit,range:ClosedFloatingPo
     val dragged by source.collectIsDraggedAsState()
     val amount by animateFloatAsState(if(pressed || dragged) 1f else 0f,tween(motionMillis(115)),label="thumb-pressure")
     val inactive=MaterialTheme.colorScheme.onSurface.copy(alpha=.14f)
+    val motion=motionMillis(105)
+    var last by remember { mutableFloatStateOf(value) }
+    var pull by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(value,dragged) {
+        pull=if(dragged) ((value-last)*14f/(range.endInclusive-range.start)).coerceIn(-1f,1f) else 0f
+        last=value
+        if(pull!=0f) { kotlinx.coroutines.delay(65);pull=0f }
+    }
+    val stretch by animateFloatAsState(pull,tween(if(pull==0f) motion else motion/3),label="thumb-stretch")
     Slider(value=value,onValueChange=change,valueRange=range,interactionSource=source,onValueChangeFinished=finish,
         modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),thumb={
-            Canvas(Modifier.size(24.dp)) {
-                val radius=(8.5f+amount*1.5f).dp.toPx()
-                if(glass) drawCircle(accent.copy(alpha=.12f+.09f*amount),radius+2.dp.toPx())
-                drawCircle(accent,radius)
-                if(glass) drawCircle(Color.White.copy(alpha=.32f),radius*.32f,center-Offset(radius*.22f,radius*.23f))
+            Canvas(Modifier.size(34.dp).testTag("studio-thumb")) {
+                if(!glass) {
+                    drawCircle(accent,(9f+amount).dp.toPx())
+                    return@Canvas
+                }
+                val direction=if(layoutDirection==androidx.compose.ui.unit.LayoutDirection.Rtl) -stretch else stretch
+                val radius=(12.5f+amount*1.4f).dp.toPx()
+                val extra=1.3.dp.toPx()*kotlin.math.abs(direction)
+                val pos=center+Offset(direction*.9.dp.toPx(),0f)
+                val origin=pos-Offset(radius+extra,radius)
+                val extent=androidx.compose.ui.geometry.Size(2*(radius+extra),2*radius)
+                val bead=lerp(accent,Color.White,.72f)
+                drawOval(Color.Black.copy(alpha=.15f),origin+Offset(0f,1.3.dp.toPx()),extent)
+                drawOval(Brush.verticalGradient(listOf(lerp(bead,Color.White,.55f),lerp(accent,bead,.77f)),origin.y,origin.y+extent.height),origin,extent)
+                drawOval(accent.copy(alpha=.45f),origin,extent,style=androidx.compose.ui.graphics.drawscope.Stroke(.8.dp.toPx()))
             }
         },track={ state ->
-            Canvas(Modifier.fillMaxWidth().height(5.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(if(glass) 14.dp else 5.dp)) {
                 val progress=((state.value-range.start)/(range.endInclusive-range.start)).coerceIn(0f,1f)
                 val rtl=layoutDirection==androidx.compose.ui.unit.LayoutDirection.Rtl
                 val start=Offset(if(rtl) size.width else 0f,center.y)
-                drawLine(inactive,Offset(0f,center.y),Offset(size.width,center.y),size.height,StrokeCap.Round)
-                drawLine(accent,start,Offset(size.width*(if(rtl) 1f-progress else progress),center.y),size.height,StrokeCap.Round)
+                val end=Offset(size.width-start.x,center.y)
+                val at=Offset(size.width*(if(rtl) 1f-progress else progress),center.y)
+                val thickness=size.height+if(glass) amount*1.5.dp.toPx() else 0f
+                drawLine(inactive,start,end,thickness,StrokeCap.Round)
+                if(glass && size.width>0f) {
+                    drawLine(Brush.linearGradient(listOf(accent.copy(alpha=.55f),accent.copy(alpha=.94f)),start,end),start,at,thickness,StrokeCap.Round)
+                } else drawLine(accent,start,at,thickness,StrokeCap.Round)
             }
         })
 }
@@ -244,7 +266,7 @@ internal fun StudioFieldHeader(field:Field,value:String,own:Boolean,local:Boolea
     val title=if(unit!=null) field.title.substringBeforeLast(' ') else field.title
     val customized=if(local) own else value!=field.initial
     val minWidth=if(narrow && field.range!=null && LocalDensity.current.fontScale>1.3f) 60 else 74
-    val split=color && (narrow || local || title.length>5)
+    val split=(color && (narrow || local || title.length>5)) || (field.range!=null && narrow && title.length>5)
     val interaction=remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val level by animateFloatAsState(if(pressed) .055f else 0f,tween(motionMillis(110)),label="toggle-press")
@@ -261,6 +283,7 @@ internal fun StudioFieldHeader(field:Field,value:String,own:Boolean,local:Boolea
         .padding(start=16.dp,end=if(flag) 16.dp else 8.dp),verticalAlignment=Alignment.CenterVertically) {
         if(!split) Box(Modifier.weight(1f).padding(vertical=4.dp)) { label() }
         if(field.range!=null) {
+            if(split) Spacer(Modifier.weight(1f))
             Row(Modifier.width((minWidth*LocalDensity.current.fontScale.coerceIn(1f,1.8f)).dp),
                 horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically) {
                 Text(value,color=accent,style=MaterialTheme.typography.titleSmall.copy(fontFeatureSettings="tnum"),maxLines=1)

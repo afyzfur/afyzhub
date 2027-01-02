@@ -208,13 +208,15 @@ internal fun ChatContent(
             val topSpace = paddingValues.calculateTopPadding()
             val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
             var inputBarHeight by remember { mutableStateOf(0.dp) }
+            var expanded by remember(conversationId) { mutableStateOf(false) }
             val density = LocalDensity.current
             var inputSurfaceBounds by remember { mutableStateOf<Rect?>(null) }
             var messageViewportOrigin by remember { mutableStateOf(Offset.Zero) }
             val tailId = messages.lastOrNull()?.takeUnless { it.isFromUser }?.id
             val reading = remember(listState, conversationId, tailId) { ReadingAnchor(listState) }
             val overlayInput = appearance.inputBarFloating || appearance.inputBarDeepSeeThrough || appearance.condensedGlass
-            val clipAtInputSurface = appearance.inputBarFloating && !appearance.inputBarDeepSeeThrough
+            val clipAtInputSurface = overlayInput && !appearance.inputBarDeepSeeThrough
+            val inputShape = inputPlateShape(appearance.inputBarFloating,look.n("inputRadius"))
 
             Box(
                 modifier = Modifier
@@ -239,6 +241,7 @@ internal fun ChatContent(
                         shufflePrompts = shufflePrompts,
                         memoryTopics = memoryTopics,
                         hasBackgroundImage = appearance.hasBackgroundImage,
+                        avoidEditor = expanded || WindowInsets.ime.getBottom(density)>0,
                         modifier = Modifier.weight(1f).padding(
                             top = topSpace,
                             bottom = if (overlayInput) inputBarHeight else 0.dp
@@ -258,7 +261,7 @@ internal fun ChatContent(
                                             // The list fills the screen. Subtract only the rounded input surface
                                             // so messages can still show in the corners and the bottom gap.
                                             val cutout = inputSurfaceBounds?.takeUnless { it.isEmpty }?.let { bounds ->
-                                                val outline = AppShapeTokens.FloatingInputContainer.createOutline(
+                                                val outline = inputShape.createOutline(
                                                     bounds.size, layoutDirection, this
                                                 )
                                                 Path().apply {
@@ -327,6 +330,7 @@ internal fun ChatContent(
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .padding(top=topSpace)
                         .onSizeChanged { size ->
                             // 量出实际高度折算成列表底部留白。输入栏高度
                             // 随内容变化（多行输入、状态行），写死会在
@@ -385,6 +389,7 @@ internal fun ChatContent(
                         thinkingEnabled = thinkingEnabled,
                         thinkingEffort = thinkingEffort,
                         onOpenThinkingSettings = onOpenThinkingSettings,
+                        onExpandedChange = { expanded=it },
                         onSurfacePositioned = { coordinates ->
                             inputSurfaceBounds = Rect(coordinates.positionInRoot(), coordinates.size.toSize())
                         }

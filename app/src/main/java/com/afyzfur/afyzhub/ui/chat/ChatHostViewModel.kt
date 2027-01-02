@@ -33,7 +33,8 @@ import kotlinx.coroutines.launch
 class ChatHostViewModel(
     private val repository: ChatRepository,
     private val settingsRepository: SettingsRepository,
-    private val memoryRepository: MemoryRepository
+    private val memoryRepository: MemoryRepository,
+    private val tasks: GenerationTasks = GenerationTasks()
 ) : ViewModel() {
 
     private val _conversations = MutableStateFlow<List<ConversationItem>>(emptyList())
@@ -83,7 +84,7 @@ class ChatHostViewModel(
     }
 
     /** null 表示当前是尚未落库的空白新会话 */
-    private val _currentConversationId = MutableStateFlow<Long?>(null)
+    private val _currentConversationId = tasks.conversation
     val currentConversationId: StateFlow<Long?> = _currentConversationId.asStateFlow()
 
     init {
@@ -121,7 +122,12 @@ class ChatHostViewModel(
     }
 
     fun deleteConversation(conversationId: Long) {
+        // A different conversation may be visible while the original request is still active.
+        val pending = tasks.job?.takeIf { tasks.activeConversation == conversationId }
+        pending?.cancel()
+        tasks.cancelTitle(conversationId)
         viewModelScope.launch {
+            pending?.join()
             repository.deleteConversation(conversationId)
             settingsRepository.editStudio { it.copy(sessions = it.sessions - conversationId) }
             // 删掉的正是当前会话时退回空白新会话，避免停留在已不存在的会话上

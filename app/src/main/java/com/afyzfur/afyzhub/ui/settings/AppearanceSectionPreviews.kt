@@ -467,7 +467,8 @@ private fun PreviewScene(prefs:UiPreferences, scene:String, large:Boolean, compa
                 "lines" -> "输入消息…\n第二行\n第三行\n第四行"
                 else -> "输入消息…"
             }
-            Box(Modifier.fillMaxWidth().then(if(scene=="expanded") Modifier.height(310.dp) else Modifier),contentAlignment=Alignment.BottomCenter) {
+            val slot=if(scene=="expanded") Modifier.height(360.dp) else Modifier
+            Box(Modifier.fillMaxWidth().then(slot),contentAlignment=Alignment.BottomCenter) {
                 if(appearance.inputBarDeepSeeThrough && input) {
                     Text("上一条消息",Modifier.matchParentSize().glassSource(1f).padding(22.dp),
                         color=colors.onSurfaceVariant.copy(alpha=.24f),style=MaterialTheme.typography.bodySmall,maxLines=1)

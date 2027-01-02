@@ -492,7 +492,7 @@ class ChatRepositoryImplTest {
     }
 
     @Test
-    fun `流式中断时不留下残缺回复`() = runTest {
+    fun `流式中断保留已收到的正文并结束发送状态`() = runTest {
         val client = RecordingClient(chunks = listOf("开头", "中间"), failAfter = 1)
         val repo = repository(
             client,
@@ -502,11 +502,12 @@ class ChatRepositoryImplTest {
         val result = repo.sendMessage(newConversation(), "会断开")
 
         assertTrue(result.isFailure)
-        // 半截的助手占位消息应被删除，只剩标记失败的用户消息。
-        assertTrue(messageDao.current.none { it.role == Constants.ROLE_ASSISTANT })
-        val user = messageDao.current.single()
-        assertEquals(Constants.STATUS_FAILED, user.status)
-        assertEquals("连接中断", user.errorMessage)
+        val partial = messageDao.current.single { it.role == Constants.ROLE_ASSISTANT }
+        assertEquals("开头", partial.content)
+        assertEquals("连接中断", partial.errorMessage)
+        assertEquals(Constants.STATUS_FAILED, partial.status)
+        assertEquals(Constants.STATUS_SUCCESS, messageDao.current.single { it.role == Constants.ROLE_USER }.status)
+        assertEquals("连接中断", result.exceptionOrNull()?.message)
     }
 
     @Test

@@ -369,9 +369,18 @@ class ChatRepositoryImpl(
             throw e
         } catch (e: Exception) {
             val reason = e.message ?: "发送失败"
-            // 流式中断时删除半截的占位回复，避免留下无意义的残片。
-            assistantId?.let { messageDao.removeBranch(it, false) }
-            if (!regenerating) messageDao.updateStatus(userMessageId, Constants.STATUS_FAILED, reason)
+            // The stream collector flushes the final safe prefix before throwing.
+            // Preserve a readable partial as a version, but never keep an empty placeholder.
+            val partial = assistantId?.let { messageDao.getMessageById(it) }
+            if (partial != null && partial.content.isNotBlank()) {
+                messageDao.updateStatus(userMessageId, Constants.STATUS_SUCCESS, null)
+                messageDao.selectVersion(partial.id)
+                messageDao.updateStatus(partial.id, Constants.STATUS_FAILED, reason)
+                touchConversation(conversationId)
+            } else {
+                assistantId?.let { messageDao.removeBranch(it, false) }
+                if (!regenerating) messageDao.updateStatus(userMessageId, Constants.STATUS_FAILED, reason)
+            }
             Result.failure(e)
         }
     }

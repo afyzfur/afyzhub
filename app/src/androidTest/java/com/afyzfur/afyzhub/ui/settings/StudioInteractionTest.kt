@@ -23,6 +23,41 @@ import org.junit.Test
 class StudioInteractionTest {
     @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun graphiteAndExplicitAccentStayIndependentOfGlass() {
+        var dark by mutableStateOf(false)
+        var glass by mutableStateOf(true)
+        var override by mutableStateOf("")
+        var actual=Color.Transparent
+        compose.setContent {
+            val side=if(dark) "dark." else "light."
+            val prefs=UiPreferences().resolve(null,dark,mapOf(side+"dynamic" to "0",side+"palette" to "graphite",side+"accent" to override,"glass" to if(glass) "1" else "0"))
+            com.afyzfur.afyzhub.ui.theme.LookTheme(prefs.look) {
+                StudioCanvas(prefs) { val ink=studioAccent();SideEffect { actual=ink } }
+            }
+        }
+        repeat(2) {
+            compose.runOnIdle { assertEquals(actual.red,actual.green,.01f);assertEquals(actual.green,actual.blue,.01f);glass=false }
+            compose.runOnIdle { assertEquals(actual.red,actual.blue,.01f);glass=true;dark=true }
+        }
+        compose.runOnIdle { override="#FFEE8844" }
+        compose.runOnIdle { assertEquals(Color(0xFFEE8844),actual) }
+    }
+
+    @Test fun planTargetUsesOneSelectorAndKeepsLongNameAccessible() {
+        val name="会话标题很长，需要完整阅读并且不能挤压旁边的操作控件"
+        compose.setContent {
+            var target by remember { mutableStateOf<Long?>(null) }
+            MaterialTheme { Column(Modifier.width(256.dp).statusBarsPadding()) {
+                PlanTarget(listOf(com.afyzfur.afyzhub.domain.model.ConversationItem(7,name,0,null,null)),target,false) { target=it }
+            } }
+        }
+        compose.onAllNodesWithText("全局").assertCountEquals(1)
+        compose.onNodeWithTag("plan-target").performClick()
+        compose.onNodeWithText(name).assertIsDisplayed().performClick()
+        compose.onNodeWithTag("plan-target").assertTextContains(name)
+        compose.onNodeWithText("全局").assertDoesNotExist()
+    }
+
     @Test fun studioHomeKeepsFourAlignedGroupsAndSinglePreview() {
         compose.setContent { MaterialTheme { AppearanceHomeScreen({},{}) } }
         val preview=compose.onNodeWithTag("studio-preview",true).fetchSemanticsNode().boundsInRoot
@@ -92,6 +127,15 @@ class StudioInteractionTest {
             compose.onNodeWithTag("theme-transfer").assertIsDisplayed()
             compose.onNodeWithTag("plan-${builtInPlans.keys.first()}").performScrollTo().performClick()
             compose.onNodeWithTag("studio-preview",true).assertExists()
+            compose.onNodeWithText("选择应用范围").performScrollTo().performClick()
+            compose.onNodeWithTag("plan-target").assertIsDisplayed()
+            compose.onNodeWithTag("plan-categories",true).assertIsDisplayed()
+            val first=compose.onNodeWithText("主题配色").assertIsOn().fetchSemanticsNode().boundsInRoot
+            val second=compose.onNodeWithText("界面颜色").assertIsOn().fetchSemanticsNode().boundsInRoot
+            assertTrue(first.bottom<=second.top && first.height>0 && second.height>0)
+            compose.onNodeWithText("仅排版").performClick()
+            compose.onNodeWithText("主题配色").assertIsOff()
+            compose.onNodeWithText("取消").performClick()
             compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
             compose.onNodeWithTag("theme-transfer").assertExists()
             compose.onNodeWithTag("studio-preview",true).assertDoesNotExist()
@@ -241,8 +285,10 @@ class StudioInteractionTest {
         val commits=mutableListOf<Int>()
         compose.setContent {
             MaterialTheme {
-                Box(Modifier.width(300.dp).padding(top=72.dp)) {
-                    StudioSlider(schema.getValue("inputSee"),value.toString(),{value=it},{commits+=value},{})
+                StudioCanvas(UiPreferences().resolve(null,false)) {
+                    Box(Modifier.width(300.dp).padding(top=72.dp)) {
+                        StudioSlider(schema.getValue("inputSee"),value.toString(),{value=it},{commits+=value},{})
+                    }
                 }
             }
         }
@@ -260,6 +306,14 @@ class StudioInteractionTest {
         assertTrue(thumb()>75f)
         assertEquals(value.toFloat(),thumb(),.01f)
         assertEquals(value,commits.last())
+        for(endValue in listOf(0f,100f)) {
+            slider.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(endValue) }
+            val track=slider.fetchSemanticsNode().boundsInRoot
+            val bead=compose.onNodeWithTag("studio-thumb",true).fetchSemanticsNode().layoutInfo.coordinates
+            val left=bead.localToRoot(androidx.compose.ui.geometry.Offset.Zero).x
+            assertTrue(left>=track.left-1 && left+bead.size.width<=track.right+1)
+            assertEquals(endValue,thumb(),.01f)
+        }
     }
 
     @Test fun delayedWritesStayOrderedAndKeepLatestSliderValue() = kotlinx.coroutines.runBlocking {

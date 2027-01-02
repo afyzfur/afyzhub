@@ -1,5 +1,10 @@
 package com.afyzfur.afyzhub.ui.settings
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.animation.togetherWith
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,11 +26,32 @@ import java.io.File
 @Composable
 private fun ToggleLine(title:String,value:Boolean,toggle:()->Unit) {
     val active=studioAccent()
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clip(RoundedCornerShape(12.dp))
-        .then(if(value) Modifier.background(active.copy(alpha=.075f)) else Modifier)
-        .settingsRowClickable(toggle),verticalAlignment=Alignment.CenterVertically) {
-        Checkbox(value,null,Modifier.padding(horizontal=10.dp),colors=CheckboxDefaults.colors(checkedColor=active))
-        Text(title,Modifier.weight(1f).padding(vertical=5.dp),style=MaterialTheme.typography.bodyMedium)
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).toggleable(value,role=Role.Checkbox,onValueChange={toggle()}),
+        verticalAlignment=Alignment.CenterVertically) {
+        Checkbox(value,null,Modifier.padding(horizontal=12.dp),colors=CheckboxDefaults.colors(checkedColor=active))
+        Text(title,Modifier.weight(1f).padding(end=12.dp,top=7.dp,bottom=7.dp),style=MaterialTheme.typography.bodyMedium,
+            color=if(value) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+internal fun PlanTarget(list:List<com.afyzfur.afyzhub.domain.model.ConversationItem>,selected:Long?,locked:Boolean,choose:(Long?)->Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val title=if(selected==null) "全局" else list.firstOrNull { it.id==selected }?.title ?: "会话不可用"
+    StudioHeading("应用目标")
+    Box(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .testTag("plan-target").then(if(locked) Modifier else Modifier.settingsRowClickable { expanded=true })
+            .heightIn(min=48.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text(title,Modifier.weight(1f).then(if(locked) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
+                maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodyMedium)
+            if(!locked) Icon(Icons.Default.KeyboardArrowDown,"选择应用目标",Modifier.size(20.dp))
+        }
+        DropdownMenu(expanded=expanded,onDismissRequest={expanded=false},modifier=Modifier.widthIn(max=292.dp).heightIn(max=300.dp)) {
+            DropdownMenuItem(text={Text("全局")},onClick={choose(null);expanded=false})
+            for(c in list) DropdownMenuItem(text={Text(c.title,style=MaterialTheme.typography.bodyMedium)},
+                onClick={choose(c.id);expanded=false})
+        }
     }
 }
 private fun Set<String>.toggle(key:String) = if(key in this) this-key else this+key
@@ -182,10 +208,12 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
         }) {Text("确认")} },dismissButton={TextButton(onClick={writing=""}) {Text("取消")}})
     }
     if(export) AlertDialog(onDismissRequest={export=false;resources=emptySet()},containerColor=studioDialogColor(),shape=MaterialTheme.shapes.medium,title={Text("导出 · $title",style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)},text={
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text("默认只包含参数。请确认所选文件可以分享。")
-            for((key,text) in mapOf("wall" to "浅色与深色壁纸","userImage" to "用户头像","aiImage" to "AI 头像","fonts" to "本地字体（我有分享权限）")) {
-                ToggleLine(text,key in resources) {resources=resources.toggle(key)}
+            Column(Modifier.clip(MaterialTheme.shapes.small).background(studioAccent().copy(alpha=.055f))) {
+                for((key,text) in mapOf("wall" to "浅色与深色壁纸","userImage" to "用户头像","aiImage" to "AI 头像","fonts" to "本地字体（我有分享权限）")) {
+                    ToggleLine(text,key in resources) {resources=resources.toggle(key)}
+                }
             }
         }
     },confirmButton={TextButton(onClick={save.launch("AfyzHub.afyztheme")},enabled=!busy){Text("选择文件")}},dismissButton={TextButton(onClick={export=false;resources=emptySet()}){Text("取消")}})
@@ -198,16 +226,17 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
         }
         AlertDialog(onDismissRequest={applying=false},containerColor=studioDialogColor(),shape=MaterialTheme.shapes.medium,title={Text("应用 · $title",style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)},text={
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("目标："+if(destination==null) "全局" else list.firstOrNull { it.id==destination }?.title.orEmpty())
-                if(id==null) {
-                    TextButton(onClick={destination=null}) { Text("全局") }
-                    Row(Modifier.horizontalScroll(rememberScrollState())) { for(c in list) TextButton(onClick={destination=c.id}) {Text(c.title)} }
-                }
+                PlanTarget(list,destination,id!=null) { destination=it }
+                Spacer(Modifier.height(8.dp))
                 val presets=mapOf("全部" to docs.toSet(),"仅配色" to setOf("colors","inks"),"仅排版" to setOf("type"))
                 Options(presets.keys.toList(),presets.entries.firstOrNull { it.value==categories }?.key.orEmpty()) { categories=presets.getValue(it) }
-                docs.forEach { k -> ToggleLine(AppearanceSection.fromId(k).title,k in categories) {categories=categories.toggle(k)} }
-                ToggleLine("替换方案中附带的头像和壁纸",images){images=!images}
-                Text("仅更改所选分类的 ${selected.size} 项。未附带的图片文件保持不变；背景类型会随背景分类变化。")
+                Column(Modifier.padding(vertical=8.dp).fillMaxWidth().clip(MaterialTheme.shapes.small)
+                    .background(studioAccent().copy(alpha=.055f)).testTag("plan-categories")) {
+                    docs.forEach { k -> ToggleLine(AppearanceSection.fromId(k).title,k in categories) {categories=categories.toggle(k)} }
+                    ToggleLine("替换方案中附带的头像和壁纸",images){images=!images}
+                }
+                Text("仅更改所选分类的 ${selected.size} 项。未附带的图片文件保持不变；背景类型会随背景分类变化。",
+                    modifier=Modifier.padding(top=4.dp,bottom=8.dp),style=MaterialTheme.typography.bodySmall)
             }
         },confirmButton={TextButton(enabled=!busy && selected.isNotEmpty() && (destination==null || list.any { it.id==destination }),onClick={persist(selected,null)}) {Text("确认应用")}},dismissButton={TextButton(onClick={applying=false}){Text("取消")}})
     }

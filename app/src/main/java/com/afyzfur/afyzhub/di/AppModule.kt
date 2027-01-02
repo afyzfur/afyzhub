@@ -32,8 +32,9 @@ val appModule = module {
     single { GenerateTitleUseCase(get(), get()) }
 
     // ViewModels
-    viewModel { ChatHostViewModel(get(), get(), get()) }
-    viewModel { ChatViewModel(get(), get(), get()) }
+    single { com.afyzfur.afyzhub.ui.chat.GenerationTasks(androidContext().applicationContext) }
+    viewModel { ChatHostViewModel(get(), get(), get(), get()) }
+    viewModel { ChatViewModel(get(), get(), get(), get()) }
     viewModel { SettingsViewModel(get(), get()) }
     viewModel { com.afyzfur.afyzhub.ui.settings.ModelParametersViewModel(get()) }
     viewModel { ApiProfilesViewModel(get(), get()) }

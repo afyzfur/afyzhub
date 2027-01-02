@@ -1,12 +1,10 @@
 package com.afyzfur.afyzhub.ui.chat
 
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -46,7 +44,8 @@ fun EmptyChatContent(
     shufflePrompts: Boolean = true,
     memoryTopics: List<String> = emptyList(),
     modifier: Modifier = Modifier,
-    hasBackgroundImage: Boolean = false
+    hasBackgroundImage: Boolean = false,
+    avoidEditor: Boolean = false
 ) {
     val dayRotation = remember { (System.currentTimeMillis() / MILLIS_PER_DAY).toInt() }
     val greetingText = remember { greeting() }
@@ -60,14 +59,11 @@ fun EmptyChatContent(
     val shadow = if (hasBackgroundImage) with(density) {
         Shadow(color = Color.Black.copy(alpha = 0.65f), offset = Offset(0f, 1.dp.toPx()), blurRadius = 2.dp.toPx())
     } else null
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val viewportHeight = maxHeight
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .heightIn(min = viewportHeight).padding(horizontal = 32.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(Modifier.weight(0.38f))
+    // Measure the complete greeting before placing it. With little space left above
+    // the editor, fade the pair away rather than scrolling half a line into view.
+    val scroll = rememberScrollState()
+    val viewport = if (avoidEditor) Modifier else Modifier.verticalScroll(scroll)
+    androidx.compose.ui.layout.Layout(modifier=modifier.fillMaxSize().then(viewport).padding(horizontal=32.dp),content={
             Column(
                 modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -92,7 +88,14 @@ fun EmptyChatContent(
                     )
                 }
             }
-            Spacer(Modifier.weight(0.62f))
+    }) { children,c ->
+        val pair=children.single().measure(c.copy(minWidth=0,minHeight=0,maxHeight=androidx.compose.ui.unit.Constraints.Infinity))
+        val height=if(c.hasBoundedHeight) c.maxHeight else maxOf(c.minHeight,pair.height+40.dp.roundToPx())
+        val room=height-pair.height
+        layout(c.maxWidth,height) {
+            if(room>=0) pair.placeRelativeWithLayer((c.maxWidth-pair.width)/2,(room*.38f).toInt()) {
+                alpha=if(avoidEditor) (room/32.dp.toPx()).coerceIn(0f,1f) else 1f
+            }
         }
     }
 }

@@ -230,8 +230,14 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
                         if(group=="background") {
                             val gradients=if(previewDark) listOf("#FF171B2F" to "#FF392C43","#FF102D2F" to "#FF182625","#FF322421" to "#FF201F26") else listOf("#FFE8F0FF" to "#FFFFEDF6","#FFEDFAEB" to "#FFE1F4F9","#FFFFEADD" to "#FFF4F3FE")
                             val labels=listOf("暮光","青岚","暖霞")
-                            Options(labels) { val pair=gradients[labels.indexOf(it)];commit(mapOf(side+"bg" to "线性渐变",side+"start" to pair.first,side+"end" to pair.second,side+"middle" to "")) }
-                            if(previewDark) Options(listOf("纯黑","近黑","深灰","柔灰")) { commit(mapOf("black" to mapOf("纯黑" to "0","近黑" to "10","深灰" to "24","柔灰" to "38").getValue(it),"dark.page" to "")) }
+                            val look=stored.look
+                            val active=gradients.indexOfFirst { (start,end) -> look[side+"bg"]=="线性渐变" && look[side+"middle"].isBlank() && look[side+"start"]==start && look[side+"end"]==end }
+                            Options(labels,labels.getOrNull(active) ?: "自定义") { val pair=gradients[labels.indexOf(it)];commit(mapOf(side+"bg" to "线性渐变",side+"start" to pair.first,side+"end" to pair.second,side+"middle" to "")) }
+                            if(previewDark) {
+                                val levels=mapOf("纯黑" to "0","近黑" to "10","深灰" to "24","柔灰" to "38")
+                                val level=levels.entries.firstOrNull { look["dark.page"].isBlank() && it.value==look["black"] }?.key
+                                Options(levels.keys.toList(),level ?: "自定义") { commit(mapOf("black" to levels.getValue(it),"dark.page" to "")) }
+                            }
                         }
                     }
                     "type" -> {

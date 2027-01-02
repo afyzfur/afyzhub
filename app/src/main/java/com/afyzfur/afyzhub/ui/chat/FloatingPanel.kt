@@ -26,6 +26,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
@@ -51,7 +54,7 @@ internal class FloatingPanelPosition(private val touch: Offset, private val marg
         val right = touch.x.toInt() + gap
         val x = if (right + popupContentSize.width <= windowSize.width - margin) right else touch.x.toInt() - popupContentSize.width - gap
         val below = touch.y.toInt() + gap
-        val y = if (below + popupContentSize.height <= windowSize.height - margin) below else touch.y.toInt() - popupContentSize.height - gap
+        val y = if (below <= maxY) below else touch.y.toInt() - popupContentSize.height - gap
         return IntOffset(x.coerceIn(margin, maxX), y.coerceIn(margin, maxY))
     }
 }
@@ -67,6 +70,7 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     val margin = with(density) { 24.dp.roundToPx() }
     val gap = with(density) { 12.dp.roundToPx() }
+    val messageMenu = tag == "message-action-popup"
     val safeBottom = WindowInsets.navigationBars.getBottom(density)
     val provider = remember(touch, margin, gap, bottom, safeBottom) {
         FloatingPanelPosition(touch, margin, gap, bottom, safeBottom)
@@ -88,11 +92,16 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
     // transitions already apply the system duration scale themselves.
     val enterMs = com.afyzfur.afyzhub.ui.motionMillis(240)
     val exitMs = com.afyzfur.afyzhub.ui.motionMillis(180)
-    GlassPanelWindow(provider, dismiss, glass, bottom, progress) {
+    GlassPanelWindow(provider, dismiss, glass, bottom, progress, if(messageMenu) touch else null) {
         var placed by remember { mutableStateOf(false) }
         var opacity by progress
         var navigating by remember { mutableStateOf(false) }
-        if(bottom) androidx.activity.compose.PredictiveBackHandler(enabled = !closing) { events ->
+        // While the IME is open the default activity callback runs *after* the
+        // keyboard. Give this transient overlay first refusal on system back.
+        if (messageMenu && android.os.Build.VERSION.SDK_INT >= 34 && !closing) {
+            PopupBack(progress, dismiss, overlay = true)
+        }
+        if(bottom || messageMenu) androidx.activity.compose.PredictiveBackHandler(enabled = !closing) { events ->
             val start=opacity
             navigating=true
             try {
@@ -151,7 +160,30 @@ fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean 
 /** Keep animation inside the window composition; background and plate share its progress. */
 @Composable
 private fun GlassPanelWindow(provider: PopupPositionProvider, dismiss: () -> Unit,
-    glass: Boolean, bottom: Boolean, progress: MutableFloatState, content: @Composable () -> Unit) {
+    glass: Boolean, bottom: Boolean, progress: MutableFloatState, messageTouch: Offset?, content: @Composable () -> Unit) {
+    // A focusable Popup transfers window focus away from the editor. Keep message
+    // actions in the activity window and measure against its live IME-safe area.
+    if (messageTouch != null) {
+        var origin by remember { mutableStateOf(Offset.Zero) }
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.matchParentSize().pointerInput(Unit) {
+                detectTapGestures { dismiss() }
+            })
+            androidx.compose.ui.layout.Layout(content=content,modifier=Modifier.fillMaxSize()
+                .systemBarsPadding().imePadding().onGloballyPositioned { origin=it.positionOnScreen() }) { children,c ->
+                val margin=minOf(16.dp.roundToPx(),c.maxHeight/6,c.maxWidth/6)
+                val panel=children.single().measure(c.copy(minWidth=0,minHeight=0,
+                    maxWidth=c.maxWidth-2*margin,maxHeight=c.maxHeight-2*margin))
+                layout(c.maxWidth,c.maxHeight) {
+                    val point=if(messageTouch.isSpecified) messageTouch-origin else Offset.Unspecified
+                    val pos=FloatingPanelPosition(point,margin,10.dp.roundToPx(),false).calculatePosition(
+                        IntRect.Zero,IntSize(c.maxWidth,c.maxHeight),layoutDirection,IntSize(panel.width,panel.height))
+                    panel.place(pos.x,pos.y)
+                }
+            }
+        }
+        return
+    }
     val state = com.afyzfur.afyzhub.ui.components.LocalGlassState.current
     if (bottom) {
         val properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false,
@@ -275,7 +307,7 @@ internal fun InputPanelLaunchEffect(pending: String?, imeVisible: Boolean,
 /** A focusable Popup owns a separate window, not the activity's back dispatcher. */
 @androidx.annotation.RequiresApi(34)
 @Composable
-private fun PopupBack(progress: MutableFloatState, dismiss:()->Unit) {
+private fun PopupBack(progress: MutableFloatState, dismiss:()->Unit, overlay:Boolean=false) {
     val view=androidx.compose.ui.platform.LocalView.current
     val latest by rememberUpdatedState(dismiss)
     val ms=com.afyzfur.afyzhub.ui.motionMillis(145)
@@ -295,7 +327,9 @@ private fun PopupBack(progress: MutableFloatState, dismiss:()->Unit) {
             }
             override fun onBackInvoked() { restore?.cancel(); latest() }
         }
-        dispatcher?.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,callback)
+        val priority=if(overlay) android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY
+            else android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
+        dispatcher?.registerOnBackInvokedCallback(priority,callback)
         onDispose { restore?.cancel(); dispatcher?.unregisterOnBackInvokedCallback(callback) }
     }
 }

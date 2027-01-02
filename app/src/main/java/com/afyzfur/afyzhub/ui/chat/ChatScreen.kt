@@ -292,6 +292,8 @@ fun ChatScreen(
                 val slop = viewConfiguration.touchSlop
                 awaitEachGesture {
                     val down = awaitHorizontalOwner(horizontalTouch)
+                    // A modal message menu owns its own scroll and outside tap.
+                    if (actionTarget != null) return@awaitEachGesture
                     floatingPress = down.position + rootScreenOrigin.value
                     val openAtDown = drawerOpenState.value
                     if (!drawerTargetState.value && !openAtDown) {
@@ -504,11 +506,10 @@ onSettingsClick = { animateDrawer(false) { onNavigateToSettings() } },
 
                 )
             }
-        }
 
-    actionTarget?.let { target ->
-        val dismiss = { actionTarget = null }
-        MessageActionSheet(
+        actionTarget?.let { target ->
+            val dismiss = { actionTarget = null }
+            MessageActionSheet(
             fromUser = target.isFromUser,
             onDismiss = dismiss,
             onCopy = {
@@ -542,7 +543,8 @@ onSettingsClick = { animateDrawer(false) { onNavigateToSettings() } },
                 viewModel.rollbackTo(target.id) { content -> inputText = content }
                 dismiss()
             }
-        )
+            )
+        }
     }
 
     infoTarget?.let { target ->

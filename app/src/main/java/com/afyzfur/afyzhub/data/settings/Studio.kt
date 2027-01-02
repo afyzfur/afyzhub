@@ -111,7 +111,7 @@ val fields = buildList<Field> {
     n("topX","顶栏左右留白",14,0..32); n("topGap","双气泡距离",8,0..24)
     flag("floating","悬浮输入栏",false); n("inputRadius","输入圆角（-1 自动）",-1,-1..40)
     n("inputX","左右外边距（-1 自动）",-1,-1..36); n("inputY","底部距离（-1 自动）",-1,-1..40)
-    n("inset","文字留白",20,8..32); n("lines","最大行数",6,1..12); n("expanded","展开高度 %",70,40..90)
+    n("inset","文字留白",20,8..32); n("lines","最大行数",6,1..12); n("expanded","展开高度 %",42,40..90)
     n("tool","工具尺寸 %",100,80..120); n("toolGap","工具间距",8,0..16)
     group = "opacity"
     flag("glass","凝光"); flag("clear","输入透视",false); flag("deep","增强透视",false)

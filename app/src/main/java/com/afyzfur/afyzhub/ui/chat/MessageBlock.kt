@@ -160,7 +160,7 @@ fun MessageBlock(
             modifier = if(width>0) Modifier.widthIn(max=width.coerceAtLeast(160).dp) else Modifier.fillMaxWidth()
         ) {
             when {
-                message.isFailed -> FailedMessage(
+                message.isFailed && (fromUser || message.content.isBlank()) -> FailedMessage(
                     message = message,
                     onRetry = onRetry,
                     // 失败消息此前没接长按，导致发失败的消息既删不掉
@@ -181,6 +181,10 @@ fun MessageBlock(
             }
         }
         if (!message.isSending) {
+            if (!fromUser && message.isFailed && message.content.isNotBlank()) {
+                Text("回复中断，已保留收到的内容",style=MaterialTheme.typography.bodySmall,
+                    color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=6.dp))
+            }
             if (footer != null) footer()
             else if (!fromUser && !message.isFailed && displayOptions.anyUsageShown) {
                 ReplyStats(message, displayOptions, Modifier.padding(top = 6.dp))

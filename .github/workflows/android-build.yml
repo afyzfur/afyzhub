@@ -79,7 +79,7 @@ jobs:
       matrix:
         include:
           - suite: android17
-            classes: com.afyzfur.afyzhub.StartupLaunchTest,com.afyzfur.afyzhub.ui.settings.StudioInteractionTest
+            classes: com.afyzfur.afyzhub.StartupLaunchTest,com.afyzfur.afyzhub.ui.settings.StudioInteractionTest,com.afyzfur.afyzhub.ui.chat.ChatBackgroundTasksTest,com.afyzfur.afyzhub.ui.chat.ChatWindowTest
           - suite: startup
             classes: com.afyzfur.afyzhub.StartupThemeTest,com.afyzfur.afyzhub.StartupLaunchTest,com.afyzfur.afyzhub.StartupLoadingViewTest
           - suite: glass
@@ -141,7 +141,9 @@ jobs:
           ram-size: 3072
           emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim
           disable-animations: false
-          script: ./gradlew connectedDebugAndroidTest --max-workers=2 -Pandroid.testInstrumentationRunnerArguments.class=${{ matrix.classes }} --stacktrace
+          script: |
+            adb shell settings put secure show_ime_with_hard_keyboard 1
+            ./gradlew connectedDebugAndroidTest --max-workers=2 -Pandroid.testInstrumentationRunnerArguments.class=${{ matrix.classes }} --stacktrace
       - name: Upload startup reports
         if: always()
         uses: actions/upload-artifact@v4
