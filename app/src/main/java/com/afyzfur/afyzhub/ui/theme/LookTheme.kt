@@ -63,7 +63,7 @@ fun LookTheme(look: Look, content: @Composable ()->Unit) {
     val context = LocalContext.current
     val base = LocalScaleBase.current ?: LocalDensity.current
     val fonts = remember(look) { listOf("","ai","user","edit","code","think").map { look[it+"font"] }.filter { it.startsWith('/') }.distinct() }
-    val families by produceState(mapOf("等宽" to FontFamily.Monospace,"系统" to FontFamily.Default,"衬线" to FontFamily.Serif,"无衬线" to FontFamily.SansSerif),fonts) {
+    val families by produceState(mapOf<String,FontFamily>("等宽" to FontFamily.Monospace,"系统" to FontFamily.Default,"衬线" to FontFamily.Serif,"无衬线" to FontFamily.SansSerif),fonts) {
         val loaded = withContext(Dispatchers.IO) {
             fonts.mapNotNull { path -> runCatching {
                 val file = File(path)

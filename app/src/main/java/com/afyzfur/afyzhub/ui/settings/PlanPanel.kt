@@ -30,7 +30,7 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
     val state=prefs.studio
     val current=defaults+prefs.look.values
     val all=builtInPlans+state.plans
-    var selection by remember { mutableStateOf<String?>(null) }
+    var selection by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var imported by remember { mutableStateOf<Candidate?>(null) }
     val pending=imported
     DisposableEffect(pending) { onDispose { pending?.folder?.let { folder -> java.util.concurrent.ForkJoinPool.commonPool().execute { folder.deleteRecursively() } } } }

@@ -76,6 +76,7 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
     fun set(key:String,value:String) {
         val updates=mutableMapOf(key to value)
         if(key.endsWith(".palette")) updates[side+"dynamic"]="0"
+        if(key=="black" && previewDark && stored.look["dark.page"].isNotEmpty()) updates["dark.page"]=""
         if(key=="mode") forced=false
         if(key=="clear" && value=="0") updates["deep"]="0"
         if(key=="deep" && value=="1") updates["clear"]="1"
