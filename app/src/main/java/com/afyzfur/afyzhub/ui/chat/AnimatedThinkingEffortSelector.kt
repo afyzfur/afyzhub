@@ -17,8 +17,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -282,7 +285,7 @@ internal fun AnimatedThinkingEffortSelector(
                         var dragged by remember { mutableStateOf(false) }
                         val interaction = remember { MutableInteractionSource() }
                         Box(
-                            Modifier.height(40.dp).testTag("effort-${effort.id}")
+                            Modifier.heightIn(min=40.dp).testTag("effort-${effort.id}")
                                 .then(if (glass) Modifier.glassControl(AppShapeTokens.Pill,
                                     if (highlighted == effort) MaterialTheme.colorScheme.primaryContainer else inactive,
                                     enabled, { if (it) dragged = false }, { dragged = true }, dragLimit = 4.dp, quiet = true, selected = highlighted == effort) else Modifier)
@@ -296,18 +299,19 @@ internal fun AnimatedThinkingEffortSelector(
                                 .semantics { selected = highlighted == effort },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
+                            BasicText(
                                 effort.id.uppercase(),
                                 modifier = Modifier.testTag("effort-${effort.id}-content"),
                                 maxLines = 1,
                                 softWrap = false,
-                                style = MaterialTheme.typography.labelSmall.copy(shadow = labelShadow),
-                                fontWeight = if (highlighted == effort) FontWeight.Bold else FontWeight.Medium,
-                                color = when {
-                                    !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                                    highlighted == effort -> MaterialTheme.colorScheme.onSurface
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                }
+                                autoSize = TextAutoSize.StepBased(minFontSize=7.sp,maxFontSize=MaterialTheme.typography.labelSmall.fontSize),
+                                style = MaterialTheme.typography.labelSmall.copy(shadow = labelShadow,
+                                    fontWeight = if (highlighted == effort) FontWeight.Bold else FontWeight.Medium,
+                                    color = when {
+                                        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                        highlighted == effort -> MaterialTheme.colorScheme.onSurface
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    })
                             )
 
                         }

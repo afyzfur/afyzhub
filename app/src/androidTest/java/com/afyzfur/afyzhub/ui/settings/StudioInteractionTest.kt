@@ -53,6 +53,60 @@ class StudioInteractionTest {
         toggle.performClick()
         card.assertIsDisplayed()
         assertEquals(top,session.fetchSemanticsNode().boundsInRoot.top,1f)
+        compose.mainClock.autoAdvance=false
+        try {
+            toggle.performClick()
+            compose.mainClock.advanceTimeBy(75)
+            toggle.performClick()
+        } finally { compose.mainClock.autoAdvance=true }
+        card.assertIsDisplayed()
+        assertEquals(top,session.fetchSemanticsNode().boundsInRoot.top,1f)
+    }
+
+    @Test fun overviewFitsWithoutInternalScrollingAndSwitchesToRealSamples() {
+        var scene by mutableStateOf("")
+        var enlarged by mutableStateOf(false)
+        compose.setContent {
+            val density=androidx.compose.ui.platform.LocalDensity.current
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
+                androidx.compose.ui.unit.Density(density.density,if(enlarged) 1.45f else 1f)) {
+                MaterialTheme {
+                    Column(Modifier.width(320.dp).statusBarsPadding()) {
+                        val prefs=UiPreferences().resolve(null,true,mapOf("floating" to if(enlarged) "1" else "0",
+                            "dark.bg" to "纯色","dark.start" to "#FF112233","userVisible" to "1","date" to "时分"))
+                        StudioPreview(prefs,scene)
+                    }
+                }
+            }
+        }
+        fun bounds(tag:String):androidx.compose.ui.geometry.Rect {
+            val c=compose.onNodeWithTag(tag,true).fetchSemanticsNode().layoutInfo.coordinates
+            return androidx.compose.ui.geometry.Rect(c.localToRoot(androidx.compose.ui.geometry.Offset.Zero),
+                c.localToRoot(androidx.compose.ui.geometry.Offset(c.size.width.toFloat(),c.size.height.toFloat())))
+        }
+        repeat(2) {
+            val card=bounds("studio-preview")
+            val wall=bounds("studio-wallpaper")
+            assertEquals(card,wall)
+            val top=bounds("chat-top-bubbles")
+            val input=bounds("chat-input-surface")
+            assertTrue(top.bottom<=bounds("reply-header").top && bounds("user-header").bottom<input.top)
+            for(tag in listOf("chat-title-bubble","reply-model","user-avatar","chat-editor","expand-editor","thinking-effort-button","attach-menu-button","send-button")) {
+                val rect=bounds(tag)
+                assertTrue("$tag $rect in $card",rect.width>0 && rect.height>0 && rect.top>=card.top-1 && rect.bottom<=card.bottom+1 && rect.left>=card.left-1 && rect.right<=card.right+1)
+            }
+            assertTrue(bounds("chat-editor").bottom<=bounds("send-button").top+1)
+            compose.runOnIdle { enlarged=true }
+        }
+        compose.runOnIdle { scene=previewTarget("layout","drawerCorner") }
+        compose.onNodeWithTag("conversation-title--1",true).assertExists()
+        compose.runOnIdle { scene=previewTarget("layout","actionsGap") }
+        compose.onNodeWithTag("reply-actions",true).assertExists()
+        compose.onNodeWithTag("preview-drawer",true).assertDoesNotExist()
+        compose.runOnIdle { scene="" }
+        compose.onNodeWithTag("studio-preview",true).performTouchInput { click() }
+        compose.onNodeWithText("关闭预览").assertIsDisplayed().performClick()
+        compose.onNodeWithText("关闭预览").assertDoesNotExist()
     }
 
     @androidx.test.filters.SdkSuppress(minSdkVersion=34)
@@ -79,6 +133,32 @@ class StudioInteractionTest {
         start(BackEventCompat.EDGE_RIGHT)
         compose.runOnIdle { dispatcher.onBackPressed() }
         compose.runOnIdle { assertEquals(1,exits) }
+    }
+
+    @Test fun sliderReversesBeforeReleaseAndCommitsLatestTap() {
+        var value by mutableIntStateOf(50)
+        val commits=mutableListOf<Int>()
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.width(300.dp).padding(top=72.dp)) {
+                    StudioSlider(schema.getValue("inputSee"),value.toString(),{value=it},{commits+=value},{})
+                }
+            }
+        }
+        val slider=compose.onNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.SetProgress))
+        fun thumb()=slider.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo].current
+        slider.performTouchInput { down(center);moveTo(center.copy(x=width*.8f),100) }
+        compose.runOnIdle { assertTrue(value>65);assertTrue(commits.isEmpty()) }
+        slider.performTouchInput { moveTo(center.copy(x=width*.24f),100) }
+        compose.runOnIdle { assertTrue(value<35);assertTrue(commits.isEmpty()) }
+        val end=thumb()
+        slider.performTouchInput { up() }
+        assertEquals(end,thumb(),.01f)
+        assertEquals(listOf(end.toInt()),commits)
+        slider.performTouchInput { click(center.copy(x=width*.5f));click(center.copy(x=width*.88f)) }
+        assertTrue(thumb()>75f)
+        assertEquals(value.toFloat(),thumb(),.01f)
+        assertEquals(value,commits.last())
     }
 
     @Test fun delayedWritesStayOrderedAndKeepLatestSliderValue() = kotlinx.coroutines.runBlocking {

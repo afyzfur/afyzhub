@@ -19,8 +19,8 @@ import java.io.File
 
 @Composable
 private fun ToggleLine(title:String,value:Boolean,toggle:()->Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { toggle() },verticalAlignment=Alignment.CenterVertically) {
-        Checkbox(value,{ toggle() });Text(title,style=MaterialTheme.typography.bodyMedium)
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clip(RoundedCornerShape(16.dp)).settingsRowClickable(toggle),verticalAlignment=Alignment.CenterVertically) {
+        Checkbox(value,null,Modifier.padding(12.dp));Text(title,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
     }
 }
 private fun Set<String>.toggle(key:String) = if(key in this) this-key else this+key
@@ -119,9 +119,13 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
             }
         }
     } else {
-        Text(title,style=MaterialTheme.typography.titleMedium)
-        val previewDark=when(data["mode"]) { "dark"->true;"light"->false;else->prefs.look.dark }
-        val preview=remember(detail) { prefs.resolve(null,previewDark,data) }
+        // Keep the last displayed scheme intact while this branch animates out.
+        var displayed by remember { mutableStateOf(title to data) }
+        if(showingDetail) SideEffect { displayed=title to data }
+        val (name,values)=if(showingDetail) title to data else displayed
+        Text(name,style=MaterialTheme.typography.titleMedium)
+        val previewDark=when(values["mode"]) { "dark"->true;"light"->false;else->prefs.look.dark }
+        val preview=remember(prefs,values,previewDark) { prefs.resolve(null,previewDark,values) }
         StudioPreview(preview,"plan")
         if(pending!=null && pending.missing.isNotEmpty()) Text("未附带或缺失：${pending.missing.joinToString()}。应用时保留原值。")
         Button(enabled=!busy,onClick={applying=true;destination=id;images=false}) {Text("选择应用范围")}
@@ -159,7 +163,7 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
             }
         }) {Text("确认")} },dismissButton={TextButton(onClick={writing=""}) {Text("取消")}})
     }
-    if(export) AlertDialog(onDismissRequest={export=false;resources=emptySet()},title={Text("导出 · $title")},text={
+    if(export) AlertDialog(onDismissRequest={export=false;resources=emptySet()},title={Text("导出 · $title",maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text("默认只包含参数。请确认所选文件可以分享。")
             for((key,text) in mapOf("wall" to "浅色与深色壁纸","userImage" to "用户头像","aiImage" to "AI 头像","fonts" to "本地字体（我有分享权限）")) {
@@ -174,7 +178,7 @@ internal fun PlanPanel(group:String,repo:SettingsRepository,prefs:UiPreferences,
             f.group in categories && (destination==null || f.local) && (f.kind!="image" || (images && v.isNotEmpty())) &&
                 !(k.endsWith(".bg") && v=="图片" && (!images || data[k.replace(".bg",".wall")].isNullOrEmpty()))
         }
-        AlertDialog(onDismissRequest={applying=false},title={Text("应用 · $title")},text={
+        AlertDialog(onDismissRequest={applying=false},title={Text("应用 · $title",maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)},text={
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("目标："+if(destination==null) "全局" else list.firstOrNull { it.id==destination }?.title.orEmpty())
                 if(id==null) {

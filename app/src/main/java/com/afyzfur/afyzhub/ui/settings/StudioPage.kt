@@ -46,7 +46,14 @@ internal fun SessionLook(id:Long,repo:SettingsRepository,prefs:UiPreferences,sec
 @Composable
 internal fun Options(items:List<String>,selected:String="",label:(String)->String={it},choose:(String)->Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        items.forEach { item -> FilterChip(item==selected,{choose(item)},label={Text(label(item))},shape=RoundedCornerShape(16.dp)) }
+        items.forEach { item ->
+            val chosen=item==selected
+            val colors=MaterialTheme.colorScheme
+            val fill by animateColorAsState(if(chosen) colors.secondaryContainer else colors.secondaryContainer.copy(alpha=0f),
+                tween(motionMillis(135)),label="option-fill")
+            FilterChip(chosen,{choose(item)},label={Text(label(item))},shape=RoundedCornerShape(16.dp),
+                colors=FilterChipDefaults.filterChipColors(containerColor=fill,selectedContainerColor=fill))
+        }
     }
 }
 
@@ -72,7 +79,7 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
     val stored=remember(optimistic,id,previewDark) { optimistic.resolve(id,previewDark) }
     var draft by remember { mutableStateOf<Fields>(emptyMap()) }
     var target by remember { mutableStateOf(section.id) }
-    val sample=remember(stored,draft) { if(draft.isEmpty()) stored else optimistic.resolve(id,previewDark,draft) }
+    val sample=remember(stored,draft) { if(draft.isEmpty()) stored else stored.resolve(null,previewDark,draft) }
     var color by remember { mutableStateOf<Field?>(null) }
     var shown by rememberSaveable { mutableStateOf(true) }
     var notice by remember { mutableStateOf("") }
@@ -80,6 +87,17 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
     val group=section.id
     val local=id!=null
     val controls=remember(group,local) { fields.filter { it.group==group && (!local || it.local) } }
+    val visibleFields=remember(group,local,side) {
+        val shared=when(group) {
+            "messages" -> listOf("userInk","userPlate","aiInk","aiPlate","userAlpha","aiAlpha")
+            "input" -> listOf("titleInk","summaryInk","editInk","hint","cursor","handle","selection","effort","plus","expand","send","arrow","stop","inputBg")
+            else -> emptyList()
+        }.map { schema.getValue(if(it.endsWith("Alpha")) it else side+it) }
+        (controls+shared).filter { field ->
+            val k=field.key
+            (!k.contains('.') || k.startsWith(side)) && (k!="black" || previewDark)
+        }
+    }
     LaunchedEffect(state.revision,writes.toList()) { writes.removeAll { it.revision <= state.revision } }
     fun commit(add:Fields,remove:Set<String> = emptySet(),decorate:(Studio)->Studio={it}) {
         val visible=optimistic.studio.overrides(id)
@@ -156,14 +174,24 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
         },dismissButton={TextButton(onClick={confirm=null}) { Text("取消") }})
     }
     Surface(color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxSize()) {
+        val label=if(local) "跟随" else "重置"
+        val fontScale=androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val narrow=androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp/fontScale < 350
+        val short=androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp/fontScale < 510
+        val resetWidth=(62*fontScale.coerceIn(1f,1.5f)).dp
+        val pageScroll=rememberScrollState()
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            SettingsPageHeader(if(local) "$name · ${section.title}" else section.title,back)
+            SettingsPageHeader(if(local) "${section.title} · $name" else section.title,back)
             if(local) Text("仅此会话 · 未单独设置的项目跟随全局",Modifier.padding(horizontal=20.dp),style=MaterialTheme.typography.bodySmall)
+            // In landscape / large type let the whole group scroll, never compress the
+            // preview or leave an unreachable list below a fixed header.
+            Column(Modifier.weight(1f).clipToBounds().then(if(short) Modifier.verticalScroll(pageScroll) else Modifier)) {
             if(controls.isNotEmpty()) {
                 CollapsiblePreview(sample,target,shown,{shown=!shown},action) { confirm="group" }
             }
             val noticeMs=motionMillis(165)
-            Column(Modifier.weight(1f).clipToBounds().verticalScroll(rememberScrollState()).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            val list=if(short) Modifier else Modifier.weight(1f).clipToBounds().verticalScroll(pageScroll)
+            Column(list.fillMaxWidth().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 AnimatedVisibility(notice.isNotEmpty(),enter=fadeIn(tween(noticeMs))+expandVertically(tween(noticeMs)),exit=fadeOut(tween(noticeMs))+shrinkVertically(tween(noticeMs))) {
                     Text(notice,color=MaterialTheme.colorScheme.primary)
                 }
@@ -217,17 +245,8 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
                     "motion" -> {
                         Options(listOf("快速","标准","舒缓")) { set("speed",when(it){"快速"->"145";"标准"->"100";else->"70"}) }
                         TextButton(onClick={replay++}) { Text("重播示例") }
-                        key(replay) { MotionSample(sample.look) }
+                        Box(Modifier.heightIn(min=32.dp)) { key(replay) { MotionSample(sample.look) } }
                     }
-                }
-                val shared=when(group) {
-                    "messages" -> listOf("userInk","userPlate","aiInk","aiPlate","userAlpha","aiAlpha")
-                    "input" -> listOf("titleInk","summaryInk","editInk","hint","cursor","handle","selection","effort","plus","expand","send","arrow","stop","inputBg")
-                    else -> emptyList()
-                }.map { schema.getValue(if(it.endsWith("Alpha")) it else side+it) }
-                val visibleFields=(controls+shared).filter { field ->
-                    val k=field.key
-                    (!k.contains('.') || k.startsWith(side)) && (k!="black" || previewDark)
                 }
                 for(field in visibleFields) key(field.key) {
                     val k=field.key
@@ -242,33 +261,40 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
                     val customized=if(local) own else value!=field.initial
                     Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainerLowest,modifier=Modifier.fillMaxWidth().testTag("look-$k")) {
                         Column(Modifier.padding(horizontal=14.dp,vertical=6.dp)) {
-                            Row(Modifier.heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
-                                Text(field.title+if(local && own) " · 独立" else "",Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
-                                if(field.range!=null) Text(value,Modifier.width(54.dp),style=MaterialTheme.typography.labelLarge,
-                                    textAlign=androidx.compose.ui.text.style.TextAlign.End,maxLines=1)
-                                Box(Modifier.width(62.dp)) {
-                                    if(customized) TextButton(onClick={reset(setOf(k))},contentPadding=PaddingValues(4.dp)) { Text(if(local) "跟随" else "重置") }
+                            val split=(field.kind=="color" && (narrow || local || field.title.length>5)) ||
+                                (narrow && (field.range!=null || field.kind=="flag"))
+                            val title=field.title+if(local && own) " · 独立" else ""
+                            if(split) Text(title,Modifier.padding(top=6.dp),style=MaterialTheme.typography.titleSmall)
+                            Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
+                                if(!split) Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
+                                if(field.range!=null) Text(value,if(split) Modifier.weight(1f) else Modifier.width((52*fontScale.coerceAtLeast(1f)).dp),
+                                    style=MaterialTheme.typography.labelLarge,textAlign=if(split) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End,maxLines=1)
+                                if(field.kind=="color") TextButton(onClick={target=previewTarget(group,k);color=field},
+                                    modifier=if(split) Modifier.weight(1f,fill=false) else Modifier,contentPadding=PaddingValues(horizontal=6.dp)) {
+                                    hexColor(value)?.let { Box(Modifier.padding(end=6.dp).size(18.dp).background(it,androidx.compose.foundation.shape.CircleShape)) }
+                                    Text(value.ifBlank { "跟随主题" },maxLines=1,modifier=Modifier.horizontalScroll(rememberScrollState()))
+                                }
+                                if(split && field.kind=="flag") Spacer(Modifier.weight(1f))
+                                Box(Modifier.width(resetWidth),contentAlignment=Alignment.Center) {
+                                    if(customized) TextButton(onClick={target=previewTarget(group,k);reset(setOf(k))},contentPadding=PaddingValues(4.dp)) { Text(label) }
                                 }
                                 if(field.kind=="flag") Switch(value=="1",{set(k,if(it) "1" else "0")})
-                                if(field.kind=="color") TextButton(onClick={target=previewTarget(group,k);color=field}) {
-                                    hexColor(value)?.let { Box(Modifier.padding(end=6.dp).size(18.dp).background(it,androidx.compose.foundation.shape.CircleShape)) };Text(value.ifBlank { "跟随主题" })
-                                }
                             }
                             when(field.kind) {
                                 "number" -> StudioSlider(field,value,{ number ->
                                     target=previewTarget(group,k);draft=mapOf(k to number.toString())
-                                },{ draft[k]?.let {set(k,it)} },{draft=emptyMap()})
+                                },{ draft[k]?.let {set(k,it)} },{if(k in draft) draft=emptyMap()})
                                 "pick" -> Options(field.choices,value,{ labels[it] ?: it }) { set(k,it) }
                                 "palette" -> for(row in ThemePalette.entries.chunked(3)) Row(Modifier.fillMaxWidth()) {
                                     row.forEach { p ->
                                         val fill by animateColorAsState(if(p.id==value) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,tween(motionMillis(165)),label="palette-selection")
-                                        Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(fill).clickable {set(k,p.id)}.padding(vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                                        Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(fill).settingsRowClickable {set(k,p.id)}.padding(vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                                             Box(Modifier.padding(4.dp).size(30.dp).background(p.swatch,androidx.compose.foundation.shape.CircleShape))
                                             Text(p.label,style=MaterialTheme.typography.labelLarge,color=if(p.id==value) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 }
-                                "image" -> Row {
+                                "image" -> Row(Modifier.horizontalScroll(rememberScrollState())) {
                                     TextButton(onClick={imageKey=k;pickImage.launch("image/*")}) { Text(if(value.isEmpty()) "选择图片" else "更换") }
                                     if(value.isNotEmpty()) {
                                         TextButton(onClick={imageKey=k;crop=true}) { Text("裁剪副本") }
@@ -281,6 +307,7 @@ internal fun StudioPage(section:AppearanceSection,repo:SettingsRepository,prefs:
                     }
                 }
                 Spacer(Modifier.height(28.dp))
+            }
             }
         }
     }
@@ -300,7 +327,7 @@ private val labels=mapOf("dim" to "遮罩","blur" to "模糊","both" to "模糊�
 @Composable
 private fun MotionSample(look:Look) {
     var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(80);visible=true }
+    LaunchedEffect(Unit) { if(look["animation"]!="none") withFrameNanos { };visible=true }
     val ms=(320/ look.fraction("speed")).toInt()
     val enter=when(look["animation"]) {
         "none" -> androidx.compose.animation.EnterTransition.None
@@ -316,7 +343,12 @@ private fun MotionSample(look:Look) {
 private class PendingLook(val add:Fields,val remove:Set<String>,val revision:Long=Long.MAX_VALUE)
 
 internal fun previewTarget(group:String,key:String):String = when(val field=key.substringAfter('.')) {
-    "modelSee","thinkSee","hint","stop" -> field
+    "modelSee","thinkSee","hint","stop","expanded","lines" -> field
+    "actionsGap","actionGap" -> "info"
+    "userAction" -> "userActions"
+    "drawerWidth","drawerTitle","drawerNote","drawerSummary","drawerGap","drawerCorner","drawerX","drawerY" -> "drawer"
+    "safeTop","safeBottom","edge","maxWidth","gap","headerGap" -> "layout"
+    "titleSize","topClear","summary","topSize","summarySize","titleGap","topX","topGap","floating","inputRadius","inputX","inputY","inset","tool","toolGap" -> "input"
     "userfont","userSize","userInk","userPlate","userAlpha","userTime" -> "user"
     "editfont","editSize","editInk","inputBg","inputSee","effort","plus","send","arrow","expand","cursor","handle","selection","titleInk","summaryInk","topSee","clear","deep" -> "input"
     "codefont","codeSize","inline","inlineBg","heading","codeBg","codeInk" -> "code"
@@ -332,12 +364,10 @@ internal fun previewTarget(group:String,key:String):String = when(val field=key.
 
 @Composable
 internal fun CollapsiblePreview(sample:UiPreferences,target:String,shown:Boolean,toggle:()->Unit,action:String,reset:()->Unit) {
-    val fade=motionMillis(160)
-    val grow=motionMillis(260)
-    val shrink=motionMillis(220)
-    val rotation by animateFloatAsState(if(shown) 180f else 0f,tween(shrink),label="preview-toggle")
-    AnimatedVisibility(visible=shown,enter=expandVertically(tween(grow),expandFrom=Alignment.Top)+fadeIn(tween(fade)),
-        exit=shrinkVertically(tween(shrink),shrinkTowards=Alignment.Top)+fadeOut(tween(fade))) {
+    val duration=motionMillis(if(shown) 235 else 205)
+    val rotation by animateFloatAsState(if(shown) 180f else 0f,tween(duration),label="preview-toggle")
+    AnimatedVisibility(visible=shown,enter=expandVertically(tween(duration),expandFrom=Alignment.Top)+fadeIn(tween(duration)),
+        exit=shrinkVertically(tween(duration),shrinkTowards=Alignment.Top)+fadeOut(tween(duration))) {
         StudioPreview(sample,target)
     }
     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -367,6 +397,8 @@ internal fun StudioSlider(field:Field,value:String,preview:(Int)->Unit,commit:()
     val range=checkNotNull(field.range)
     val source=remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     var dragging by remember { mutableStateOf(false) }
+    var displayed by remember { mutableFloatStateOf(value.toFloat()) }
+    var lastDrag by remember { mutableStateOf<Int?>(null) }
     val onCancel by rememberUpdatedState(cancel)
     val onCommit by rememberUpdatedState(commit)
     var cancelled by remember { mutableStateOf(false) }
@@ -375,19 +407,31 @@ internal fun StudioSlider(field:Field,value:String,preview:(Int)->Unit,commit:()
             when(interaction) {
                 is androidx.compose.foundation.interaction.DragInteraction.Start -> { dragging=true;cancelled=false }
                 is androidx.compose.foundation.interaction.DragInteraction.Stop -> dragging=false
-                is androidx.compose.foundation.interaction.DragInteraction.Cancel -> { dragging=false;cancelled=true;onCancel() }
-                is androidx.compose.foundation.interaction.PressInteraction.Press -> cancelled=false
+                is androidx.compose.foundation.interaction.DragInteraction.Cancel -> { dragging=false;lastDrag=null;cancelled=true;onCancel() }
+                is androidx.compose.foundation.interaction.PressInteraction.Press -> { cancelled=false;lastDrag=null }
             }
         }
     }
-    val animated by animateFloatAsState(value.toFloat(),tween(if(dragging) 0 else motionMillis(110)),label="slider-tap")
-    Slider(if(dragging) value.toFloat() else animated,{ raw ->
+    // A drag owns the rendered value through release. Animate only discrete changes;
+    // there is no second thumb position waiting to catch up when the drag stops.
+    val ms=motionMillis(105)
+    val direct=dragging || lastDrag==value.toInt()
+    LaunchedEffect(value,direct) {
+        val end=value.toFloat()
+        if(direct || ms==0) displayed=end
+        else if(displayed!=end) animate(displayed,end,animationSpec=tween(ms)) { position,_ -> displayed=position }
+    }
+    Slider(if(direct) value.toFloat() else displayed,{ raw ->
         val k=field.key
         val number=raw.roundToInt().let {
             if(k.endsWith("Width") && k!="drawerWidth" && it in 1..159) (if(it<80) 0 else 160)
             else if(k=="titleSize" && it in 1..9) (if(it<5) 0 else 10) else it
         }
-        preview(number)
+        if(dragging) {
+            lastDrag=number
+            displayed=number.toFloat()
+        }
+        if(number!=value.toInt()) preview(number)
     },interactionSource=source,valueRange=range.first.toFloat()..range.last.toFloat(),onValueChangeFinished={
         if(!cancelled) onCommit()
     })

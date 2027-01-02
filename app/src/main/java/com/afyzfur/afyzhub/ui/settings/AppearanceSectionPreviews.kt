@@ -1,7 +1,13 @@
 package com.afyzfur.afyzhub.ui.settings
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.afyzfur.afyzhub.data.settings.UiPreferences
+import com.afyzfur.afyzhub.domain.model.ConversationItem
+import com.afyzfur.afyzhub.ui.chat.ConversationRow
+import com.afyzfur.afyzhub.ui.motionMillis
 import androidx.compose.foundation.layout.*
 import com.afyzfur.afyzhub.ui.theme.ink
 import com.afyzfur.afyzhub.ui.theme.lookStyle
@@ -266,87 +272,124 @@ internal fun StudioPreview(prefs: com.afyzfur.afyzhub.data.settings.UiPreference
     var expanded by remember { mutableStateOf(false) }
     val appearance = prefs.chatAppearance
     val look = prefs.look
-    val cap = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp*.36f).coerceIn(108f,320f).dp
-    val ms = com.afyzfur.afyzhub.ui.motionMillis(175)
+    val screenHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+    val ms = motionMillis(185)
     val open = remember { androidx.compose.animation.core.MutableTransitionState(false) }
-    if(expanded || open.currentState) androidx.compose.ui.window.Dialog(onDismissRequest={expanded=false},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
+    if(expanded || open.currentState || !open.isIdle) androidx.compose.ui.window.Dialog(onDismissRequest={expanded=false},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
         open.targetState=expanded
-        val back = com.afyzfur.afyzhub.ui.localBack(onBack={ expanded=false })
-        androidx.compose.animation.AnimatedVisibility(visibleState=open,modifier=back,
-            enter=androidx.compose.animation.fadeIn(tween(ms))+androidx.compose.animation.scaleIn(tween(ms),initialScale=.96f),
-            exit=androidx.compose.animation.fadeOut(tween(ms))+androidx.compose.animation.scaleOut(tween(ms),targetScale=.96f)) {
-            Surface(shape=AppShapeTokens.SettingsGroup,modifier=Modifier.fillMaxWidth(.97f)) {
-                Column(Modifier.navigationBarsPadding().statusBarsPadding()) {
-                    Box(Modifier.weight(1f,fill=false).verticalScroll(androidx.compose.foundation.rememberScrollState())) { StudioPreview(prefs,target,true) }
-                    androidx.compose.material3.TextButton(onClick={expanded=false},modifier=Modifier.align(Alignment.CenterHorizontally)) { Text("关闭预览") }
+        val back = com.afyzfur.afyzhub.ui.localBack(enabled=expanded,onBack={ expanded=false })
+        val view=androidx.compose.ui.platform.LocalView.current
+        DisposableEffect(view) {
+            val window=(view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            window?.setWindowAnimations(0)
+            onDispose { }
+        }
+        androidx.compose.animation.AnimatedVisibility(visibleState=open,
+            enter=androidx.compose.animation.fadeIn(tween(ms)), exit=androidx.compose.animation.fadeOut(tween(ms))) {
+            val zoom=Modifier.animateEnterExit(enter=androidx.compose.animation.scaleIn(tween(ms),initialScale=.965f),
+                exit=androidx.compose.animation.scaleOut(tween(ms),targetScale=.965f))
+            Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
+                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha=.38f))
+                    .clickable(interactionSource=remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication=null,onClickLabel="关闭预览") { expanded=false })
+                Surface(shape=AppShapeTokens.SettingsGroup,modifier=Modifier.safeDrawingPadding().padding(10.dp).then(back).then(zoom)) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Box(Modifier.weight(1f,fill=false).verticalScroll(androidx.compose.foundation.rememberScrollState())) { StudioPreview(prefs,target,true) }
+                        androidx.compose.material3.TextButton(onClick={expanded=false},modifier=Modifier.align(Alignment.CenterHorizontally)) { Text("关闭预览") }
+                    }
                 }
             }
         }
     }
-    val scene = if(large) "full" else target
-    val previewScroll=androidx.compose.foundation.rememberScrollState()
-    LaunchedEffect(scene) { previewScroll.scrollTo(0) }
-    com.afyzfur.afyzhub.ui.theme.LookTheme(look) {
-            val glass = remember { dev.chrisbanes.haze.HazeState() }
-            CompositionLocalProvider(com.afyzfur.afyzhub.ui.components.LocalGlassState provides glass,
-                com.afyzfur.afyzhub.ui.components.LocalGlassEnabled provides appearance.condensedGlass,
-                com.afyzfur.afyzhub.ui.chat.LocalPanelAppearance provides appearance) {
-                val inset = if (large || target=="plan") 0.dp else 16.dp
-                Box(Modifier.fillMaxWidth().padding(horizontal=inset).clip(AppShapeTokens.SettingsGroup)
-                    .background(MaterialTheme.colorScheme.surfaceContainer).testTag("studio-preview")) {
+    // Only the full sample has a scroll viewport; swiping a thumbnail scrolls its page.
+    val scene = when { large -> "full"; target=="opacity" -> "input"; else -> target }
+    val overview=target.isEmpty() || target=="plan"
+    val inset=if(large || target=="plan") 0.dp else 16.dp
+    val glass=remember { dev.chrisbanes.haze.HazeState() }
+    // Keep margins and corner radius in screen units. Inside, render wallpaper, Haze
+    // and controls at one pixel density; no transformed child or nested crop viewport.
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=inset).clip(AppShapeTokens.SettingsGroup)
+        .testTag("studio-preview")) {
+        val width=maxWidth.value
+        val compact=screenHeight<620.dp || width<320f
+        val slot=if(overview || large) 0.dp else (screenHeight*.29f).coerceIn(158.dp,264.dp)
+        com.afyzfur.afyzhub.ui.theme.LookTheme(look) {
+            val base=LocalDensity.current
+            val font=base.fontScale.coerceAtLeast(1f)
+            val logicalWidth=when {
+                large -> 0f
+                overview -> if(compact) 444f else 460f
+                else -> 398f
+            }
+            val widthScale=if(large) 1f else (width/logicalWidth).coerceAtMost(1f)
+            val heightScale=when {
+                large -> 1f
+                overview -> (screenHeight.value/1050f).coerceIn(.62f,.85f)
+                else -> (slot.value/265f).coerceIn(.65f,1f)
+            }
+            val scale=minOf(widthScale,heightScale)/if(large) 1f else kotlin.math.sqrt(font)
+            val units=remember(base,scale) { Density(base.density*scale.coerceAtLeast(.25f),base.fontScale) }
+            Box(Modifier.fillMaxWidth().heightIn(min=slot).background(MaterialTheme.colorScheme.surfaceContainer),
+                contentAlignment=Alignment.Center) {
+                CompositionLocalProvider(LocalDensity provides units,
+                    com.afyzfur.afyzhub.ui.components.LocalGlassState provides glass,
+                    com.afyzfur.afyzhub.ui.components.LocalGlassEnabled provides appearance.condensedGlass,
+                    com.afyzfur.afyzhub.ui.chat.LocalPanelAppearance provides appearance) {
                     Box(Modifier.matchParentSize().glassSource(0f).testTag("studio-wallpaper")) {
                         ChatBackgroundLayer(appearance,Modifier.fillMaxSize())
                     }
-                    val limit=if(large) Modifier else Modifier.heightIn(max=cap).verticalScroll(previewScroll)
-                    Box(Modifier.fillMaxWidth().animateContentSize(tween(ms)).then(limit)) {
-                    androidx.compose.animation.Crossfade(scene,modifier=Modifier.fillMaxWidth(),
-                        animationSpec=tween(ms),label="preview-scene") { current ->
-                        val baseScale=when(current) {
-                            "full" -> 1f
-                            "", "plan" -> .58f
-                            "type", "code" -> .87f
-                            "info", "input", "modelSee", "thinkSee" -> .78f
-                            else -> .74f
-                        }
-                        val scale=if(large) 1f else baseScale / LocalDensity.current.fontScale.coerceAtLeast(1f)
-                        // Width is the only scale constraint. The viewport scrolls on short screens.
-                        Layout(content={
-                            PreviewScene(prefs,current,large)
-                        },modifier=Modifier.fillMaxWidth()) { children,c ->
-                            val width=(c.maxWidth/scale).roundToInt().coerceAtLeast(1)
-                            val p=children.single().measure(Constraints.fixedWidth(width))
-                            val factor=c.maxWidth.toFloat()/width
-                            layout(c.maxWidth,(p.height*factor).roundToInt()) {
-                                p.placeWithLayer(0,0) { scaleX=factor; scaleY=factor; transformOrigin=TransformOrigin(0f,0f) }
-                            }
+                    // Fade just the incoming sample. Old controls and glass sources are
+                    // removed together; wallpaper and the tap target stay mounted.
+                    val opacity=remember { androidx.compose.animation.core.Animatable(1f) }
+                    var last by remember { mutableStateOf(scene) }
+                    LaunchedEffect(scene) {
+                        if(last!=scene) {
+                            last=scene
+                            if(ms>0) opacity.snapTo(.62f)
+                            opacity.animateTo(1f,tween(ms))
                         }
                     }
-                    if(!large) Box(Modifier.matchParentSize().clickable(onClickLabel="放大预览") { expanded=true })
-                    else Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while(true) awaitPointerEvent() } })
+                    Box(Modifier.fillMaxWidth().graphicsLayer { alpha=opacity.value }.clearAndSetSemantics {}) {
+                        PreviewScene(prefs,scene,large,compact)
                     }
                 }
+                if(!large) Box(Modifier.matchParentSize().clickable(interactionSource=remember {
+                    androidx.compose.foundation.interaction.MutableInteractionSource()
+                },indication=null,onClickLabel="放大预览") { expanded=true })
+                else Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while(true) awaitPointerEvent() } })
             }
+        }
     }
 }
 
 
 @Composable
-private fun PreviewScene(prefs:com.afyzfur.afyzhub.data.settings.UiPreferences, scene:String, large:Boolean) {
+private fun PreviewScene(prefs:UiPreferences, scene:String, large:Boolean, compact:Boolean) {
     val look=prefs.look
     val appearance=prefs.chatAppearance
     val full=scene in listOf("","full","plan")
     val colors=MaterialTheme.colorScheme
-    val input=scene=="input" || scene=="stop" || scene=="hint"
+    val input=scene in listOf("input","stop","hint","lines","expanded")
     val info=scene=="info" || large
-    val top=full || input || scene=="colors" || scene=="opacity"
-    val assistant=remember { Message(1,1,"**你好**，这是 `Markdown` 示例。",Constants.ROLE_ASSISTANT,createdAt=1700000000000L,
+    val top=full || (input && scene!="expanded" && scene!="lines") || scene=="colors"
+    val short=full && !large
+    val assistant=remember(short) { Message(1,1,if(short) "你好，这是示例消息。" else "**你好**，这是 `Markdown` 示例。",Constants.ROLE_ASSISTANT,createdAt=1700000000000L,
         promptTokens=180,completionTokens=56,cachedTokens=90,latencyMs=1400) }
     val user=remember { Message(2,1,"试试新的配色吧！",Constants.ROLE_USER,createdAt=1700000000000L) }
     val options=if(info) prefs.messageDisplay else prefs.messageDisplay.copy(showTokenUsage=false,showSpeed=false,showLatency=false)
-    Column(Modifier.fillMaxWidth().testTag("studio-scene")) {
+    Column(Modifier.fillMaxWidth().testTag("studio-scene").padding(top=if(top) 8.dp else 0.dp)) {
         if(top) com.afyzfur.afyzhub.ui.chat.ChatBubbleTopBar(title="AfyzHub",summary="本地外观预览",transparent=appearance.transparentTopBar,
             onOpenDrawer={},onReadTitle={},applyWindowInsets=false,previewOnly=true)
         when(scene) {
+            "drawer" -> Column(Modifier.fillMaxWidth(look.fraction("drawerWidth")).testTag("preview-drawer")
+                .background(colors.surfaceContainer).padding(vertical=12.dp)) {
+                listOf("新的对话" to "试试会话卡片的间距", "阅读笔记" to "整理今天的想法").forEachIndexed { i,(title,note) ->
+                    ConversationRow(ConversationItem(-1L-i,title,0L,note,null),i==0,emptyList(),
+                        onClick={},onTogglePin={},onToggleStar={},onRename={},onUpdateNote={},
+                        onRegenerateMetadata={},summarizing=false,onMoveToGroup={},onDelete={})
+                }
+            }
             "modelSee", "thinkSee" -> {
                 val thinking=scene=="thinkSee"
                 val strength=if(thinking) appearance.thinkingPanelSeeThrough else appearance.modelPanelSeeThrough
@@ -378,30 +421,63 @@ private fun PreviewScene(prefs:com.afyzfur.afyzhub.data.settings.UiPreferences, 
             "search" -> Surface(Modifier.fillMaxWidth().padding(14.dp),shape=AppShapeTokens.AssistantMessage,color=look.ink("searchBg",colors.surfaceContainerHigh).copy(alpha=appearance.searchOpacity)) {
                 Text("搜索结果 · 本地预览",Modifier.padding(18.dp),color=look.ink("searchInk",colors.onSurface))
             }
-            "colors" -> Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-                Text("主题色",color=colors.primary,style=MaterialTheme.typography.titleMedium)
+            "colors" -> Row(Modifier.fillMaxWidth().padding(horizontal=16.dp).clip(AppShapeTokens.SettingsGroup)
+                .background(colors.surfaceContainerLowest).padding(horizontal=14.dp,vertical=6.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(20.dp).background(colors.secondaryContainer,androidx.compose.foundation.shape.CircleShape))
+                Column(Modifier.weight(1f)) {
+                    Text("主题色",color=colors.primary,style=MaterialTheme.typography.titleMedium)
+                    Text("辅助文字",color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
+                }
                 androidx.compose.material3.Switch(checked=true,onCheckedChange=null)
             }
         }
-        if(full || scene in listOf("colors","messages","inks","avatars","layout","background","info","user","motion")) {
-            Column(Modifier.fillMaxWidth().padding(horizontal=look.n("edge").dp,vertical=if(scene=="background") 38.dp else 9.dp),verticalArrangement=Arrangement.spacedBy(look.n("gap").dp)) {
-                if(scene!="user") {
+        if(full || scene in listOf("colors","messages","inks","avatars","layout","background","info","user","userActions","motion")) {
+            val layout=scene=="layout" || large
+            val gap=look.n("gap").let { if(short && compact) it.coerceAtMost(10) else it }
+            val pad=when { scene=="background" -> 38; short && compact -> 5; else -> 10 }
+            val width=if(layout) look.n("maxWidth") else 0
+            val chat=if(width>0) Modifier.widthIn(max=width.coerceAtLeast(160).dp) else Modifier
+            Column(Modifier.align(Alignment.CenterHorizontally).then(chat).fillMaxWidth()
+                .padding(horizontal=look.n("edge").dp)
+                .padding(top=if(layout) look.n("safeTop").dp else pad.dp,bottom=if(layout) look.n("safeBottom").dp else pad.dp),
+                verticalArrangement=Arrangement.spacedBy(gap.dp)) {
+                if(scene!="user" && scene!="userActions") {
                     if(info) {
-                        val context=androidx.compose.ui.platform.LocalContext.current.applicationContext
-                        val speech=remember { com.afyzfur.afyzhub.ui.chat.ReplySpeech(context) }
                         MessageBlock(assistant,options,appearance,"Gemini",conversationModel="Gemini",footer={
-                            com.afyzfur.afyzhub.ui.chat.ReplyActions(assistant,options,false,speech,{},{},{""},{})
+                            SampleActions(assistant,options)
                         })
                     } else MessageBlock(assistant,options,appearance,"Gemini",conversationModel="Gemini")
                 }
-                if(scene!="info" && scene!="colors" && scene!="background") MessageBlock(user,options,appearance,"Gemini")
+                if(scene=="userActions") MessageBlock(user,options,appearance,"Gemini",footer={SampleActions(user,options)})
+                else if(scene!="info" && scene!="colors" && scene!="background") MessageBlock(user,options,appearance,"Gemini")
             }
         }
-        if(full || input || scene=="opacity") {
-            Spacer(Modifier.height(8.dp))
-            ChatInputBar(value=if(scene=="hint") "" else "输入消息…",onValueChange={},onSend={},onStop={},providerLabel="",modelName="gpt-4o",isLoading=scene=="stop",
-                thinkingEnabled=true,floating=appearance.inputBarFloating,transparent=appearance.transparentInputBar,
-                seeThrough=appearance.inputBarSeeThrough,deepSeeThrough=appearance.inputBarDeepSeeThrough,previewOnly=true,applyWindowInsets=false)
+        if(full || input) {
+            if(!full) Spacer(Modifier.height(12.dp))
+            val example=when(scene) {
+                "hint" -> ""
+                "lines" -> "输入消息…\n第二行\n第三行\n第四行"
+                else -> "输入消息…"
+            }
+            Box(Modifier.fillMaxWidth().then(if(scene=="expanded") Modifier.height(310.dp) else Modifier),contentAlignment=Alignment.BottomCenter) {
+                if(appearance.inputBarDeepSeeThrough && input) {
+                    Text("上一条消息",Modifier.matchParentSize().glassSource(1f).padding(22.dp),
+                        color=colors.onSurfaceVariant.copy(alpha=.24f),style=MaterialTheme.typography.bodySmall,maxLines=1)
+                }
+                ChatInputBar(value=example,onValueChange={},onSend={},onStop={},providerLabel="",modelName="gpt-4o",isLoading=scene=="stop",
+                    thinkingEnabled=true,floating=appearance.inputBarFloating,transparent=appearance.transparentInputBar,
+                    seeThrough=appearance.inputBarSeeThrough,deepSeeThrough=appearance.inputBarDeepSeeThrough,previewOnly=true,
+                    previewExpanded=scene=="expanded",applyWindowInsets=false)
+            }
         }
     }
+}
+
+@Composable
+private fun SampleActions(message:Message, options:MessageDisplayOptions) {
+    val context=androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val speech=remember { com.afyzfur.afyzhub.ui.chat.ReplySpeech(context) }
+    DisposableEffect(speech) { onDispose { speech.stop() } }
+    com.afyzfur.afyzhub.ui.chat.ReplyActions(message,options,false,speech,{},{},{""},{})
 }

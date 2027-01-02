@@ -421,8 +421,12 @@ private fun LinkAwareText(
     fontWeight: FontWeight? = null,
     fontStyle: FontStyle? = null
 ) {
+    val panel=com.afyzfur.afyzhub.ui.chat.LocalPanelAppearance.current
+    val exposure=if(panel.assistantBubble==com.afyzfur.afyzhub.data.settings.BubbleStyle.PLAIN) 1f else 1f-panel.bodyOpacity
+    val inkStyle=if(panel.hasBackgroundImage && exposure>0f) style.copy(
+        shadow=com.afyzfur.afyzhub.ui.chat.wallpaperShadow(color,exposure)) else style
     if (onLinkClick == null && !streaming) {
-        Text(text = text, color = color, style = style, modifier = modifier,
+        Text(text = text, color = color, style = inkStyle, modifier = modifier,
             fontWeight = fontWeight, fontStyle = fontStyle)
         return
     }
@@ -433,7 +437,7 @@ private fun LinkAwareText(
     Text(
         text = text,
         color = color,
-        style = style,
+        style = inkStyle,
         fontWeight = fontWeight,
         fontStyle = fontStyle,
         onTextLayout = { layout = it },

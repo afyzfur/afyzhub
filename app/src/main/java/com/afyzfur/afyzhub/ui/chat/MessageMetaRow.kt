@@ -39,8 +39,11 @@ internal fun MessageTime(createdAt: Long, modifier: Modifier, user:Boolean=false
         }
         SimpleDateFormat(pattern, Locale.getDefault()).format(Date(createdAt))
     }
+    val colors=MaterialTheme.colorScheme
+    val ink=look.ink(if(user) "userTime" else "aiTime",
+        if(LocalPanelAppearance.current.hasBackgroundImage) colors.onSurface else colors.onSurfaceVariant)
     Text(time, modifier, fontSize = look.n("timeSize").sp, lineHeight = (look.n("timeSize")+4).sp,
-        style = MaterialTheme.typography.labelSmall, color = look.ink(if(user) "userTime" else "aiTime",MaterialTheme.colorScheme.onSurfaceVariant))
+        style = MaterialTheme.typography.labelSmall.copy(shadow=wallpaperShadow(ink,1f)),color=ink)
 }
 
 private fun decimal(n: Double) = String.format(Locale.ROOT, "%.1f", n).removeSuffix(".0")
@@ -79,11 +82,13 @@ internal fun ReplyStats(message: Message, options: MessageDisplayOptions, modifi
     }
     if (metrics.isEmpty()) return
     val ink = look.ink("stats",MaterialTheme.colorScheme.onSurfaceVariant)
+    val statStyle=MaterialTheme.typography.labelSmall.copy(shadow=wallpaperShadow(ink,1f))
+    val statInk=if(LocalPanelAppearance.current.hasBackgroundImage) ink else ink.copy(alpha=ink.alpha*.84f)
     // Match the left ink edge of the 20 dp icon inside its 40 dp tap target.
     Layout(modifier = modifier.fillMaxWidth().padding(horizontal = 10.dp).testTag("reply-stats"), content = {
         metrics.forEachIndexed { i, item ->
             if (i > 0) Canvas(Modifier.size(10.dp, 2.dp)) { drawCircle(ink.copy(alpha = 0.48f)) }
-            Text(item, color = ink.copy(alpha = 0.84f), style = MaterialTheme.typography.labelSmall,
+            Text(item, color = statInk, style = statStyle,
                 fontSize = look.n("statsSize").sp, lineHeight = (look.n("statsSize")+4).sp, softWrap = false)
         }
     }) { children, constraints ->

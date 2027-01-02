@@ -2,8 +2,10 @@ package com.afyzfur.afyzhub.ui.settings
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.platform.testTag
+import com.afyzfur.afyzhub.ui.components.keepEditorVisible
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
@@ -20,10 +22,10 @@ internal fun Color.hex() = "#%08X".format(java.util.Locale.ROOT,toArgb())
 
 @Composable
 internal fun Swatch(color:Color,onClick:()->Unit) {
-    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val held by press.collectIsPressedAsState()
-    val scale by androidx.compose.animation.core.animateFloatAsState(if(held) .94f else 1f,androidx.compose.animation.core.tween(com.afyzfur.afyzhub.ui.motionMillis(120)),label="color-press")
-    Box(Modifier.size(38.dp).clip(CircleShape).clickable(interactionSource=press,indication=null,onClick=onClick).padding(4.dp).graphicsLayer { scaleX=scale;scaleY=scale }.background(color,CircleShape)
+    val input = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val held by input.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(if(held) .96f else 1f,androidx.compose.animation.core.tween(com.afyzfur.afyzhub.ui.motionMillis(if(held) 75 else 135)),label="color-press")
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(interactionSource=input,indication=null,onClick=onClick).padding(8.dp).graphicsLayer { scaleX=scale;scaleY=scale }.background(color,CircleShape)
         .border(1.dp,MaterialTheme.colorScheme.outlineVariant,CircleShape))
 }
 
@@ -75,32 +77,53 @@ internal fun ColorPanel(field:Field,prefs:UiPreferences,preview:(String)->Unit,s
         "inputBg" -> look.ink("editInk",colors.onSurface)
         else -> colors.onSurface
     },current.compositeOver(background)) else contrast(current,background)
-    AlertDialog(onDismissRequest=cancel,title={ Text(field.title) },text={
+    AlertDialog(onDismissRequest=cancel,modifier=Modifier.imePadding(),title={ Text(field.title) },text={
         val pressedDuration = com.afyzfur.afyzhub.ui.motionMillis(130)
         var opened by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { opened=true }
         val show by androidx.compose.animation.core.animateFloatAsState(if(opened) 1f else 0f,androidx.compose.animation.core.tween(pressedDuration),label="picker-content")
         Column(com.afyzfur.afyzhub.ui.localBack(onBack=cancel).graphicsLayer { this.alpha=show }.verticalScroll(rememberScrollState())) {
-            Row(verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Swatch(initial) { select(initial) }; Swatch(current) {}
-                Text("示例 Aa 123",Modifier.background(if(plate) current else background,RoundedCornerShape(10.dp)).padding(8.dp),color=if(plate) colors.onSurface else current)
+                Text("示例 Aa 123",Modifier.weight(1f).background(if(plate) current else background,RoundedCornerShape(10.dp)).padding(8.dp),color=if(plate) colors.onSurface else current)
             }
             Text(if(ratio<4.5f) "对比偏低，建议恢复推荐色" else "对比度 %.1f : 1".format(ratio),style=MaterialTheme.typography.bodySmall)
             Text("图片、渐变与透视请结合实际预览判断",style=MaterialTheme.typography.labelSmall)
-            Canvas(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(16.dp))
-                .pointerInput(field) { detectTapGestures { saturation=(it.x/size.width).coerceIn(0f,1f);brightness=1f-(it.y/size.height).coerceIn(0f,1f);update() } }
-                .pointerInput(field) { detectDragGestures { change,_ -> change.consume();saturation=(change.position.x/size.width).coerceIn(0f,1f);brightness=1f-(change.position.y/size.height).coerceIn(0f,1f);update() } }) {
-                drawRect(Brush.horizontalGradient(listOf(Color.White,Color.hsv(hue,1f,1f))))
-                drawRect(Brush.verticalGradient(listOf(Color.Transparent,Color.Black)))
-                val center=androidx.compose.ui.geometry.Offset(saturation*size.width,(1f-brightness)*size.height)
-                drawCircle(Color.White,7.dp.toPx(),center); drawCircle(current,5.dp.toPx(),center)
+            val changeColor by rememberUpdatedState { point:androidx.compose.ui.geometry.Offset ->
+                saturation=point.x;brightness=1f-point.y;update()
+            }
+            // The same inset defines both the gradient endpoints and the touch coordinates.
+            val inset=11.dp
+            Canvas(Modifier.fillMaxWidth().height(116.dp).testTag("studio-hsv").clip(RoundedCornerShape(16.dp))
+                .pointerInput(field) {
+                    val edge=inset.toPx()
+                    awaitEachGesture {
+                        val down=awaitFirstDown()
+                        var change=down
+                        while(change.pressed) {
+                            change.consume()
+                            val x=(change.position.x-edge)/(size.width-2*edge).coerceAtLeast(1f)
+                            val y=(change.position.y-edge)/(size.height-2*edge).coerceAtLeast(1f)
+                            changeColor(androidx.compose.ui.geometry.Offset(x.coerceIn(0f,1f),y.coerceIn(0f,1f)))
+                            change=awaitPointerEvent().changes.firstOrNull { it.id==down.id } ?: break
+                        }
+                    }
+                }) {
+                val edge=inset.toPx()
+                val w=(size.width-2*edge).coerceAtLeast(1f)
+                val h=size.height-2*edge
+                drawRect(Brush.horizontalGradient(listOf(Color.White,Color.hsv(hue,1f,1f)),edge,edge+w))
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent,Color.Black),edge,edge+h))
+                val center=androidx.compose.ui.geometry.Offset(edge+saturation*w,edge+(1f-brightness)*h)
+                drawCircle(Color.Black.copy(alpha=.35f),8.dp.toPx(),center)
+                drawCircle(Color.White,7.dp.toPx(),center); drawCircle(current.copy(alpha=1f),5.dp.toPx(),center)
             }
             Text("色相 ${hue.toInt()}°"); Slider(hue,{ hue=it;update() },valueRange=0f..360f)
             Text("不透明度 ${(alpha*100).toInt()}%"); Slider(alpha,{ alpha=it;update() })
             TextField(hex,{ raw ->
                 hex=raw.take(9)
                 hexColor(hex)?.let { select(it);hex=raw.take(9) }
-            },singleLine=true,isError=hexColor(hex)==null,label={Text("#RRGGBB / #AARRGGBB")})
+            },modifier=Modifier.fillMaxWidth().keepEditorVisible(),singleLine=true,isError=hexColor(hex)==null,label={Text("#RRGGBB / #AARRGGBB")})
             Row(verticalAlignment=Alignment.CenterVertically) { Checkbox(star,{star=it});Text("收藏此颜色") }
             listOf("收藏" to prefs.studio.stars,"最近" to prefs.studio.recent,"预设" to (listOf("#FFFFFF","#000000")+ThemePalette.entries.map { it.swatch.hex() })).forEach { (name,palette) ->
                 if(palette.isNotEmpty()) { Text(name); Row(Modifier.horizontalScroll(rememberScrollState())) { palette.forEach { raw -> hexColor(raw)?.let { Swatch(it) { select(it) } } } } }

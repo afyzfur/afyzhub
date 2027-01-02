@@ -279,7 +279,7 @@ private fun Modifier.readableLine(expanded: Boolean): Modifier {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ConversationRow(
+internal fun ConversationRow(
     conversation: ConversationItem,
     selected: Boolean,
     existingGroups: List<String>,

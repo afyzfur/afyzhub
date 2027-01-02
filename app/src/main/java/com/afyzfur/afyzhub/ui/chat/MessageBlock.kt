@@ -143,9 +143,11 @@ fun MessageBlock(
                     Column(Modifier.weight(1f)) {
                         if (model != null) {
                             val scroll = remember(message.id, model) { androidx.compose.foundation.ScrollState(0) }
+                            val modelInk=look.ink("modelInk",MaterialTheme.colorScheme.onSurface)
                             Text(model, Modifier.testTag("reply-model").reserveHorizontalTouch().horizontalScroll(scroll),
                                 fontSize = look.n("modelSize").sp, lineHeight = (look.n("modelSize")+4).sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                                color = look.ink("modelInk",MaterialTheme.colorScheme.onSurface), maxLines = 1, softWrap = false)
+                                style=androidx.compose.material3.LocalTextStyle.current.copy(shadow=wallpaperShadow(modelInk,1f)),
+                                color = modelInk, maxLines = 1, softWrap = false)
                         }
                         if (displayOptions.showTimestamp) MessageTime(message.createdAt, Modifier.testTag("reply-time"))
                     }
@@ -239,8 +241,9 @@ private fun MessageBody(
     val side = if(fromUser) "user" else "ai"
     val content: @Composable (String) -> Unit = { text ->
         if (fromUser) {
-            Text(text=text,style=lookStyle("user",MaterialTheme.typography.bodyLarge),
-                color=look.ink("userInk",if(style==BubbleStyle.BUBBLE) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface))
+            val ink=look.ink("userInk",if(style==BubbleStyle.BUBBLE) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+            val exposure=if(style==BubbleStyle.BUBBLE) 1f-bodyOpacity else 1f
+            Text(text=text,style=lookStyle("user",MaterialTheme.typography.bodyLarge).copy(shadow=wallpaperShadow(ink,exposure)),color=ink)
         } else {
             MarkdownText(
                 text = if (message.isSending && look.on("fade")) streamingAnswer(message.id, text) else text,

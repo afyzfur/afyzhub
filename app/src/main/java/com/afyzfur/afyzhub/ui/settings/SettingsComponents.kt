@@ -8,7 +8,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.material3.ripple
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawWithContent
+import com.afyzfur.afyzhub.ui.motionMillis
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.verticalScroll
@@ -98,19 +102,19 @@ fun SettingsCategoryTitle(
 /**
  * 设置行的统一点击修饰符。
  *
- * 不能用裸 Modifier.clickable：它用无边界的涟漪，按下时从触点扩散成
- * 一个圆，在整行宽的条目上看起来就是一个脱离条目的圆形反馈。
- * 这里显式指定 bounded ripple，让涟漪填满行的矩形区域，
- * 与 [SettingsGroup] 的圆角裁剪配合后贴合卡片边框。
+ * 用整行的轻微底色反馈，裁剪交给分组或选项本身，不叠加第二层涟漪。
  */
 @Composable
 fun Modifier.settingsRowClickable(onClick: () -> Unit): Modifier {
-    val interactionSource = remember { MutableInteractionSource() }
-    return this.clickable(
-        interactionSource = interactionSource,
-        indication = ripple(bounded = true),
-        onClick = onClick
-    )
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val tint = MaterialTheme.colorScheme.onSurface
+    val strength by animateFloatAsState(if (pressed) .065f else 0f,
+        tween(motionMillis(if (pressed) 75 else 145)), label = "row-press")
+    return drawWithContent {
+        if (strength > 0f) drawRect(tint.copy(alpha = strength))
+        drawContent()
+    }.clickable(interactionSource = source, indication = null, onClick = onClick)
 }
 
 /** 设置模块的实色分组；不修改聊天界面共用的形状令牌。 */
@@ -646,6 +650,8 @@ fun SettingsPageHeader(
 
         Text(
             text = title,
+            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            maxLines = 1, softWrap = false,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface
         )

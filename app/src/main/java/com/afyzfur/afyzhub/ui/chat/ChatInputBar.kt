@@ -153,6 +153,7 @@ fun ChatInputBar(
     onBodyHeightChange: (Dp) -> Unit = {},
     focusRequestToken: Int = 0,
     previewOnly: Boolean = false,
+    previewExpanded: Boolean = false,
     applyWindowInsets: Boolean = true,
     modifier: Modifier = Modifier,
     onSurfacePositioned: (LayoutCoordinates) -> Unit = {},
@@ -160,7 +161,7 @@ fun ChatInputBar(
     imageGenerationMode: Boolean = false
 ) {
     val reportBounds = LocalInputSurfaceBounds.current
-    androidx.compose.runtime.DisposableEffect(reportBounds) { onDispose { reportBounds(null) } }
+    if (!previewOnly) androidx.compose.runtime.DisposableEffect(reportBounds) { onDispose { reportBounds(null) } }
     val density = LocalDensity.current
     val feedbackView = androidx.compose.ui.platform.LocalView.current
     val focusRequester = remember { FocusRequester() }
@@ -257,7 +258,7 @@ fun ChatInputBar(
         }
     }
     val canSend = value.isNotBlank() && !isLoading && !importing && unsupported == null
-    var expanded by remember(conversationKey) { mutableStateOf(false) }
+    var expanded by remember(conversationKey,previewExpanded) { mutableStateOf(previewOnly && previewExpanded) }
     val text = remember(value) { ChatImages.editableText(value) }
     var draft by remember(conversationKey) { mutableStateOf(TextFieldValue(text)) }
     val field = if (draft.text == text) draft else TextFieldValue(text)
@@ -304,10 +305,10 @@ fun ChatInputBar(
     val selection = remember(caret,look) {
         TextSelectionColors(handleColor = look.ink("handle",caret), backgroundColor = look.ink("selection",caret.copy(alpha = 0.24f)))
     }
-    val inputShadow = if (transmission <= 0.65f) Shadow.None else Shadow(
-        color = colors.surface.copy(alpha = (transmission - 0.65f).coerceAtMost(0.35f) * 0.5f),
-        blurRadius = with(density) { 1.5.dp.toPx() }
-    )
+    val inputShadow = if(LocalPanelAppearance.current.hasBackgroundImage)
+        wallpaperShadow(ink, ((transmission - .55f) / .45f).coerceIn(0f,1f))
+    else if (transmission <= .65f) Shadow.None else Shadow(
+        color=colors.surface.copy(alpha=(transmission-.65f)*.5f),blurRadius=with(density) { 1.5.dp.toPx() })
     val editorStyle = lookStyle("edit",MaterialTheme.typography.bodyLarge).copy(
         color = ink, fontWeight = FontWeight.Normal, shadow = inputShadow
     )
@@ -336,7 +337,7 @@ fun ChatInputBar(
             modifier = Modifier.fillMaxWidth()
                 .testTag("chat-input-surface")
                 .onGloballyPositioned { coordinates ->
-                    reportBounds(androidx.compose.ui.geometry.Rect(coordinates.positionOnScreen(),
+                    if (!previewOnly) reportBounds(androidx.compose.ui.geometry.Rect(coordinates.positionOnScreen(),
                         androidx.compose.ui.geometry.Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat())))
                     onSurfacePositioned(coordinates)
                 }
@@ -435,19 +436,18 @@ fun ChatInputBar(
 
                 Spacer(Modifier.width(look.n("toolGap").dp))
 
-                ThinkingEffortButton(
-                    enabled = !isLoading && !previewOnly,
-                    thinkingEnabled = thinkingEnabled,
-                    effort = thinkingEffort,
-                    controlHeight = secondaryControlHeight,
-                    contentColor = look.ink("effort",if (thinkingEnabled) accentInk else hintInk).copy(alpha = if (isLoading) 0.5f else 1f),
-                    textShadow = inputShadow,
-                    onClick = { if (!plateDragged) { if(tick) feedbackView.selectionTick(); onOpenThinkingSettings() } }
-                )
-
-                Spacer(Modifier.width(look.n("toolGap").dp))
-
-                Box(Modifier.weight(1f)) {
+                // Reserve attachment and send targets before measuring a long effort label.
+                Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically) {
+                    ThinkingEffortButton(
+                        enabled = !isLoading && !previewOnly,
+                        thinkingEnabled = thinkingEnabled,
+                        effort = thinkingEffort,
+                        controlHeight = secondaryControlHeight,
+                        contentColor = look.ink("effort",if (thinkingEnabled) accentInk else hintInk).copy(alpha = if (isLoading) 0.5f else 1f),
+                        textShadow = inputShadow,
+                        onClick = { if (!plateDragged) { if(tick) feedbackView.selectionTick(); onOpenThinkingSettings() } }
+                    )
+                    Spacer(Modifier.width(look.n("toolGap").dp))
                     if (statusLabel.isNotEmpty()) Text(
                         text = statusLabel,
                         style = MaterialTheme.typography.labelMedium.copy(shadow = inputShadow),
@@ -540,8 +540,9 @@ private fun ThinkingEffortButton(
     onClick: () -> Unit
 ) {
     val glass = LocalGlassEnabled.current
+    val changeMs = com.afyzfur.afyzhub.ui.motionMillis(150)
     val activeContentColor by animateColorAsState(
-        contentColor, animationSpec = tween(150), label = "thinking-content-color"
+        contentColor, animationSpec = tween(changeMs), label = "thinking-content-color"
     )
     Surface(
         color = Color.Transparent,
@@ -567,10 +568,12 @@ private fun ThinkingEffortButton(
             // 既看不出当前是什么状态，点击区域也小得容易点偏
             Spacer(Modifier.width(5.dp))
             Crossfade(targetState = if (thinkingEnabled) effort.id.uppercase() else "OFF",
-                animationSpec = tween(150), label = "thinking-label") { label ->
+                animationSpec = tween(changeMs), label = "thinking-label") { label ->
                 val style = if (glass) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge
-                Text(text = label, style = style.copy(shadow = textShadow),
-                    fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                androidx.compose.foundation.text.BasicText(
+                    text = label, style = style.copy(shadow = textShadow,color=activeContentColor,fontWeight=FontWeight.Medium),
+                    autoSize=androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize=8.sp,maxFontSize=style.fontSize),
+                    maxLines = 1, softWrap = false)
             }
         }
     }

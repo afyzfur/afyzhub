@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -48,7 +49,7 @@ fun AppearanceHomeScreen(onNavigateBack:()->Unit,onOpenSection:(AppearanceSectio
     Surface(color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             SettingsPageHeader(if(session==null) "个性化" else "此会话 · ${name.orEmpty()}",onNavigateBack)
-            Column(Modifier.weight(1f).navigationBarsPadding().verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f).navigationBarsPadding().clipToBounds().verticalScroll(rememberScrollState())) {
                 StudioPreview(resolved)
                 for ((title,range) in groups) {
                     SettingsCategoryTitle(title)

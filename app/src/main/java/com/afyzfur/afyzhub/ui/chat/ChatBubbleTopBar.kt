@@ -60,6 +60,9 @@ internal fun ChatBubbleTopBar(
     val titleSize = look.n("titleSize")
     val titleStyle = if (titleSize==0) titleBase else titleBase.copy(fontSize=titleSize.coerceAtLeast(10).sp,lineHeight=(titleSize.coerceAtLeast(10)+6).sp)
     val summaryStyle = MaterialTheme.typography.bodySmall.copy(fontSize=look.n("summarySize").sp,lineHeight=(look.n("summarySize")+7).sp)
+    val titleInk = look.ink("titleInk", colors.onSurface)
+    val summaryInk = look.ink("summaryInk", colors.onSurfaceVariant)
+    val exposure = ((see - .5f) * 2f).coerceAtLeast(0f)
     val gap = look.n("titleGap").dp
     val height = with(LocalDensity.current) {
         val lines = titleStyle.lineHeight.toDp() + if (description == null) 16.dp
@@ -112,14 +115,14 @@ internal fun ChatBubbleTopBar(
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 key(conversationId, title) {
                     Text(title?.takeIf { it.isNotBlank() } ?: "AfyzHub",
-                        style = titleStyle, fontWeight = FontWeight.SemiBold, color = look.ink("titleInk",colors.onSurface),
+                        style = titleStyle.copy(shadow=wallpaperShadow(titleInk,exposure)), fontWeight = FontWeight.SemiBold, color = titleInk,
                         maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
                         modifier = Modifier.testTag("chat-top-title").horizontalScroll(rememberScrollState()))
                 }
                 if (description != null) {
                     androidx.compose.foundation.layout.Spacer(Modifier.height(gap))
                     key(conversationId, description) {
-                        Text(description, style = summaryStyle, color = look.ink("summaryInk",colors.onSurfaceVariant),
+                        Text(description, style = summaryStyle.copy(shadow=wallpaperShadow(summaryInk,exposure)), color = summaryInk,
                             maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
                             modifier = Modifier.testTag("chat-top-summary").horizontalScroll(rememberScrollState()))
                     }

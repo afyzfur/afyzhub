@@ -621,7 +621,7 @@ internal fun ModelPickerRow(
 ) {
     val colors = MaterialTheme.colorScheme
     val progress by androidx.compose.animation.core.animateFloatAsState(
-        if (isSelected) 1f else 0f, tween(140), label = "model-selection")
+        if (isSelected) 1f else 0f, tween(com.afyzfur.afyzhub.ui.motionMillis(140)), label = "model-selection")
     val tint = androidx.compose.ui.graphics.lerp(colors.onSurface, colors.primary, 0.12f)
     val strength = if (colors.surface.luminance() < 0.5f) 0.13f else 0.085f
     Row(
@@ -673,10 +673,11 @@ internal fun ModelPickerSheet(
         val modelTick = com.afyzfur.afyzhub.ui.theme.LocalLook.current.on("modelTick")
         var pending by remember { mutableStateOf<Pair<String, String>?>(null) }
         var saved by remember { mutableStateOf(false) }
+        val selectionMs = com.afyzfur.afyzhub.ui.motionMillis(140)
         LaunchedEffect(saved) {
             if (saved) {
                 withFrameNanos { }
-                delay(140)
+                delay((selectionMs * (coroutineContext[androidx.compose.ui.MotionDurationScale]?.scaleFactor ?: 1f)).toLong())
                 close()
             }
         }

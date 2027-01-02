@@ -34,7 +34,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 
-val LocalPanelAppearance = staticCompositionLocalOf { com.afyzfur.afyzhub.data.settings.ChatAppearance() }
+val LocalPanelAppearance = androidx.compose.runtime.compositionLocalOf { com.afyzfur.afyzhub.data.settings.ChatAppearance() }
 val LocalInputSurfaceBounds = staticCompositionLocalOf<(androidx.compose.ui.geometry.Rect?) -> Unit> { {} }
 val LocalFloatingPress = staticCompositionLocalOf { Offset.Unspecified }
 val LocalDismissFloatingPanel = staticCompositionLocalOf<() -> Unit> { {} }
@@ -57,7 +57,7 @@ internal class FloatingPanelPosition(private val touch: Offset, private val marg
 }
 
 /** Start the fade in the popup's own composition, after its window is placed.
- * A frame-based short fade also remains visible when system animator scale is zero.
+ * The frame clock follows the system duration scale and the selected motion speed.
  */
 @Composable
 fun FloatingPanel(onDismiss: () -> Unit, bottom: Boolean = false, wide: Boolean = false,
@@ -184,6 +184,15 @@ private fun GlassPanelWindow(provider: PopupPositionProvider, dismiss: () -> Uni
             content()
         }
     }
+}
+
+/** Only protect exposed glyphs on images, never change a chosen ink or backing opacity. */
+@Composable
+internal fun wallpaperShadow(ink: Color, exposure: Float): Shadow {
+    if (exposure <= 0f || !LocalPanelAppearance.current.hasBackgroundImage) return Shadow.None
+    val opposite = if (ink.luminance() > .45f) Color.Black else Color.White
+    return Shadow(opposite.copy(alpha = .66f * exposure.coerceAtMost(1f)), Offset.Zero,
+        with(LocalDensity.current) { 1.6.dp.toPx().coerceAtLeast(1f) })
 }
 
 /** On busy backgrounds separate the glyphs from the wallpaper without tinting the plate. */
