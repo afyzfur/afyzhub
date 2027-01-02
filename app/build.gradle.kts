@@ -132,6 +132,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    // Android 17 removed the hidden InputManager.getInstance used by older Espresso.
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.8.0-alpha04")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(libs.androidx.test.runner)
